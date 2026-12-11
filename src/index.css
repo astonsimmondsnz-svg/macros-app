@@ -1,0 +1,24 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+:root { color-scheme: light; }
+html, body, #root { min-height: 100%; }
+body { background: #f8fafc; color: #0f172a; -webkit-font-smoothing: antialiased; -webkit-tap-highlight-color: transparent; overscroll-behavior-y: contain; }
+input, textarea, select, button { font: inherit; }
+/* Android zooms into inputs smaller than 16px */
+input, select, textarea { font-size: 16px; }
+input[type='number']::-webkit-inner-spin-button { -webkit-appearance: none; }
+.pb-safe { padding-bottom: max(env(safe-area-inset-bottom, 0px), 12px); }
+.pt-safe { padding-top: max(env(safe-area-inset-top, 0px), 8px); }
+.ring-stroke { transition: stroke-dashoffset 0.6s ease; }
+:focus-visible { outline: 2px solid #059669; outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation-duration: 0.01ms !important; } }
+@layer components {
+  .card { @apply rounded-3xl bg-white p-4 border border-surface-border shadow-sm; }
+  .btn { @apply rounded-2xl bg-brand-600 px-4 py-3 text-sm font-semibold text-white active:bg-brand-700 disabled:opacity-40; }
+  .btn2 { @apply rounded-2xl border border-surface-border bg-white px-4 py-3 text-sm font-medium text-ink active:bg-surface-alt disabled:opacity-40; }
+  .field { @apply w-full rounded-xl border border-surface-border bg-white px-3 py-2.5; }
+  .eyebrow { @apply text-xs font-semibold uppercase tracking-wide text-ink-muted; }
+}
+@keyframes up { from { transform: translateY(24px); opacity: 0.4; } }
+.sheet { animation: up 0.18s ease-out; }

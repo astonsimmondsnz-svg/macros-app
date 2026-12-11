@@ -1,0 +1,124 @@
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+
+export const COLORS = {
+  kcal: { stroke: '#10b981', track: '#d1fae5' },
+  protein: { stroke: '#0ea5e9', track: '#e0f2fe' },
+  carbs: { stroke: '#f59e0b', track: '#fef3c7' },
+  fat: { stroke: '#a855f7', track: '#f3e8ff' },
+};
+export const n0 = (x: number) => Math.round(x).toLocaleString();
+export const g1 = (x: number) => (x < 10 ? (Math.round(x * 10) / 10).toString() : Math.round(x).toString());
+export const cx = (...a: (string | false | null | undefined)[]) => a.filter(Boolean).join(' ');
+
+export function go(path: string, replace = false) {
+  if (replace) {
+    history.replaceState(null, '', `#${path}`);
+    dispatchEvent(new HashChangeEvent('hashchange'));
+  } else location.hash = path;
+}
+export function useRoute(): [string, URLSearchParams] {
+  const read = () => location.hash.slice(1) || '/';
+  const [r, set] = useState(read);
+  useEffect(() => {
+    const f = () => { set(read()); scrollTo(0, 0); };
+    addEventListener('hashchange', f);
+    return () => removeEventListener('hashchange', f);
+  }, []);
+  const [path, q = ''] = r.split('?');
+  return [path, new URLSearchParams(q)];
+}
+
+export function Header({ title, back, right }: { title: string; back?: boolean; right?: ReactNode }) {
+  return (
+    <header className="flex items-center gap-2 pt-3 pb-3 min-h-14">
+      {back && <button aria-label="Back" onClick={() => (history.length > 1 ? history.back() : go('/', true))} className="-ml-2 h-11 w-11 text-xl text-ink-muted">←</button>}
+      <h1 className={cx('flex-1 font-semibold text-ink', back ? 'text-lg' : 'text-2xl px-1')}>{title}</h1>
+      {right}
+    </header>
+  );
+}
+export function Sheet({ title, onClose, children, action }: { title: string; onClose: () => void; children: ReactNode; action?: ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const close = useRef(onClose);
+  close.current = onClose;
+  useEffect(() => {
+    const before = document.activeElement as HTMLElement | null;
+    ref.current?.focus();
+    const f = (e: KeyboardEvent) => e.key === 'Escape' && close.current();
+    addEventListener('keydown', f);
+    document.body.style.overflow = 'hidden';
+    return () => { removeEventListener('keydown', f); document.body.style.overflow = ''; before?.focus?.(); };
+  }, []);
+  return (
+    <div className="fixed inset-0 z-40 flex items-end justify-center bg-black/40" onClick={onClose}>
+      <div ref={ref} tabIndex={-1} role="dialog" aria-modal="true" aria-label={title} className="sheet w-full max-w-md rounded-t-3xl bg-white max-h-[92dvh] flex flex-col outline-none" onClick={(e) => e.stopPropagation()}>
+        <div className="px-4 pt-3 pb-2">
+          <div className="mx-auto mb-2 h-1.5 w-10 rounded-full bg-surface-border" />
+          <div className="flex items-center justify-between gap-2">
+            <div className="text-base font-semibold text-ink min-w-0 truncate">{title}</div>
+            <button onClick={onClose} className="h-11 px-2 -mr-2 text-sm text-ink-muted">Close</button>
+          </div>
+        </div>
+        <div className="overflow-y-auto px-4 pb-4 flex-1">{children}</div>
+        {action && <div className="border-t border-surface-border px-4 pt-3 pb-safe">{action}</div>}
+      </div>
+    </div>
+  );
+}
+export function Choice<T extends string>({ value, options, onChange, label }: { value: T; options: { v: T; t: string; d?: string }[]; onChange: (v: T) => void; label: string }) {
+  return (
+    <div role="radiogroup" aria-label={label} className="space-y-2">
+      {options.map((o) => (
+        <button key={o.v} role="radio" aria-checked={value === o.v} onClick={() => onChange(o.v)} className={cx('w-full rounded-2xl border p-3 text-left', value === o.v ? 'border-brand-600 bg-brand-50' : 'border-surface-border bg-white active:bg-surface-alt')}>
+          <div className="font-medium text-ink">{o.t}</div>
+          {o.d && <div className="text-xs text-ink-muted mt-0.5">{o.d}</div>}
+        </button>
+      ))}
+    </div>
+  );
+}
+export function Tabs<T extends string | number>({ value, options, onChange, label }: { value: T; options: { v: T; t: string }[]; onChange: (v: T) => void; label: string }) {
+  return (
+    <div role="radiogroup" aria-label={label} className="flex gap-1 rounded-full bg-slate-100 p-1 text-sm">
+      {options.map((o) => (
+        <button key={o.v} role="radio" aria-checked={value === o.v} onClick={() => onChange(o.v)} className={cx('flex-1 rounded-full px-2 py-2', value === o.v ? 'bg-white font-semibold text-ink shadow-sm' : 'text-ink-muted')}>{o.t}</button>
+      ))}
+    </div>
+  );
+}
+/** Number box that can be emptied while typing. */
+export function Num({ value, onChange, label, unit, step = 'any', className, placeholder, hideLabel }: { value: number | null | undefined; onChange: (v: number | null) => void; label: string; unit?: string; step?: string; className?: string; placeholder?: string; hideLabel?: boolean }) {
+  const [text, setText] = useState(value == null ? '' : String(value));
+  const focused = useRef(false);
+  useEffect(() => { if (!focused.current) setText(value == null ? '' : String(value)); }, [value]);
+  return (
+    <label className={cx('block', className)}>
+      <span className={hideLabel ? 'sr-only' : 'text-xs font-medium text-ink-muted mb-1 block'}>{label}</span>
+      <span className="relative block">
+        <input type="number" inputMode="decimal" step={step} min="0" placeholder={placeholder} value={text} className={cx('field tabular-nums', unit && 'pr-12')}
+          onFocus={(e) => { focused.current = true; e.target.select(); }}
+          onBlur={() => { focused.current = false; setText(value == null ? '' : String(value)); }}
+          onChange={(e) => { setText(e.target.value); const v = e.target.value === '' ? null : Number(e.target.value); if (v === null || Number.isFinite(v)) onChange(v); }} />
+        {unit && <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-sm text-ink-muted">{unit}</span>}
+      </span>
+    </label>
+  );
+}
+export function Note({ tone = 'info', children }: { tone?: 'info' | 'warn' | 'bad'; children: ReactNode }) {
+  return <div role={tone === 'bad' ? 'alert' : undefined} className={cx('rounded-2xl p-3 text-sm', tone === 'info' && 'bg-brand-50 text-emerald-900', tone === 'warn' && 'bg-amber-50 text-amber-900', tone === 'bad' && 'bg-red-50 text-red-800')}>{children}</div>;
+}
+export const Spinner = () => (
+  <svg className="h-5 w-5 animate-spin text-brand-600" viewBox="0 0 24 24" fill="none" aria-hidden><circle cx="12" cy="12" r="10" stroke="currentColor" strokeOpacity="0.25" strokeWidth="3" /><path d="M22 12a10 10 0 0 1-10 10" stroke="currentColor" strokeWidth="3" strokeLinecap="round" /></svg>
+);
+let showToast: (t: string, undo?: () => void) => void = () => {};
+export const toast = (t: string, undo?: () => void) => showToast(t, undo);
+export function Toaster() {
+  const [m, set] = useState<{ t: string; undo?: () => void } | null>(null);
+  const timer = useRef(0);
+  showToast = (t, undo) => { clearTimeout(timer.current); set({ t, undo }); timer.current = window.setTimeout(() => set(null), 4500); };
+  return (
+    <div aria-live="polite" className="pointer-events-none fixed inset-x-0 bottom-24 z-50 flex justify-center px-4">
+      {m && <div className="pointer-events-auto flex items-center gap-3 rounded-full bg-ink px-4 py-2.5 text-sm text-white shadow-lg">{m.t}{m.undo && <button className="font-semibold text-emerald-300" onClick={() => { m.undo!(); set(null); }}>Undo</button>}</div>}
+    </div>
+  );
+}

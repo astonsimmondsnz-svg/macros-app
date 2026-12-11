@@ -1,0 +1,67 @@
+import { useState } from 'react';
+import { db, foodToEntry, macrosOf, SLOTS, type Entry, type MealSlot } from '../lib/db';
+import type { Food, Portion } from '../lib/types';
+import { COLORS, cx, g1, n0, Num, Sheet, toast } from './kit';
+
+/** Pick an amount, see the numbers change, save. Used for adding and for editing. */
+export default function FoodSheet({ food, grams: start, count, date, slot: startSlot, entry, onClose, onDone }: { food: Food; grams?: number; count?: number; date: string; slot: MealSlot; entry?: Entry; onClose: () => void; onDone: () => void }) {
+  const units: Portion[] = [{ label: 'g', grams: 1 }, ...food.portions];
+  const piece = food.portions[0];
+  const useUnit = start === undefined && piece;
+  const [unit, setUnit] = useState(useUnit ? 1 : 0);
+  const [qty, setQty] = useState<number | null>(useUnit ? (count ?? 1) : (start ?? 100));
+  const [slot, setSlot] = useState(startSlot);
+  const grams = Math.round((qty ?? 0) * units[unit].grams * 10) / 10;
+  const m = macrosOf(food.per100, grams);
+
+  const pick = (i: number) => {
+    setUnit(i);
+    setQty(i === 0 ? Math.round(grams) || 100 : Math.max(0.5, Math.round((grams / units[i].grams) * 2) / 2));
+  };
+  const save = async () => {
+    if (!grams) return;
+    if (entry) await db.entries.update(entry.id!, { grams, slot });
+    else {
+      const id = await db.entries.add(foodToEntry(food, grams, date, slot));
+      toast(`Added to ${slot}`, () => void db.entries.delete(id));
+    }
+    onDone();
+  };
+  const remove = async () => {
+    await db.entries.delete(entry!.id!);
+    toast('Removed', () => void db.entries.put(entry!));
+    onDone();
+  };
+  const step = unit === 0 ? 10 : 0.5;
+  return (
+    <Sheet title={food.name} onClose={onClose} action={
+      <div className="flex gap-2">
+        {entry && <button onClick={remove} className="btn2 text-red-700">Delete</button>}
+        <button onClick={save} disabled={!grams} className="btn flex-1">{entry ? 'Save' : 'Add'} · {n0(m.kcal)} kcal</button>
+      </div>}>
+      <div className="text-sm text-ink-muted -mt-1 mb-3">{[food.brand, `${n0(food.per100.kcal)} kcal per 100 g`, food.source === 'ai' && 'AI estimate'].filter(Boolean).join(' · ')}</div>
+      <div className="grid grid-cols-4 gap-2 text-center mb-4">
+        {([['Calories', n0(m.kcal), COLORS.kcal], ['Protein', g1(m.protein) + 'g', COLORS.protein], ['Carbs', g1(m.carbs) + 'g', COLORS.carbs], ['Fat', g1(m.fat) + 'g', COLORS.fat]] as const).map(([l, v, c]) => (
+          <div key={l} className="rounded-2xl py-2.5" style={{ background: c.track }}><div className="font-semibold tabular-nums">{v}</div><div className="text-xs text-slate-600">{l}</div></div>
+        ))}
+      </div>
+      <div className="flex items-end gap-2">
+        <button aria-label="Less" className="btn2 h-12 w-12 text-xl !p-0" onClick={() => setQty(Math.max(step, (qty ?? 0) - step))}>−</button>
+        <Num label="Amount" hideLabel value={qty} onChange={setQty} className="flex-1" />
+        <button aria-label="More" className="btn2 h-12 w-12 text-xl !p-0" onClick={() => setQty((qty ?? 0) + step)}>+</button>
+      </div>
+      <div className="mt-3 flex flex-wrap gap-2">
+        {units.map((u, i) => <button key={i} onClick={() => pick(i)} aria-pressed={unit === i} className={cx('rounded-full border px-3 py-2 text-sm', unit === i ? 'border-brand-600 bg-brand-50 font-semibold text-brand-700' : 'border-surface-border')}>{i === 0 ? 'grams' : `${u.label} (${g1(u.grams)} g)`}</button>)}
+      </div>
+      <div className="mt-4"><SlotPicker value={slot} onChange={setSlot} /></div>
+    </Sheet>
+  );
+}
+export function SlotPicker({ value, onChange }: { value: MealSlot; onChange: (s: MealSlot) => void }) {
+  return (
+    <div role="radiogroup" aria-label="Meal" className="flex gap-1 rounded-full bg-slate-100 p-1 text-xs">
+      {SLOTS.map((s) => <button key={s} role="radio" aria-checked={value === s} onClick={() => onChange(s)} className={cx('flex-1 rounded-full py-2 capitalize', value === s ? 'bg-white font-semibold text-ink shadow-sm' : 'text-ink-muted')}>{s}</button>)}
+    </div>
+  );
+}
+export const entryFood = (e: Entry): Food => ({ id: e.foodId ?? '', name: e.name, brand: e.brand, per100: e.per100, source: e.source, portions: e.portions ?? [], rank: 0 });
