@@ -271,6 +271,10 @@ await page.goto(base + '#/train'); await page.getByRole('heading', { name: 'Full
 const mus = page.getByRole('region', { name: 'Your muscles' }), tone = (p) => mus.locator(`[data-part=${p}]`).first().getAttribute('data-shade').then(Number);
 check('muscle map lights up what was trained', (await tone('quads')) >= 1 && (await tone('biceps')) === 0, `quads ${await tone('quads')}`);
 await mus.screenshot({ path: `${out}/31b-muscles.png` });
+const setSex = (sex) => page.evaluate((sex) => new Promise((res) => { const o = indexedDB.open('macros-2'); o.onsuccess = () => { const tx = o.result.transaction('kv', 'readwrite'), st = tx.objectStore('kv'), q = st.get('profile'); q.onsuccess = () => st.put({ ...q.result, value: { ...q.result.value, sex } }); tx.oncomplete = () => { o.result.close(); res(); }; }; }), sex);
+const figure = () => mus.locator('svg[data-sex]').getAttribute('data-sex'), sexWas = await figure();
+await setSex('female'); await page.reload(); await mus.waitFor(); const woman = await figure(); await mus.screenshot({ path: `${out}/31b-woman.png` });
+await setSex('male'); await page.reload(); await mus.waitFor(); check('the body matches your sex', sexWas === 'male' && woman === 'female' && (await figure()) === 'male');
 await mus.getByRole('radio', { name: 'Sets this week' }).click(); check('map switches to weekly sets', (await tone('quads')) === 1 && (await tone('chest')) === 0); await mus.screenshot({ path: `${out}/31c-sets.png` });
 await mus.getByRole('radio', { name: 'Recovery' }).click(); await page.clock.setFixedTime(Date.now() + 5 * 864e5); await page.reload(); await mus.waitFor(); check('muscles recover as days pass', (await tone('quads')) === 0); await page.clock.setSystemTime(Date.now());
 // Logged afterwards: move the workout back, then say how a muscle feels.

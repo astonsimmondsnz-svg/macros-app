@@ -29,8 +29,8 @@ export default function Muscles({ gym }: { gym: Gym }) {
       <Tabs label="Muscle view" value={view} onChange={setView} options={[{ v: 'tired', t: 'Recovery' }, { v: 'sets', t: 'Sets this week' }]} />
       <div className="mt-3">
         {view === 'tired'
-          ? <BodyMap colors={HEAT} shadeOf={(p) => shade(tired[p].loss)} picked={part} onPick={setPart} label={still.length ? `Still tired: ${still.map((p) => PART_NAME[p]).join(', ')}` : 'Every muscle is ready'} />
-          : <BodyMap colors={COOL} shadeOf={(p) => setShade(sets[p])} picked={part} onPick={setPart} label="Sets for each muscle this week. The list below has the numbers." />}
+          ? <BodyMap sex={gym.sex} colors={HEAT} shadeOf={(p) => shade(tired[p].loss)} picked={part} onPick={setPart} label={still.length ? `Still tired: ${still.map((p) => PART_NAME[p]).join(', ')}` : 'Every muscle is ready'} />
+          : <BodyMap sex={gym.sex} colors={COOL} shadeOf={(p) => setShade(sets[p])} picked={part} onPick={setPart} label="Sets for each muscle this week. The list below has the numbers." />}
         {view === 'tired' ? <Scale colors={HEAT} from="Ready" to="Very tired" /> : <Scale colors={COOL} from="No sets" to={`${GOOD} or more`} />}
       </div>
       {view === 'tired' ? (
@@ -106,5 +106,5 @@ function PartSheet({ gym, part, tired, now, sets, since, onClose }: { gym: Gym; 
 /** What one workout hit, shown when you finish it. */
 export function WorkoutMap({ gym, w }: { gym: Gym; w: Workout }) {
   const t = recovery(workIn(gym, [w]), w.end ?? Date.now(), paceOf(gym).pace);
-  return <div className="mt-4"><BodyMap colors={HEAT} shadeOf={(p) => shade(t[p].loss)} label={`Worked: ${PARTS.filter((p) => shade(t[p].loss) > 0).map((p) => PART_NAME[p]).join(', ') || 'nothing much'}`} /><Scale colors={HEAT} from="Barely worked" to="Worked hard" /></div>;
+  return <div className="mt-4"><BodyMap sex={gym.sex} colors={HEAT} shadeOf={(p) => shade(t[p].loss)} label={`Worked: ${PARTS.filter((p) => shade(t[p].loss) > 0).map((p) => PART_NAME[p]).join(', ') || 'nothing much'}`} /><Scale colors={HEAT} from="Barely worked" to="Worked hard" /></div>;
 }

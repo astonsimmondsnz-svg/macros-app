@@ -4,17 +4,17 @@ import { addDays, dateKey, dayNum, weekday } from './dates';
 import { analyse, db, type Profile, type Routine, type Workout, type WorkoutItem } from './db';
 import { ALL_GEAR, EXERCISES, KIND, type Exercise } from './exercises';
 import { learnPace, partsOf, recovery, type Feel, type Feeling, type Pace, type Part, type Work } from './body';
-import { isTeen } from './plan';
+import { isTeen, type Sex } from './plan';
 import { bestOf, fitScheme, minutesOf, nextTarget, noReps, schemeFor, type Setup, volume, type Past, type PlanItem } from './train';
 
-export interface Gym { routines: Routine[]; done: Workout[]; active: Workout | null; all: Exercise[]; by: Map<string, Exercise>; steps: Map<string, number>; /** Your last answers in Build my plan. */ setup?: Setup; feels: Feel[] }
+export interface Gym { routines: Routine[]; done: Workout[]; active: Workout | null; all: Exercise[]; by: Map<string, Exercise>; steps: Map<string, number>; /** Your last answers in Build my plan. */ setup?: Setup; feels: Feel[]; sex: Sex }
 export async function loadGym(): Promise<Gym> {
-  const [routines, workouts, own, prefs, setup, feels] = await Promise.all([db.routines.orderBy('order').toArray(), db.workouts.orderBy('start').toArray(), db.exercises.toArray(), db.exprefs.toArray(), db.kv.get('setup'), db.kv.get('feels')]);
+  const [routines, workouts, own, prefs, setup, feels, me] = await Promise.all([db.routines.orderBy('order').toArray(), db.workouts.orderBy('start').toArray(), db.exercises.toArray(), db.exprefs.toArray(), db.kv.get('setup'), db.kv.get('feels'), db.kv.get('profile')]);
   const was: Setup | undefined = setup?.value;
   // Someone who said they had everything has the things added to the list since, too.
   const all1 = was && !was.asked && ALL_GEAR.every((g) => g === 'ezbar' || was.gear.includes(g));
   const all = [...own, ...EXERCISES];
-  return { routines, done: workouts.filter((w) => w.end), active: workouts.find((w) => !w.end) ?? null, all, by: new Map(all.map((e) => [e.id, e])), steps: new Map(prefs.map((p) => [p.id, p.step])), setup: all1 ? { ...was, gear: ALL_GEAR } : was, feels: feels?.value ?? [] };
+  return { routines, done: workouts.filter((w) => w.end), active: workouts.find((w) => !w.end) ?? null, all, by: new Map(all.map((e) => [e.id, e])), steps: new Map(prefs.map((p) => [p.id, p.step])), setup: all1 ? { ...was, gear: ALL_GEAR } : was, feels: feels?.value ?? [], sex: me?.value?.sex === 'female' ? 'female' : 'male' };
 }
 export const useGym = () => useLiveQuery(loadGym, []);
 export const stepOf = (g: Gym, e: Exercise) => g.steps.get(e.id) ?? KIND[e.kind].step;
