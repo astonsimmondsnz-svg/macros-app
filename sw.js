@@ -1,7 +1,7 @@
 // Keeps a full copy of the app on the phone. Only this app's own files are stored.
 const APP = `macros ${registration.scope} `;
-const CACHE = APP + 'e6f59d4c067a';
-const FILES = ['./', "./assets/esm-Ca9E5NFH.js","./assets/female-back-hqUpNfL-.webp","./assets/female-front-CMflUwQr.webp","./assets/index-D0CVqN-9.css","./assets/index-f-8r_xUq.js","./assets/male-back-6T26EN2h.webp","./assets/male-front-0b0xhsRv.webp","./assets/node.browser-CHk19ytr.js","./assets/node.browser-z36TnQlB.js","./assets/sdk-ExJu5YCz.js","./assets/search.worker-wurHY9CS.js","./data/foods.json","./data/products.json","./icons/icon-192.png","./icons/icon-512.png","./icons/icon-maskable.svg","./icons/icon.svg","./icons/maskable-512.png","./index.html","./manifest.json"];
+const CACHE = APP + '7982b0fb4113';
+const FILES = ['./', "./assets/esm-Ca9E5NFH.js","./assets/female-back-hqUpNfL-.webp","./assets/female-front-CMflUwQr.webp","./assets/index-DiXmU6I8.js","./assets/index-fk3CjiIp.css","./assets/male-back-6T26EN2h.webp","./assets/male-front-0b0xhsRv.webp","./assets/node.browser-BWpvbFcq.js","./assets/node.browser-C81_pyO0.js","./assets/sdk-BfNj0aQY.js","./assets/search.worker-wurHY9CS.js","./data/foods.json","./data/products.json","./icons/icon-192.png","./icons/icon-512.png","./icons/icon-maskable.svg","./icons/icon.svg","./icons/maskable-512.png","./index.html","./manifest.json"];
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES.filter((f) => f !== './index.html'))).then(() => self.skipWaiting()));
 });
