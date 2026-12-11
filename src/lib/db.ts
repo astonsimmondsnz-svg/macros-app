@@ -5,7 +5,7 @@ import { estimate, type DayEstimate, type DayInput } from './engine';
 import { buildTargets, fitGoal, fitProgram, isTeen, smoothBurn, startingBurn, type Body, type Goal, type Macros, type Program } from './plan';
 import { keyAllowed } from './keys';
 import type { Micro } from './nutrients';
-import type { Exercise } from './exercises';
+import { KIND, MUSCLES, type Exercise } from './exercises';
 import type { PlanItem, Scheme, SetLog, Target } from './train';
 import type { Food, Per100, Portion, Source } from './types';
 
@@ -216,12 +216,13 @@ export async function saveBackup() {
 const num = (v: unknown) => typeof v === 'number' && Number.isFinite(v), text = (v: unknown) => typeof v === 'string', day = (v: unknown) => text(v) && /^\d{4}-\d\d-\d\d$/.test(v as string);
 const food = (v: any) => !!v && num(v.kcal) && num(v.protein) && num(v.carbs) && num(v.fat);
 const item = (v: any) => !!v && text(v.name) && num(v.grams) && food(v.per100) && (v.micro == null || Array.isArray(v.micro));
+const maybe = (v: unknown) => v == null || num(v), planned = (v: any, named: unknown = true) => !!v && (named === false || text(v.ex)) && num(v.sets) && num(v.min) && num(v.max) && num(v.rir) && num(v.rest);
 const CHECK: Record<(typeof TABLES)[number], (r: any) => boolean> = {
   entries: (r) => item(r) && day(r.date) && SLOTS.includes(r.slot), weights: (r) => day(r.date) && num(r.kg), marks: (r) => day(r.date) && ['complete', 'partial', 'fasted'].includes(r.status),
   foods: (r) => text(r.id) && text(r.name) && food(r.per100) && Array.isArray(r.portions) && (!r.recipe || (Array.isArray(r.recipe.items) && r.recipe.items.every(item))), meals: (r) => text(r.name) && Array.isArray(r.items) && r.items.every(item),
   plans: (r) => day(r.from) && num(r.burn) && Array.isArray(r.days) && r.days.length === 7 && r.days.every(food), corrections: (r) => text(r.key) && num(r.ai) && num(r.final), kv: (r) => text(r.key),
-  routines: (r) => text(r.name) && Array.isArray(r.items), workouts: (r) => day(r.date) && num(r.start) && Array.isArray(r.items) && r.items.every((i: any) => text(i.ex) && Array.isArray(i.sets) && i.scheme && i.target),
-  exercises: (r) => text(r.id) && text(r.name) && Array.isArray(r.main) && Array.isArray(r.also), exprefs: (r) => text(r.id), measures: (r) => day(r.date),
+  routines: (r) => text(r.name) && Array.isArray(r.items) && r.items.every(planned), workouts: (r) => day(r.date) && num(r.start) && maybe(r.end) && Array.isArray(r.items) && r.items.every((i: any) => i && text(i.ex) && (i.name == null || text(i.name)) && planned(i.scheme, false) && i.target && Array.isArray(i.target.reps) && Array.isArray(i.sets) && i.sets.every((s: any) => s && maybe(s.kg) && maybe(s.reps))),
+  exercises: (r) => text(r.id) && text(r.name) && Object.hasOwn(KIND, r.kind) && [r.main, r.also].every((l) => Array.isArray(l) && l.every((m) => MUSCLES.includes(m))), exprefs: (r) => text(r.id) && maybe(r.step) && maybe(r.bar) && (r.note == null || text(r.note)), measures: (r) => day(r.date) && SITES.every((s) => maybe(r[s])),
 };
 export async function importBackup(text: string): Promise<{ leftOut: number }> {
   let data: any;
@@ -235,6 +236,9 @@ export async function importBackup(text: string): Promise<{ leftOut: number }> {
   const me = fine.kv.find((r: any) => r.key === 'profile')?.value;
   if (!me || !num(me.age) || !num(me.heightCm) || !num(me.startKg) || !['male', 'female'].includes(me.sex) || !me.goal || !me.program || !day(me.startDate) || !day(me.lastCheckIn)) throw new Error('This backup file is damaged, so nothing was changed.');
   const key = (await getProfile())?.aiKey;
+  // Photos aren't in backups, and their numbers start again on a new phone. Keep a link only if this phone has that very photo.
+  const seen = new Set((await db.entries.filter((e) => !!e.photoId).toArray()).map((e) => `${e.ts} ${e.photoId}`));
+  for (const e of fine.entries) if (e.photoId && !seen.has(`${e.ts} ${e.photoId}`)) delete e.photoId;
   delete me.aiKey;
   await db.transaction('rw', tables.map((t) => db.table(t)), async () => {
     for (const t of tables) {

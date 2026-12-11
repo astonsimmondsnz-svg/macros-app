@@ -118,7 +118,7 @@ function Item({ gym, w, item, n, live, asking, tick, ask, save, onMenu }: { gym:
   const kgFor = (i: number) => item.sets[i].kg ?? item.sets.slice(0, i).reverse().find((x) => x.kg !== null)?.kg ?? t.kg;
   const bar = gym.prefs.get(e.id)?.bar ?? 20, note = gym.prefs.get(e.id)?.note;
   const started = item.sets.some((x) => x.done), lastDone = item.sets.filter((x) => x.done).at(-1), left = item.sets.findIndex((x) => !x.done);
-  const warm = live && !started ? warmUp(e, t.kg) : [], first = kgFor(0), side = live && e.kind === 'barbell' ? plates(left >= 0 ? kgFor(left) : first, bar) : null;
+  const warm = live && !started ? warmUp(e, t.kg, bar) : [], first = kgFor(0), side = live && e.kind === 'barbell' ? plates(left >= 0 ? kgFor(left) : first, bar) : null;
   const better = live && t.move === 'first' && lastDone && left >= 0 && item.sets[left].kg === null ? retune(e, s, lastDone, stepOf(gym, e), w.bodyKg) : null;
   return (
     <section aria-label={e.name} className="card !px-3">

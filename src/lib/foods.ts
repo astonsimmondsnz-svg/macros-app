@@ -63,7 +63,10 @@ export async function regulars(limit = 20): Promise<{ food: Food; grams: number 
     if (hit) hit.score += pts;
     else m.set(key, { grams: e.grams, score: pts, food: { id: key, name: e.name, brand: e.brand, per100: e.per100, micro: e.micro, source: e.source, portions: e.portions ?? [], rank: 0 } });
   }
-  return [...m.values()].sort((a, b) => b.score - a.score).slice(0, limit);
+  const top = [...m.values()].sort((a, b) => b.score - a.score).slice(0, limit);
+  // Your own foods and recipes may have been corrected since you last logged them.
+  const own = await db.foods.bulkGet(top.map((r) => r.food.id));
+  return top.map((r, i) => (own[i] ? { ...r, food: customToFood(own[i]!) } : r));
 }
 
 /** Food logged before nutrients existed gets them from the food list, if the food is still in it. */

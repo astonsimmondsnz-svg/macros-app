@@ -56,8 +56,11 @@ await btn('Log food').click(); await btn('Copy a day').click(); await page.getBy
 await btn(/^Add 500 kcal/).click(); await shut(); await wait(400);
 const copied = (await dump('entries')).filter((e) => e.date === now && /long ago/.test(e.name)); check('copies only the meals you tick', copied.length === 1 && copied[0].slot === 'lunch');
 
-// --- Own food can be changed
-await page.goto(base + '#/add?tab=mine'); await btn(/Options for Test chilli|Change Test chilli/).first().click().catch(() => {}); await wait(); await shot('own-options'); if (await page.getByRole('dialog').count()) await page.keyboard.press('Escape'); await wait();
+// --- A recipe can be corrected, and the corrected one is what gets offered
+await page.goto(base + '#/add?tab=mine'); await btn('Options for Test chilli').click(); await page.getByRole('dialog').waitFor(); await wait(); await shot('own-options'); await dlg.getByRole('button', { name: 'Change', exact: true }).click(); await wait();
+await page.getByLabel(/^Cooked weight/).fill('1200'); await btn('Save recipe').click(); await wait(600); if (await page.getByRole('dialog').count()) await page.keyboard.press('Escape');
+await page.goto(base + '#/add'); await page.reload(); await wait(800); const fresh = (await dump('foods')).find((f) => f.name === 'Test chilli').per100.kcal;
+check('a corrected recipe replaces the old one in your regulars', Math.abs(fresh * 2 - dish.per100.kcal) < 1 && new RegExp(`Test chilli[^]*?${Math.round(fresh * 1.5)}\\D`).test(await main()), `${fresh} ${(await main()).match(/Test chilli[^]{0,80}/)?.[0].replace(/\s+/g, ' ')}`);
 
 // --- Measurements
 await page.goto(base + '#/measure'); await btn('Take your first measurements').click(); await page.getByLabel('Waist').fill('4'); check('refuses an impossible measurement', await btn('Save', true).isDisabled());
@@ -66,9 +69,13 @@ await btn('Measure', true).click(); await page.getByLabel('Day', { exact: true }
 check('measurements show the change', /−4\.0 since/.test(await main()) && (await dump('measures')).length === 2, (await main()).match(/cm, [^\n]*/)?.[0]);
 
 // --- Notes on an exercise turn up in the workout
-await page.goto(base + '#/exercise?id=bench-press'); await page.getByPlaceholder(/seat on 4/).fill('Feet up on the plate'); await page.getByPlaceholder(/seat on 4/).blur(); await page.getByLabel('Your bar weighs').selectOption({ label: '15 kg' }).catch(async () => page.getByLabel('Your bar weighs').selectOption({ index: 1 })); await wait(400);
+await page.goto(base + '#/exercise?id=bench-press'); await page.getByPlaceholder(/seat on 4/).fill('Feet up on the plate'); await page.getByLabel('Your bar weighs').selectOption({ label: '15 kg' }).catch(async () => page.getByLabel('Your bar weighs').selectOption({ index: 1 })); await wait(400);
 await page.goto(base + '#/train'); await btn(/^Start an empty workout/).click(); await btn('Add an exercise').click(); await page.getByLabel('Search exercises').fill('bench press'); await dlg.getByText('Bench press', { exact: true }).click(); await wait(400);
 check('your note shows in the workout', /Feet up on the plate/.test(await main())); await shot('note');
+
+const bp = page.getByRole('region', { name: 'Bench press', exact: true }); await bp.getByLabel('Set 1 weight').fill('40'); await bp.getByLabel('Set 1 reps', { exact: true }).fill('8'); await bp.getByRole('button', { name: 'Set 1 done' }).click(); await wait();
+await btn('Finish', true).click(); await btn('Save workout').click(); await btn('Delete this workout').waitFor(); await wait(700);
+check('finishing opens the summary and stays there', /workout\?id=/.test(page.url()) && await btn('Delete this workout').isVisible());
 
 // --- Dark mode sticks
 await page.goto(base + '#/settings'); await page.getByRole('radio', { name: 'Dark', exact: true }).click(); await page.reload(); await page.getByRole('heading', { name: 'Settings' }).waitFor();

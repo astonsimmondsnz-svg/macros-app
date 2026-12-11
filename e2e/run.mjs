@@ -322,12 +322,13 @@ await btn('Core', true).first().click(); await btn('Save exercise').click(); awa
 check('own exercise added to a workout', (await dump('routines')).some((r) => r.items.some((i) => i.ex.startsWith('my:'))));
 await page.goto(base + '#/settings');
 const [file] = await Promise.all([page.waitForEvent('download'), btn('Save backup').click()]); await file.saveAs(`${out}/backup.json`);
-const saved = JSON.stringify([await dump('workouts'), await dump('routines'), await dump('exercises'), await dump('entries')]);
+// Photos aren't in a backup, so an entry loses its link to one unless this phone still has the same entry.
+const all = async () => JSON.stringify([await dump('workouts'), await dump('routines'), await dump('exercises'), (await dump('entries')).map(({ photoId, ...e }) => e)]), saved = await all();
 await page.evaluate(() => new Promise((res) => { const o = indexedDB.open('macros-2'); o.onsuccess = () => { const tx = o.result.transaction(['workouts', 'routines', 'entries'], 'readwrite'); for (const t of ['workouts', 'routines', 'entries']) tx.objectStore(t).clear(); tx.oncomplete = () => { o.result.close(); res(); }; }; }));
 page.on('dialog', (d) => d.accept());
 const [bf] = await Promise.all([page.waitForEvent('filechooser'), page.getByText('Restore', { exact: true }).click()]); await bf.setFiles(`${out}/backup.json`);
 await page.waitForTimeout(2500);
-check('backup brings back food and workouts', JSON.stringify([await dump('workouts'), await dump('routines'), await dump('exercises'), await dump('entries')]) === saved);
+check('backup brings back food and workouts', (await all()) === saved && !(await dump('entries')).some((e) => e.photoId));
 rmSync(`${out}/backup.json`);
 
 // --- A 16 year old, in a separate empty app

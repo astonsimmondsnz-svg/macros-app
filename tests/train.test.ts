@@ -128,6 +128,7 @@ describe('numbers', () => {
     expect(plates(61)).toBeNull();
     expect(warmUp(bench, 100)).toEqual([{ kg: 40, reps: 8 }, { kg: 60, reps: 5 }, { kg: 80, reps: 3 }]);
     expect(warmUp(bench, 20)).toEqual([]);
+    expect(warmUp(bench, 50, 25)[0].kg).toBe(25); expect(warmUp(bench, 30, 10)[0].kg).toBe(12.5);
   });
 });
 

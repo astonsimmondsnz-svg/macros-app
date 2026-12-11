@@ -1,6 +1,6 @@
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useState } from 'react';
-import { dateKey } from '../lib/dates';
+import { dateKey, niceDate } from '../lib/dates';
 import { analyse, db, guessSlot, sum, targetOn, type Profile } from '../lib/db';
 import { customToFood, plainFoods, regulars, withMicro } from '../lib/foods';
 import { helping, rank, STAPLES, vary, type Choice, type Idea } from '../lib/ideas';
@@ -38,9 +38,9 @@ export default function IdeasScreen({ q, profile }: { q: URLSearchParams; profil
   return (
     <>
       <Header back title="What could I eat?" />
-      <section className="card"><h2 className="eyebrow">Left today</h2>
+      <section className="card"><h2 className="eyebrow">{date === dateKey() ? 'Left today' : `Left on ${niceDate(date)}`}</h2>
         <div className="mt-2 grid grid-cols-4 gap-2 text-center">{(['kcal', 'protein', 'carbs', 'fat'] as const).map((k) => <div key={k} className="rounded-2xl py-2.5" style={{ background: COLORS[k].track }}><div className="font-semibold tabular-nums">{n0(Math.max(0, data.left[k]))}{k !== 'kcal' && 'g'}</div><div className="text-xs text-ink-muted">{k === 'kcal' ? 'kcal' : k}</div></div>)}</div></section>
-      {data.left.kcal < 60 ? <div className="mt-3"><Note>You've had about all your calories for today. If you're still hungry, eat something. One day a bit over changes very little.</Note></div> : <>
+      {data.left.kcal < 60 ? <div className="mt-3"><Note>You've had about all your calories for {date === dateKey() ? 'today' : 'that day'}. If you're still hungry, eat something. One day a bit over changes very little.</Note></div> : <>
         <div className="mt-3"><Tabs label="Foods to choose from" value={who} onChange={setWho} options={[{ v: 'all', t: 'Everything' }, { v: 'mine', t: 'Only mine' }]} /></div>
         <p className="mt-3 px-1 text-sm text-ink-muted">Best fits for your calories and macros{data.low.length > 0 && `, leaning toward ${data.low.slice(0, 2).map((l) => l.name.toLowerCase().replace(/vitamin (\w)/, (_, x) => `vitamin ${x.toUpperCase()}`)).join(' and ')}, which you've been low in`}.</p>
         <div className="mt-2 overflow-hidden rounded-3xl border border-surface-border bg-surface shadow-sm">

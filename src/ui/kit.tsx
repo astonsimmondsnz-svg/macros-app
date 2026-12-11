@@ -29,6 +29,8 @@ addEventListener('popstate', () => {
   if (steps && (history.state?.sheet ?? 0) < steps) { steps--; sheets.at(-1)?.close(); }
 });
 export function go(path: string, replace = false) {
+  // A pop-up that just closed may still be stepping back. Let it finish, or it would undo this move.
+  if (skip) { after = () => go(path, replace); return; }
   const open = history.state?.sheet ? steps : 0;
   clearTimeout(waiting);
   if (open) {

@@ -166,9 +166,9 @@ export function retune(e: Exercise, s: Scheme, set: SetLog, step: number, bodyKg
 }
 
 /** Light sets to do before the first heavy one. */
-export function warmUp(e: Exercise, kg: number | null): { kg: number; reps: number }[] {
-  if (!kg || !isCompound(e) || !['barbell', 'ez', 'dumbbell', 'kettlebell', 'smith', 'machine', 'cable'].includes(e.kind) || kg < (e.kind === 'barbell' ? 30 : 14)) return [];
-  const step = KIND[e.kind].step, floor = e.kind === 'barbell' ? 20 : step, seen = new Set<number>();
+export function warmUp(e: Exercise, kg: number | null, bar = 20): { kg: number; reps: number }[] {
+  if (!kg || !isCompound(e) || !['barbell', 'ez', 'dumbbell', 'kettlebell', 'smith', 'machine', 'cable'].includes(e.kind) || kg < (e.kind === 'barbell' ? bar * 1.5 : 14)) return [];
+  const step = KIND[e.kind].step, floor = e.kind === 'barbell' ? bar : step, seen = new Set<number>();
   return ([[0.4, 8], [0.6, 5], [0.8, 3]] as const).map(([f, reps]) => ({ kg: Math.max(floor, Math.round((kg * f) / step) * step), reps })).filter((w) => w.kg < kg && !seen.has(w.kg) && seen.add(w.kg));
 }
 /** Plates for each side of the bar, or null if it can't be made. */
