@@ -15,8 +15,8 @@ export default function BodyMap({ sex, shadeOf, colors, label, onPick, picked }:
       {f.fingers.map((x, i) => <path key={i} d={x.d} stroke={SKIN} strokeWidth={x.w} strokeLinecap="round" />)}
       {f.body.map((d, i) => <path key={i} d={d} fill={SKIN} />)}
       {f.pieces.map(({ part: p, d }, i) => p
-        ? <path key={i} d={d} data-part={p} data-shade={shadeOf(p)} fill={colors[shadeOf(p)]} stroke={picked === p ? '#fff' : SKIN} strokeWidth={picked === p ? 1.6 : 1} strokeLinejoin="round" onClick={onPick && (() => onPick(p))} className={onPick && 'cursor-pointer'}><title>{PART_NAME[p]}</title></path>
-        : <path key={i} d={d} fill={OTHER} stroke={SKIN} />)}
+        ? <path key={i} d={d} data-part={p} data-shade={shadeOf(p)} fill={colors[shadeOf(p)]} stroke={picked === p ? '#fff' : SKIN} strokeWidth={picked === p ? 2 : 1.6} strokeLinejoin="round" onClick={onPick && (() => onPick(p))} className={onPick && 'cursor-pointer'}><title>{PART_NAME[p]}</title></path>
+        : <path key={i} d={d} fill={OTHER} stroke={SKIN} strokeWidth={1.6} strokeLinejoin="round" />)}
     </>
   );
   const figure = (f: Figure, x: number) => (
@@ -28,9 +28,9 @@ export default function BodyMap({ sex, shadeOf, colors, label, onPick, picked }:
   );
   return (
     <div className="rounded-3xl p-3" style={{ background: '#1b1d2a' }}>
-      <svg viewBox="-112 -6 454 442" className="mx-auto w-full max-w-[24rem]" role="img" aria-label={label} data-sex={sex}>
-        {figure(FIGURES[sex].front, 0)}{figure(FIGURES[sex].back, 230)}
-        <text x={0} y={432} textAnchor="middle" fontSize={13} fill="#b4b8c8">Front</text><text x={230} y={432} textAnchor="middle" fontSize={13} fill="#b4b8c8">Back</text>
+      <svg viewBox="-104 -8 418 442" className="mx-auto w-full max-w-[24rem]" role="img" aria-label={label} data-sex={sex}>
+        {figure(FIGURES[sex].front, 0)}{figure(FIGURES[sex].back, 210)}
+        <text x={0} y={432} textAnchor="middle" fontSize={13} fill="#b4b8c8">Front</text><text x={210} y={432} textAnchor="middle" fontSize={13} fill="#b4b8c8">Back</text>
       </svg>
     </div>
   );

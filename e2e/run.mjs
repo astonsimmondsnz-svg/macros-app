@@ -304,7 +304,7 @@ await page.evaluate((w) => new Promise((res) => { const o = indexedDB.open('macr
   for (let i = 0; i < 20; i++) { const d = new Date(Date.now() - (20 - i) * 3.5 * 864e5), date = d.toLocaleDateString('en-CA'); const { id, ...c } = structuredClone(w); st.add({ ...c, date, start: +d, end: +d + 3e6, items: [{ ...c.items[0], sets: [0, 1, 2].map(() => ({ kg: 60 + 2.5 * Math.floor(i / 2), reps: i % 2 ? 10 : 8, rir: 2, done: true, at: +d + 3e6 })) }] }); }
   tx.oncomplete = () => { o.result.close(); res(); }; }; }), ws[0]);
 await page.reload(); await page.getByText('Your strength').waitFor(); await shot('35-train-history', true);
-await mus.locator('[data-part=quads]').first().click(); await page.getByText('Sets each week').waitFor(); await shot('35b-part'); await btn('Close').click();
+await mus.locator('[data-part=quads]').nth(1).click(); await page.getByText('Sets each week').waitFor(); await shot('35b-part'); await btn('Close').click();
 await btn('Start Full body A').click(); await sq.waitFor();
 check('adds weight after reaching the top of the range', /go up 2.5 kg/.test(await sq.innerText()) && (await sq.getByLabel('Set 1 weight').getAttribute('placeholder')) === '85', (await sq.innerText()).split('\n')[2]);
 check('shows warm-up and plates', /Warm up first/.test(await sq.innerText()) && /20 kg bar: 25 \+ 5 \+ 2.5/.test(await sq.innerText()));
