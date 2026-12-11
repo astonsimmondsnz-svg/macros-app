@@ -16,12 +16,12 @@ import womanFront from './body/female-front.webp';
 interface View { body: string; pieces: { part: Part | null; d: string }[] }
 interface Figure { front: View; back: View; share: Record<'head' | 'neck' | 'shoulders' | 'waist' | 'hips', number> }
 export const FIGURES = body as unknown as Record<Sex, Figure>;
-const LIGHT: Record<Sex, { front: string; back: string }> = { male: { front: manFront, back: manBack }, female: { front: womanFront, back: womanBack } };
+export const LIGHT: Record<Sex, { front: string; back: string }> = { male: { front: manFront, back: manBack }, female: { front: womanFront, back: womanBack } };
 
 /** Grey for nothing, then one hue getting stronger. Red is tiredness, blue is how much you did. */
 export const HEAT = ['#9a9db0', '#eab9c1', '#f28c9b', '#f5566e', '#e3143a'];
 export const COOL = ['#9a9db0', '#a9c6f5', '#7aa8f7', '#4b8bfa', '#1f6bf2'];
-const SKIN = '#3a3e50', OTHER = '#686c80';
+export const SKIN = '#3a3e50', OTHER = '#686c80';
 
 /** Front and back view, as a man or a woman. `shadeOf` gives 0 to 4 for each part. */
 export default function BodyMap({ sex, shadeOf, colors, label, onPick, picked }: { sex: Sex; shadeOf: (p: Part) => number; colors: string[]; label: string; onPick?: (p: Part) => void; picked?: Part | null }) {

@@ -5,13 +5,13 @@ import type { Gym } from '../lib/gym';
 import { go, Sheet } from './kit';
 
 /** Bump this and change the list when there is something worth telling people about. Newcomers never see it. */
-const VERSION = 6;
+const VERSION = 7;
 const NEWS: [string, string, string?][] = [
-  ['Meals as one line', 'Tap "Save as meal" to group foods, like toast and toppings or a smoothie, into one line you can open. Saved meals and recipes now live together in My meals.', '/add?tab=mine'],
-  ['Water', 'Log drinks with one tap on Today. The goal is from European guidelines, plus extra on training days.'],
-  ['Progress photos', 'Take photos every few weeks and compare them with a slider. They never leave your phone.', '/progress'],
-  ['Easier pop-ups', 'Swipe a pop-up down or tap outside it to close it.'],
-  ['Easier muscle map', 'Tap near a muscle, or pick one from the list under the body.', '/train'],
+  ['See the muscles', 'Each exercise now shows the muscles it works on the body. Find it under Muscles, how to, history in a workout, or tap an exercise on Train.', '/train'],
+  ['What your sets do', 'Change reps, sets, effort and speed, and see whether that builds strength, size, power or endurance.'],
+  ['Pictures in the exercise list', 'Each exercise has a small picture of the muscles it works.'],
+  ['82 more exercises', 'Including single-leg hip thrusts, B-stance hip thrusts, Cossack squats, carries and more one-sided moves.'],
+  ['Progress photos are easier to find', 'They now sit at the top of Trends, with your latest photo.', '/progress'],
 ];
 export const markSeen = () => localStorage.setItem('news', String(VERSION));
 const DAY = 864e5, ago = (key: string) => (Date.now() - Number(localStorage.getItem(key) ?? 0)) / DAY;

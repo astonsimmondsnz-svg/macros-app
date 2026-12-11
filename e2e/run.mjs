@@ -264,7 +264,7 @@ check('workout and timer survive closing the app', (await sq.getByLabel('Set 1 w
 for (const n of [2, 3]) { await sq.getByRole('button', { name: `Set ${n} done` }).click(); await sq.getByRole('button', { name: '2', exact: true }).click(); }
 await page.waitForTimeout(400); check('weight carries to the next set', (await sq.getByLabel('Set 3 weight').inputValue()) === second);
 await btn('Options for Bench press').click(); await btn('Swap exercise').click(); await page.getByLabel('Search exercises').fill('db bench'); await shot('33-swap');
-await page.getByRole('dialog').getByText('Dumbbell bench press').click();
+await page.getByRole('dialog').getByText('Dumbbell bench press', { exact: true }).click();
 await card('Dumbbell bench press').waitFor(); check('swap works mid-workout', (await card('Bench press').count()) === 0);
 await btn('Finish', true).click(); await btn('Save workout').click();
 await page.getByRole('button', { name: 'Delete this workout' }).waitFor(); await shot('34-done', true);

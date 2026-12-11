@@ -1,7 +1,7 @@
 import { useLiveQuery } from 'dexie-react-hooks';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { addDays, dateKey, dayNum, keyOf, niceDate } from '../lib/dates';
-import { analyse, targetOn, type Analysis, type Profile } from '../lib/db';
+import { analyse, db, targetOn, type Analysis, type Profile } from '../lib/db';
 import { KCAL_PER_KG } from '../lib/engine';
 import { forecast } from '../lib/insights';
 import { setsIn, useGym, weekStart } from '../lib/gym';
@@ -37,6 +37,7 @@ export default function Trends({ profile }: { profile: Profile }) {
   return (
     <>
       <Header title="Trends" right={<div className="w-44"><Tabs label="Range" value={range} onChange={setRange} options={[{ v: 14, t: '2w' }, { v: 30, t: '1m' }, { v: 90, t: '3m' }]} /></div>} />
+      {!isTeen(profile) && <BodyLinks />}
       <Week a={a} profile={profile} />
       <section className="card mt-4">
         <div className="flex items-baseline justify-between"><h2 className="eyebrow">Calories you burn</h2><span className="rounded-full bg-brand-50 px-2 py-0.5 text-xs font-medium text-brand-700">{conf}</span></div>
@@ -50,7 +51,6 @@ export default function Trends({ profile }: { profile: Profile }) {
         <Chart label="Scale weight and weight trend" dates={dates} fmt={(n) => n.toFixed(1)} series={[{ name: 'Scale', kind: 'dots', color: 'var(--dot)', values: dates.map((d) => w.get(d) ?? null) }, { name: 'Trend', kind: 'line', color: 'var(--protein)', area: true, values: trend }]} />
         <p className="mt-1 text-xs text-ink-muted">Dots are weigh-ins. The line ignores day-to-day water swings.</p>
         {goalLine && <div className="mt-3 rounded-2xl bg-brand-50 p-3 text-sm text-good">{goalLine}</div>}
-        {!isTeen(profile) && <div className="mt-3 grid grid-cols-2 gap-2"><button onClick={() => go('/measure')} className="btn2 flex items-center text-left"><span className="flex-1">Measurements</span><span aria-hidden className="text-ink-muted">›</span></button><button onClick={() => go('/progress')} className="btn2 flex items-center text-left"><span className="flex-1">Progress photos</span><span aria-hidden className="text-ink-muted">›</span></button></div>}
       </section>
       <section className="card mt-4">
         <h2 className="eyebrow">Calories eaten</h2>
@@ -92,5 +92,24 @@ function Week({ a, profile }: { a: Analysis; profile: Profile }) {
       </div>
       <p className="mt-2 text-xs text-ink-muted">Filled means a full day of food, an outline is part of one, and a dot is a workout. Tap a day to open it.</p>
     </section>
+  );
+}
+/** Progress photos and measurements, at the top so they're easy to find. Shows your latest photo if you have one. */
+function BodyLinks() {
+  const pic = useLiveQuery(() => db.bodyPics.orderBy('date').last(), []), m = useLiveQuery(() => db.measures.orderBy('date').last(), []);
+  const [url, setUrl] = useState('');
+  useEffect(() => { if (!pic) return setUrl(''); const u = URL.createObjectURL(pic.thumb); setUrl(u); return () => URL.revokeObjectURL(u); }, [pic]);
+  const since = (d: string) => niceDate(d).replace(/^\w+,? (?=\d)/, '');
+  return (
+    <div className="mb-4 grid grid-cols-2 gap-2">
+      <button onClick={() => go('/progress')} className="card flex !p-3 items-center gap-3 text-left active:bg-surface-alt">
+        {url ? <img src={url} alt="" className="h-12 w-12 shrink-0 rounded-xl object-cover" /> : <span aria-hidden className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-brand-50 text-2xl">📷</span>}
+        <span className="min-w-0"><span className="block font-medium leading-tight">Progress photos</span><span className="block text-xs text-ink-muted">{pic ? `Last ${since(pic.date)}` : 'Take your first'}</span></span>
+      </button>
+      <button onClick={() => go('/measure')} className="card flex !p-3 items-center gap-3 text-left active:bg-surface-alt">
+        <span aria-hidden className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-brand-50 text-2xl">📏</span>
+        <span className="min-w-0"><span className="block font-medium leading-tight">Measure&shy;ments</span><span className="block text-xs text-ink-muted">{m ? `Last ${since(m.date)}` : 'Waist, hips and more'}</span></span>
+      </button>
+    </div>
   );
 }

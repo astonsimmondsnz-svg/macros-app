@@ -97,7 +97,7 @@ export default function WorkoutScreen({ q, profile }: { q: URLSearchParams; prof
         <Sheet title={m.name} onClose={() => setMenu(null)}>
           <div className="grid grid-cols-2 gap-2">
             <button className="btn2" onClick={() => setPick(menu!)}>Swap exercise</button>
-            <button className="btn2" onClick={() => go(`/exercise?id=${encodeURIComponent(m.ex)}`)}>How to, notes, history</button>
+            <button className="btn2" onClick={() => go(`/exercise?id=${encodeURIComponent(m.ex)}`)}>Muscles, how to, history</button>
             <button className="btn2" disabled={menu === 0} onClick={() => { const i = menu!; setMenu(null); setAsking(null); void save((x) => { [x.items[i - 1], x.items[i]] = [x.items[i], x.items[i - 1]]; }); }}>Move up</button>
             <button className="btn2" disabled={menu === w.items.length - 1} onClick={() => { const i = menu!; setMenu(null); setAsking(null); void save((x) => { [x.items[i + 1], x.items[i]] = [x.items[i], x.items[i + 1]]; }); }}>Move down</button>
             <button className="btn2" disabled={m.sets.length < 2} onClick={() => { const i = menu!; setMenu(null); setAsking(null); void save((x) => { x.items[i].sets.pop(); }); }}>Remove last set</button>
