@@ -20,14 +20,15 @@ async function load(profile: Profile) {
   const full = [...a.days.values()].filter((d) => d.status === 'complete' && d.date < today && d.date >= from).map((d) => d.date).sort();
   return { entries, full, today };
 }
-export function useShort(profile: Profile) {
-  return useLiveQuery(async () => {
-    const { entries, full, today } = await load(profile), days = full.filter((d) => d >= addDays(today, -7));
-    if (days.length < 3) return null;
-    const list = entries.filter((e) => days.includes(e.date)).map(asEaten), ts = totals(list, days.length), kcal = list.reduce((s, i) => s + i.kcal, 0) / days.length;
-    return shortOf(ts, (k) => targetFor(k, profile, kcal)).map((s) => s.x.name);
-  }, [profile]);
+/** What has been low over the last week of full days, lowest first. Null until there are 3 full days to go on. */
+async function lowWeek(profile: Profile) {
+  const { entries, full, today } = await load(profile), days = full.filter((d) => d >= addDays(today, -7));
+  if (days.length < 3) return null;
+  const list = entries.filter((e) => days.includes(e.date)).map(asEaten), ts = totals(list, days.length), kcal = list.reduce((s, i) => s + i.kcal, 0) / days.length;
+  return shortOf(ts, (k) => targetFor(k, profile, kcal)).map((s) => ({ key: s.x.key, name: s.x.name, share: s.t.amount / s.target! }));
 }
+export const lowLately = async (profile: Profile) => (await lowWeek(profile)) ?? [];
+export const useShort = (profile: Profile) => useLiveQuery(async () => (await lowWeek(profile))?.map((l) => l.name) ?? null, [profile]);
 
 export default function NutrientsScreen({ q, profile }: { q: URLSearchParams; profile: Profile }) {
   const day = q.get('d') ?? dateKey();

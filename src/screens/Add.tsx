@@ -1,26 +1,32 @@
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { dateKey, niceDate } from '../lib/dates';
-import { db, getProfile, guessSlot, sum, type MealSlot } from '../lib/db';
-import { productsReady, regulars, searchFoods, watchProducts } from '../lib/foods';
+import { db, getProfile, guessSlot, sum, type CustomFood, type Item, type MealSlot } from '../lib/db';
+import { customToFood, productsReady, regulars, searchFoods, watchProducts } from '../lib/foods';
 import { parseAmount } from '../lib/search.ts';
 import type { Food } from '../lib/types';
 import CustomFoodSheet from '../ui/CustomFood';
 import FoodSheet from '../ui/FoodSheet';
-import { g1, go, Header, n0, Note, Spinner, Tabs, toast } from '../ui/kit';
+import RecipeForm from '../ui/RecipeForm';
+import { g1, go, Header, n0, Note, Sheet, Spinner, Tabs, toast } from '../ui/kit';
 
 export default function AddScreen({ q }: { q: URLSearchParams }) {
   const date = q.get('d') ?? dateKey();
   const slot = (q.get('s') as MealSlot) ?? guessSlot();
-  const [tab, setTab] = useState(q.get('tab') === 'meals' ? 'meals' : 'foods');
+  const [tab, setTab] = useState(q.get('tab') ? 'mine' : 'foods');
   const [text, setText] = useState('');
   const [found, setFound] = useState<Food[] | null>(null);
   const [err, setErr] = useState('');
   const [pick, setPick] = useState<{ food: Food; grams?: number; count?: number } | null>(null);
   const [custom, setCustom] = useState(false);
+  const [change, setChange] = useState<CustomFood | null>(null);
+  const [recipe, setRecipe] = useState<{ old?: CustomFood; start?: { name: string; items: Item[] } } | null>(null);
   const [added, setAdded] = useState(0);
   const recent = useLiveQuery(() => regulars(), [added]);
   const meals = useLiveQuery(() => db.meals.toArray(), []);
+  const own = useLiveQuery(() => db.foods.orderBy('id').toArray(), []) ?? [], recipes = own.filter((f) => f.recipe), made = own.filter((f) => !f.recipe);
+  // What you already logged keeps its own copy of the numbers, so nothing in your history changes.
+  const remove = async (f: CustomFood) => { await db.foods.delete(f.id); toast(`${f.name} deleted`, () => void db.foods.put(f)); };
   const profile = useLiveQuery(getProfile, []);
   const box = useRef<HTMLInputElement>(null);
   const amount = parseAmount(text);
@@ -38,7 +44,7 @@ export default function AddScreen({ q }: { q: URLSearchParams }) {
   return (
     <>
       <Header back title={`Add to ${niceDate(date).toLowerCase()}`} right={added > 0 && <button className="btn !py-2" onClick={() => go(date === dateKey() ? '/' : `/?d=${date}`, true)}>Done</button>} />
-      <Tabs label="What to add" value={tab} onChange={setTab} options={[{ v: 'foods', t: 'Foods' }, { v: 'meals', t: 'My meals' }]} />
+      <Tabs label="What to add" value={tab} onChange={setTab} options={[{ v: 'foods', t: 'Foods' }, { v: 'mine', t: 'Meals and recipes' }]} />
       {tab === 'foods' ? (
         <>
           <div className="sticky top-0 z-10 -mx-4 bg-surface-alt px-4 py-3">
@@ -62,22 +68,35 @@ export default function AddScreen({ q }: { q: URLSearchParams }) {
           {(found || recent) && <div className="mt-4 flex gap-2"><button className="btn2 flex-1" onClick={() => setCustom(true)}>Add from a label</button><button className="btn2 flex-1" onClick={() => go(`/scan?d=${date}&s=${slot}`)}>Scan barcode</button></div>}
         </>
       ) : (
-        <div className="mt-3 space-y-2">
-          {meals?.length === 0 && <p className="p-6 text-center text-sm text-ink-muted">No saved meals yet. On the Today screen, tap "Save meal" next to a meal you eat often.</p>}
-          {meals?.map((m) => {
-            const t = sum(m.items);
-            return (
-              <div key={m.id} className="card flex items-center gap-2 !p-3">
-                <div className="min-w-0 flex-1"><div className="font-medium">{m.name}</div><div className="truncate text-xs text-ink-muted">{m.items.map((i) => i.name).join(', ')}</div><div className="text-xs tabular-nums text-ink-muted">{n0(t.kcal)} kcal · P {g1(t.protein)} · C {g1(t.carbs)} · F {g1(t.fat)}</div></div>
-                <button aria-label={`Delete ${m.name}`} className="h-11 w-11 text-ink-muted" onClick={async () => { await db.meals.delete(m.id!); toast('Meal deleted', () => void db.meals.put(m)); }}>✕</button>
-                <button className="btn !py-2" onClick={async () => { const ids = await db.entries.bulkAdd(m.items.map((i, n) => ({ ...i, date, slot, ts: Date.now() + n })), { allKeys: true }); setAdded(added + 1); toast(`Added to ${slot}`, () => void db.entries.bulkDelete(ids as number[])); }}>Add</button>
-              </div>
-            );
-          })}
+        <div className="mt-3 space-y-5">
+          <section aria-label="Recipes"><div className="mb-2 flex items-center justify-between px-1"><h2 className="eyebrow">Recipes</h2><button className="min-h-11 text-sm font-medium text-brand-700" onClick={() => setRecipe({})}>New recipe</button></div>
+            {!recipes.length && <p className="px-1 text-sm text-ink-muted">Cook something often? Add its ingredients once, then log it by the serving.</p>}
+            <div className="space-y-2">{recipes.map((f) => { const g = f.portions[0]?.grams ?? 100; return <OwnRow key={f.id} name={f.name} note={`${n0((f.per100.kcal * g) / 100)} kcal a serving · P ${g1((f.per100.protein * g) / 100)} · C ${g1((f.per100.carbs * g) / 100)} · F ${g1((f.per100.fat * g) / 100)}`} onEdit={() => setRecipe({ old: f })} onAdd={() => setPick({ food: customToFood(f) })} onDelete={() => remove(f)} />; })}</div></section>
+          <section aria-label="Saved meals"><h2 className="eyebrow mb-2 px-1">Saved meals</h2>
+            {meals?.length === 0 && <p className="px-1 text-sm text-ink-muted">None yet. On the Today screen, tap "Save meal" next to a meal you eat often.</p>}
+            <div className="space-y-2">{meals?.map((m) => { const t = sum(m.items); return (
+              <OwnRow key={m.id} name={m.name} what={m.items.map((i) => i.name).join(', ')} note={`${n0(t.kcal)} kcal · P ${g1(t.protein)} · C ${g1(t.carbs)} · F ${g1(t.fat)}`} onEdit={() => setRecipe({ start: { name: m.name, items: m.items } })} editText="Turn into a recipe"
+                onDelete={async () => { await db.meals.delete(m.id!); toast('Meal deleted', () => void db.meals.put(m)); }}
+                onAdd={async () => { const ids = await db.entries.bulkAdd(m.items.map((i, n) => ({ ...i, date, slot, ts: Date.now() + n })), { allKeys: true }); setAdded(added + 1); toast(`Added to ${slot}`, () => void db.entries.bulkDelete(ids as number[])); }} />); })}</div></section>
+          {made.length > 0 && <section aria-label="Foods you added"><h2 className="eyebrow mb-2 px-1">Foods you added</h2><div className="space-y-2">{made.map((f) => <OwnRow key={f.id} name={f.name} note={`${n0(f.per100.kcal)} kcal per 100 g${f.brand ? ` · ${f.brand}` : ''}`} onEdit={() => setChange(f)} onAdd={() => setPick({ food: customToFood(f) })} onDelete={() => remove(f)} />)}</div></section>}
         </div>
       )}
       {pick && <FoodSheet {...pick} date={date} slot={slot} onClose={() => setPick(null)} onDone={() => { setPick(null); setAdded(added + 1); setText(''); setFound(null); box.current?.focus(); }} />}
       {custom && <CustomFoodSheet name={found?.length === 0 ? amount.text : ''} aiKey={profile?.aiKey} onClose={() => setCustom(false)} onSaved={(food) => { setCustom(false); setPick({ food }); }} />}
+      {change && <CustomFoodSheet old={change} onClose={() => setChange(null)} onSaved={() => { setChange(null); toast('Saved. Foods already in your diary keep their old numbers.'); }} />}
+      {recipe && <RecipeForm {...recipe} onClose={() => setRecipe(null)} onSaved={(food) => { const fresh = !recipe.old; setRecipe(null); if (fresh) setPick({ food }); else toast('Recipe saved'); }} />}
     </>
+  );
+}
+/** One of your own meals, recipes or foods. The main button logs it and the dots hold everything else. */
+function OwnRow({ name, what, note, onAdd, onEdit, onDelete, editText = 'Change' }: { name: string; what?: string; note: string; onAdd: () => void; onEdit: () => void; onDelete: () => void; editText?: string }) {
+  const [menu, setMenu] = useState(false);
+  return (
+    <div className="card flex items-center gap-1 !p-3">
+      <div className="min-w-0 flex-1"><div className="font-medium leading-snug">{name}</div>{what && <div className="truncate text-xs text-ink-muted">{what}</div>}<div className="text-xs tabular-nums text-ink-muted">{note}</div></div>
+      <button aria-label={`Options for ${name}`} className="h-11 w-10 text-xl text-ink-muted" onClick={() => setMenu(true)}>⋯</button>
+      <button className="btn !py-2.5" onClick={onAdd}>Add</button>
+      {menu && <Sheet title={name} onClose={() => setMenu(false)}><div className="space-y-2 pb-2"><button className="btn2 w-full" onClick={() => { setMenu(false); onEdit(); }}>{editText}</button><button className="btn2 w-full text-bad" onClick={() => { setMenu(false); onDelete(); }}>Delete</button></div></Sheet>}
+    </div>
   );
 }

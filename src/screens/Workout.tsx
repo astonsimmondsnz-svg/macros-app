@@ -97,7 +97,7 @@ export default function WorkoutScreen({ q, profile }: { q: URLSearchParams; prof
         <Sheet title={m.name} onClose={() => setMenu(null)}>
           <div className="grid grid-cols-2 gap-2">
             <button className="btn2" onClick={() => setPick(menu!)}>Swap exercise</button>
-            <button className="btn2" onClick={() => go(`/exercise?id=${encodeURIComponent(m.ex)}`)}>How to and history</button>
+            <button className="btn2" onClick={() => go(`/exercise?id=${encodeURIComponent(m.ex)}`)}>How to, notes, history</button>
             <button className="btn2" disabled={menu === 0} onClick={() => { const i = menu!; setMenu(null); setAsking(null); void save((x) => { [x.items[i - 1], x.items[i]] = [x.items[i], x.items[i - 1]]; }); }}>Move up</button>
             <button className="btn2" disabled={menu === w.items.length - 1} onClick={() => { const i = menu!; setMenu(null); setAsking(null); void save((x) => { [x.items[i + 1], x.items[i]] = [x.items[i], x.items[i + 1]]; }); }}>Move down</button>
             <button className="btn2" disabled={m.sets.length < 2} onClick={() => { const i = menu!; setMenu(null); setAsking(null); void save((x) => { x.items[i].sets.pop(); }); }}>Remove last set</button>
@@ -116,15 +116,17 @@ function Item({ gym, w, item, n, live, asking, tick, ask, save, onMenu }: { gym:
   const last = pastOf(gym, e.id, w.start).at(-1);
   // Follow whatever weight you are actually using today.
   const kgFor = (i: number) => item.sets[i].kg ?? item.sets.slice(0, i).reverse().find((x) => x.kg !== null)?.kg ?? t.kg;
+  const bar = gym.prefs.get(e.id)?.bar ?? 20, note = gym.prefs.get(e.id)?.note;
   const started = item.sets.some((x) => x.done), lastDone = item.sets.filter((x) => x.done).at(-1), left = item.sets.findIndex((x) => !x.done);
-  const warm = live && !started ? warmUp(e, t.kg) : [], first = kgFor(0), side = live && e.kind === 'barbell' ? plates(left >= 0 ? kgFor(left) : first) : null;
+  const warm = live && !started ? warmUp(e, t.kg) : [], first = kgFor(0), side = live && e.kind === 'barbell' ? plates(left >= 0 ? kgFor(left) : first, bar) : null;
   const better = live && t.move === 'first' && lastDone && left >= 0 && item.sets[left].kg === null ? retune(e, s, lastDone, stepOf(gym, e), w.bodyKg) : null;
   return (
     <section aria-label={e.name} className="card !px-3">
       <div className="flex items-start"><div className="min-w-0 flex-1 pl-1"><h2 className="font-semibold leading-tight">{e.name}</h2><div className="mt-0.5 text-sm text-ink-muted">{s.sets} sets of {s.min}–{s.max}{e.timed ? ' seconds' : noReps(e) ? ', full effort' : `, stop with ${s.rir} left`}</div></div><button aria-label={`Options for ${e.name}`} onClick={onMenu} className="-mt-2 h-11 w-11 text-xl text-ink-muted">⋯</button></div>
       {live && <p className="mt-2 rounded-2xl bg-brand-50 px-3 py-2 text-sm text-good">{t.why}{last && <span className="block text-xs">Last time: {last.sets.filter((x) => x.done).map((x) => setText(x.kg, x.reps, e.timed, e.kind)).join(', ')}</span>}</p>}
+      {note && <p className="mt-2 rounded-2xl bg-surface-sunk px-3 py-2 text-sm"><span className="font-medium">Your note:</span> {note}</p>}
       {warm.length > 0 && <p className="mt-2 pl-1 text-xs text-ink-muted">Warm up first: {warm.map((x) => `${x.kg} × ${x.reps}`).join(', ')}</p>}
-      {side && <p className="mt-1 pl-1 text-xs text-ink-muted">Each side of a 20 kg bar: {side.join(' + ')}</p>}
+      {side && <p className="mt-1 pl-1 text-xs text-ink-muted">Each side of a {bar} kg bar: {side.join(' + ')}</p>}
       <div className={cx(GRID, 'mt-3 text-center text-xs text-ink-muted')} aria-hidden><span>Set</span><span>{KIND[e.kind].unit}</span><span>{e.timed ? 'seconds' : 'reps'}</span><span>{!noReps(e) && 'left'}</span><span>done</span></div>
       {item.sets.map((x, i) => {
         const kg = kgFor(i), reps = x.reps ?? adjustReps(e, s, t, i, kg, w.bodyKg);

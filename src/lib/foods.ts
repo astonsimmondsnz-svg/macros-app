@@ -47,6 +47,8 @@ export async function searchFoods(q: string, limit = 25): Promise<Food[]> {
   return [...mine.search(q, 5, new Map(usage)), ...found].slice(0, limit);
 }
 export const searchPlain = (q: string, limit = 8) => ask<Food[]>({ type: 'search', q, limit, usage: [], only: 'usda' });
+/** Plain foods by id. */
+export const plainFoods = (ids: string[]) => ask<(Food | null)[]>({ type: 'foods', ids });
 
 /** Foods you log often or lately, with the amount you last used. */
 export async function regulars(limit = 20): Promise<{ food: Food; grams: number }[]> {

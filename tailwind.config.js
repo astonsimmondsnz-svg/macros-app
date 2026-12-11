@@ -9,6 +9,7 @@ const config = {
         ink: { DEFAULT: c('ink'), muted: c('muted') },
         surface: { DEFAULT: c('card'), alt: c('page'), sunk: c('sunk'), track: c('track'), border: c('line') },
         night: c('night'),
+        tab: c('tab'),
         good: c('good-ink'),
         warn: { DEFAULT: c('warn-ink'), soft: c('warn-soft') },
         bad: { DEFAULT: c('bad-ink'), soft: c('bad-soft') },

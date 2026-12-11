@@ -20,7 +20,7 @@ export function BodyForm({ b, onChange, weight = true }: { b: Draft; onChange: (
 export function ActivityForm({ b, onChange }: { b: Draft; onChange: (b: Draft) => void }) {
   return (
     <div className="space-y-5">
-      <Choice<Activity> label="Activity" value={b.activity!} onChange={(activity) => onChange({ ...b, activity })} options={[{ v: 'sedentary', t: 'Mostly sitting', d: 'Desk job, little exercise' }, { v: 'light', t: 'Lightly active', d: 'Some walking, or 1-3 workouts a week' }, { v: 'moderate', t: 'Active', d: 'On your feet a fair bit, or 3-5 workouts a week' }, { v: 'active', t: 'Very active', d: 'Physical job, or hard training most days' }, { v: 'very_active', t: 'Extremely active', d: 'Physical job and hard training' }]} />
+      <Choice<Activity> label="Activity" value={b.activity === 'very_active' ? 'active' : b.activity!} onChange={(activity) => onChange({ ...b, activity })} options={[{ v: 'sedentary', t: 'Mostly sitting', d: 'Desk job, little exercise' }, { v: 'light', t: 'Lightly active', d: 'Some walking, or a few workouts a week' }, { v: 'moderate', t: 'Active', d: 'On your feet a lot, or hard training most days' }, { v: 'active', t: 'Very active', d: 'Physical job, or long hard training every day' }]} />
       <div><div className="mb-1 text-xs font-medium text-ink-muted">What exercise do you do? This sets your protein.</div><Tabs<Training> label="Training" value={b.training!} onChange={(training) => onChange({ ...b, training })} options={[{ v: 'none', t: 'None' }, { v: 'cardio', t: 'Cardio' }, { v: 'lifting', t: 'Weights' }, { v: 'both', t: 'Both' }]} /></div>
     </div>
   );

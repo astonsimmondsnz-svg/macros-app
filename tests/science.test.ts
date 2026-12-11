@@ -6,7 +6,7 @@ import foods from '../public/data/foods.json';
 import { setShade } from '../src/lib/body';
 import { estimate } from '../src/lib/engine';
 import { EXERCISES } from '../src/lib/exercises';
-import { helping, rank, STAPLES, type Choice } from '../src/lib/ideas';
+import { helping, rank, STAPLES, vary, type Choice } from '../src/lib/ideas';
 import { forecast, strengthLine } from '../src/lib/insights';
 import { NUTRIENTS } from '../src/lib/nutrients';
 import { EER, startingBurn, waistFat, type Body } from '../src/lib/plan';
@@ -118,6 +118,11 @@ describe('ideas for what is left', () => {
     const top = rank(all, { kcal: 300, protein: 55, carbs: 10, fat: 5 }, goal, [], me).slice(0, 4);
     expect(top.length).toBe(4);
     for (const t of top) expect(t.c.protein).toBeGreaterThan(18);
+  });
+  it('mixes in foods for what you have been low in, without repeats', () => {
+    const left = { kcal: 1600, protein: 130, carbs: 150, fat: 55 }, low = [{ key: 'vitc', name: 'Vitamin C', share: 0.4 }], list = vary(rank(all, left, goal, low, me), 12);
+    expect(list.filter((i) => i.fills > 0).length).toBeGreaterThanOrEqual(4); expect(new Set(list.map((i) => i.c.key)).size).toBe(12);
+    expect(vary(rank(all, left, goal, [], me), 5)).toEqual(rank(all, left, goal, [], me).slice(0, 5));
   });
   it('never goes over the calories left', () => { for (const kcal of [60, 150, 400, 900]) for (const i of rank(all, { kcal, protein: 40, carbs: 40, fat: 20 }, goal, [], me)) expect(i.c.kcal).toBeLessThanOrEqual(kcal * 1.03); });
   it('brings up foods with a nutrient you have been low in', () => {

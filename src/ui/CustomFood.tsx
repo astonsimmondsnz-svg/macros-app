@@ -2,16 +2,16 @@ import { useRef, useState } from 'react';
 import { readLabel, shrink } from '../lib/ai';
 import { db, type CustomFood } from '../lib/db';
 import { customToFood } from '../lib/foods';
-import { NUTRIENTS } from '../lib/nutrients';
+import { indexOf, NUTRIENTS } from '../lib/nutrients';
 import type { Food } from '../lib/types';
 import { n0, Note, Num, Sheet, Spinner, Tabs } from './kit';
 
 /** Add a food from its label: type it in, or let the AI read the panel. */
-export default function CustomFoodSheet({ barcode, name: startName = '', aiKey, onClose, onSaved }: { barcode?: string; name?: string; aiKey?: string; onClose: () => void; onSaved: (f: Food) => void }) {
-  const [name, setName] = useState(startName);
-  const [brand, setBrand] = useState('');
-  const [unit, setUnit] = useState<'kJ' | 'kcal'>('kJ');
-  const [v, set] = useState<Record<'energy' | 'protein' | 'fat' | 'carbs' | 'fibre' | 'serving' | 'satfat' | 'sugars' | 'sodium', number | null>>({ energy: null, protein: null, fat: null, carbs: null, fibre: null, serving: null, satfat: null, sugars: null, sodium: null });
+export default function CustomFoodSheet({ barcode, name: startName = '', old, aiKey, onClose, onSaved }: { barcode?: string; name?: string; /** Change a food you made before. */ old?: CustomFood; aiKey?: string; onClose: () => void; onSaved: (f: Food) => void }) {
+  const [name, setName] = useState(old?.name ?? startName);
+  const [brand, setBrand] = useState(old?.brand ?? '');
+  const [unit, setUnit] = useState<'kJ' | 'kcal'>(old ? 'kcal' : 'kJ');
+  const [v, set] = useState<Record<'energy' | 'protein' | 'fat' | 'carbs' | 'fibre' | 'serving' | 'satfat' | 'sugars' | 'sodium', number | null>>(() => { const p = old?.per100, m = (k: string) => old?.micro?.[indexOf(k)] ?? null; return { energy: p?.kcal ?? null, protein: p?.protein ?? null, fat: p?.fat ?? null, carbs: p?.carbs ?? null, fibre: m('fibre') ?? (p?.fibre || null), serving: old?.portions[0]?.grams ?? null, satfat: m('satfat'), sugars: m('sugars'), sodium: m('sodium') }; });
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
   const file = useRef<HTMLInputElement>(null);
@@ -32,13 +32,13 @@ export default function CustomFoodSheet({ barcode, name: startName = '', aiKey, 
     setBusy(false);
   };
   const save = async () => {
-    const f: CustomFood = { id: `c-${crypto.randomUUID()}`, name: name.trim(), brand: brand.trim() || undefined, barcode, per100: { kcal: Math.round(kcal!), protein: v.protein ?? 0, carbs: v.carbs ?? 0, fat: v.fat ?? 0, fibre: v.fibre ?? 0 }, micro: NUTRIENTS.map(({ key }) => (key === 'fibre' || key === 'satfat' || key === 'sugars' || key === 'sodium' ? v[key] : null)), portions: v.serving ? [{ label: '1 serving', grams: v.serving }] : [] };
+    const f: CustomFood = { id: old?.id ?? `c-${crypto.randomUUID()}`, name: name.trim(), brand: brand.trim() || undefined, barcode: old?.barcode ?? barcode, per100: { kcal: Math.round(kcal!), protein: v.protein ?? 0, carbs: v.carbs ?? 0, fat: v.fat ?? 0, fibre: v.fibre ?? 0 }, micro: NUTRIENTS.map(({ key }) => (key === 'fibre' || key === 'satfat' || key === 'sugars' || key === 'sodium' ? v[key] : null)), portions: v.serving ? [{ label: '1 serving', grams: v.serving }] : [] };
     await db.foods.put(f);
     onSaved(customToFood(f));
   };
   const num = (k: keyof typeof v, label: string, unit = 'g') => <Num label={label} unit={unit} value={v[k]} onChange={(x) => set({ ...v, [k]: x })} />;
   return (
-    <Sheet title="Add from the label" onClose={onClose} action={<button className="btn w-full" disabled={!ok || busy} onClick={save}>Save food</button>}>
+    <Sheet title={old ? 'Change your food' : 'Add from the label'} onClose={onClose} action={<button className="btn w-full" disabled={!ok || busy} onClick={save}>Save food</button>}>
       {aiKey && <><button className="btn2 mb-3 flex w-full items-center justify-center gap-2" disabled={busy} onClick={() => file.current?.click()}>{busy ? <><Spinner /> Reading label…</> : '📷 Read the label with a photo'}</button>
         <input ref={file} type="file" accept="image/*" capture="environment" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void scan(f); }} /></>}
       {err && <div className="mb-3"><Note tone="bad">{err}</Note></div>}

@@ -23,9 +23,19 @@ function offline() {
     },
   };
 }
+/**
+ * A rule the browser enforces: the page only runs its own code and only talks to the sites listed here.
+ * So even if a bad script got in through a food name or a library, it couldn't send the AI key or your food log anywhere else.
+ * Built pages only, because the dev server needs inline scripts.
+ */
+function lockDown() {
+  const sites = ['https://world.openfoodfacts.org', 'https://api.anthropic.com', ...(process.env.VITE_EDITION === 'family' ? [] : ['https://generativelanguage.googleapis.com'])];
+  const rules = ["default-src 'none'", "script-src 'self'", "worker-src 'self'", "style-src 'self'", "img-src 'self' blob: data:", "media-src 'self' blob:", "manifest-src 'self'", `connect-src 'self' ${sites.join(' ')}`, "base-uri 'none'", "form-action 'none'", "object-src 'none'"];
+  return { name: 'lock-down', apply: 'build' as const, transformIndexHtml: () => [{ tag: 'meta', attrs: { 'http-equiv': 'Content-Security-Policy', content: rules.join('; ') }, injectTo: 'head-prepend' as const }] };
+}
 export default defineConfig({
   base: './',
-  plugins: [react(), offline()],
+  plugins: [react(), lockDown(), offline()],
   build: { outDir: out },
   worker: { format: 'es' },
   preview: { host: '127.0.0.1', port: 4173, strictPort: true },

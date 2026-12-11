@@ -76,7 +76,7 @@ export default function PhotoScreen({ q, profile }: { q: URLSearchParams; profil
 
   return (
     <>
-      <Header back title={reading ? 'Check your meal' : 'Log with a photo'} />
+      <Header back title={reading ? 'Check your meal' : q.get('say') ? 'Describe your meal' : 'Log with a photo'} />
       <input ref={cam} type="file" accept="image/*" capture="environment" className="hidden" onChange={(e) => { void addPhoto(e.target.files?.[0]); e.target.value = ''; }} />
       <input ref={gallery} type="file" accept="image/*" className="hidden" onChange={(e) => { void addPhoto(e.target.files?.[0]); e.target.value = ''; }} />
       {photos.length > 0 && <div className="mb-3 flex gap-2">{photos.map((p, i) => <div key={p.url} className={cx('relative min-w-0 flex-1 overflow-hidden rounded-2xl', reading ? 'h-28' : 'h-48')}><img src={p.url} alt={`Meal photo ${i + 1}`} className="h-full w-full object-cover" />{!reading && !busy && <button aria-label="Remove photo" className="absolute right-1 top-1 h-9 w-9 rounded-full bg-black/60 text-white" onClick={() => setPhotos((c) => c.filter((_, k) => k !== i))}>✕</button>}</div>)}</div>}
@@ -91,7 +91,7 @@ export default function PhotoScreen({ q, profile }: { q: URLSearchParams; profil
             </div>
           )}
           <label className="block text-xs font-medium text-ink-muted">{photos.length ? 'Anything the camera can’t see? (optional)' : 'Or just describe the meal'}
-            <textarea rows={2} className="field mt-1 text-ink" value={note} onChange={(e) => setNote(e.target.value)} placeholder="e.g. cooked in 1 tbsp butter, 200 g chicken" /></label>
+            <textarea rows={q.get('say') ? 3 : 2} autoFocus={!!q.get('say')} className="field mt-1 text-ink" value={note} onChange={(e) => setNote(e.target.value)} placeholder={photos.length ? 'e.g. cooked in 1 tbsp butter, 200 g chicken' : 'e.g. 2 poached eggs on buttered toast and a flat white'} /></label>
           <button className="btn flex w-full items-center justify-center gap-2" disabled={busy || (!photos.length && !note.trim())} onClick={run}>{busy ? 'Looking at your meal…' : 'Find the foods'}</button>
           {busy && <div className="flex flex-col items-center gap-2 text-center text-sm text-ink-muted"><Spinner /><p role="status">{status || 'Usually under a minute. Keep the app open.'}</p></div>}
           {!busy && <p className="text-xs text-ink-muted">For the best guess, shoot from slightly above with a fork in view. Weighing the main item is always more accurate. The photo goes to {isClaudeKey(profile.aiKey) ? 'Claude' : 'Google'}, an AI, using the key on this phone.</p>}

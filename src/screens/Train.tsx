@@ -1,9 +1,11 @@
 import { db, type Profile } from '../lib/db';
-import { addDays, dateKey, niceDate } from '../lib/dates';
+import { addDays, dateKey, dayNum, keyOf, niceDate } from '../lib/dates';
 import { nextRoutine, pastOf, setsIn, startWorkout, useGym, type Gym } from '../lib/gym';
 import { isTeen } from '../lib/plan';
 import { bestOf, minutesOf } from '../lib/train';
 import Muscles from '../ui/Muscles';
+import { strengthLine, type Best } from '../lib/insights';
+import Chart from '../ui/Chart';
 import { go, Header, n0 } from '../ui/kit';
 
 export default function Train({ profile }: { profile: Profile }) {
@@ -19,9 +21,9 @@ export default function Train({ profile }: { profile: Profile }) {
       <Header title="Train" />
       {gym.active ? (
         <section className="rounded-3xl bg-brand-600 p-4 text-white">
-          <div className="text-sm text-emerald-50">In progress</div>
+          <div className="text-sm text-white/90">In progress</div>
           <h2 className="text-xl font-semibold">{gym.active.name}</h2>
-          <div className="text-sm text-emerald-50">{setsIn(gym.active)} sets done</div>
+          <div className="text-sm text-white/90">{setsIn(gym.active)} sets done</div>
           <button onClick={() => go('/workout')} className="mt-3 w-full rounded-2xl bg-surface py-3 font-semibold text-brand-700">Carry on</button>
         </section>
       ) : next ? (
@@ -75,9 +77,16 @@ function Lifts({ gym }: { gym: Gym }) {
     return [{ e, now: now.v, pct: old.date !== now.date ? (now.v / old.v - 1) * 100 : null }];
   }).slice(0, 6);
   if (!rows.length) return null;
+  // Weeks start on a Monday. Day 4 was the first Monday the clock counts from.
+  const weekOf = (d: string) => Math.floor((dayNum(d) + 3) / 7), to = weekOf(dateKey());
+  const bests: Best[] = gym.done.flatMap((w) => w.items.flatMap((i) => { const e = gym.by.get(i.ex), best = e && bestOf(e, { day: 0, bodyKg: w.bodyKg, sets: i.sets, rir: i.scheme.rir }); return best ? [{ id: i.ex, week: weekOf(w.date), best }] : []; }));
+  const from = Math.max(to - 25, Math.min(...bests.map((b) => b.week))), line = strengthLine(bests, from, to), last = Math.max(...bests.map((b) => b.week)) - from;
+  const shown = line.slice(0, last + 1), gain = shown.at(-1) ?? 0;
   return (
     <section className="mt-4 overflow-hidden rounded-3xl border border-surface-border bg-surface shadow-sm">
       <h2 className="eyebrow px-4 pt-4 pb-2">Your strength</h2>
+      {shown.length >= 4 && shown.some((v) => v !== 0) && <div className="px-4 pb-3"><div className="text-3xl font-semibold tabular-nums">{gain > 0 ? '+' : ''}{gain.toFixed(gain > -10 && gain < 10 ? 1 : 0)}% <span className="text-base font-normal text-ink-muted">across all your lifts in {shown.length - 1} weeks</span></div>
+        <Chart label="Strength across all your lifts, as a change since the start" dates={shown.map((_, i) => keyOf((from + i) * 7 - 3))} when={(d) => `Week of ${niceDate(d).replace(/^\w+,? (?=\d)/, '')}`} fmt={(n) => `${n > 0 ? '+' : ''}${Math.round(n * 10) / 10}%`} height={140} series={[{ name: 'Change', kind: 'line', area: true, color: 'var(--kcal)', values: shown }]} /></div>}
       {rows.map(({ e, now, pct }) => <button key={e.id} onClick={() => go(`/exercise?id=${encodeURIComponent(e.id)}`)} className="flex w-full items-center border-t border-surface-border px-4 py-3 text-left active:bg-surface-alt"><span className="min-w-0 flex-1 truncate font-medium">{e.name}</span><span className="text-sm tabular-nums">{n0(now)} kg{pct !== null && Math.abs(pct) >= 0.5 && <span className={pct > 0 ? 'text-brand-700' : 'text-ink-muted'}> {pct > 0 ? '+' : ''}{n0(pct)}%</span>}</span></button>)}
       <p className="border-t border-surface-border px-4 py-3 text-xs text-ink-muted">The most you could probably lift once, worked out from your normal sets. Change is over about a month.</p>
     </section>

@@ -1,23 +1,25 @@
 /** Saved workouts and routines. */
 import { useLiveQuery } from 'dexie-react-hooks';
 import { addDays, dateKey, dayNum, weekday } from './dates';
-import { analyse, db, type Profile, type Routine, type Workout, type WorkoutItem } from './db';
+import { analyse, db, type ExPref, type Profile, type Routine, type Workout, type WorkoutItem } from './db';
 import { ALL_GEAR, EXERCISES, KIND, type Exercise } from './exercises';
 import { learnPace, partsOf, recovery, type Feel, type Feeling, type Pace, type Part, type Work } from './body';
 import { isTeen, type Sex } from './plan';
 import { bestOf, fitScheme, minutesOf, nextTarget, noReps, schemeFor, type Setup, volume, type Past, type PlanItem } from './train';
 
-export interface Gym { routines: Routine[]; done: Workout[]; active: Workout | null; all: Exercise[]; by: Map<string, Exercise>; steps: Map<string, number>; /** Your last answers in Build my plan. */ setup?: Setup; feels: Feel[]; sex: Sex }
+export interface Gym { routines: Routine[]; done: Workout[]; active: Workout | null; all: Exercise[]; by: Map<string, Exercise>; prefs: Map<string, ExPref>; /** Your last answers in Build my plan. */ setup?: Setup; feels: Feel[]; sex: Sex }
 export async function loadGym(): Promise<Gym> {
   const [routines, workouts, own, prefs, setup, feels, me] = await Promise.all([db.routines.orderBy('order').toArray(), db.workouts.orderBy('start').toArray(), db.exercises.toArray(), db.exprefs.toArray(), db.kv.get('setup'), db.kv.get('feels'), db.kv.get('profile')]);
   const was: Setup | undefined = setup?.value;
   // Someone who said they had everything has the things added to the list since, too.
   const all1 = was && !was.asked && ALL_GEAR.every((g) => g === 'ezbar' || was.gear.includes(g));
   const all = [...own, ...EXERCISES];
-  return { routines, done: workouts.filter((w) => w.end), active: workouts.find((w) => !w.end) ?? null, all, by: new Map(all.map((e) => [e.id, e])), steps: new Map(prefs.map((p) => [p.id, p.step])), setup: all1 ? { ...was, gear: ALL_GEAR } : was, feels: feels?.value ?? [], sex: me?.value?.sex === 'female' ? 'female' : 'male' };
+  return { routines, done: workouts.filter((w) => w.end), active: workouts.find((w) => !w.end) ?? null, all, by: new Map(all.map((e) => [e.id, e])), prefs: new Map(prefs.map((p) => [p.id, p])), setup: all1 ? { ...was, gear: ALL_GEAR } : was, feels: feels?.value ?? [], sex: me?.value?.sex === 'female' ? 'female' : 'male' };
 }
 export const useGym = () => useLiveQuery(loadGym, []);
-export const stepOf = (g: Gym, e: Exercise) => g.steps.get(e.id) ?? KIND[e.kind].step;
+export const stepOf = (g: Gym, e: Exercise) => g.prefs.get(e.id)?.step ?? KIND[e.kind].step;
+/** Saves one thing you said about an exercise without losing the others. */
+export const savePref = (id: string, p: Partial<ExPref>) => db.transaction('rw', db.exprefs, async () => void (await db.exprefs.put({ ...(await db.exprefs.get(id)), ...p, id })));
 /** Keeps old workouts readable even if one of your own exercises is gone. */
 export const exOf = (g: Gym, i: { ex: string; name?: string }): Exercise => g.by.get(i.ex) ?? { id: i.ex, name: i.name ?? 'Removed exercise', kind: 'machine', main: [], also: [] };
 

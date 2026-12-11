@@ -1,8 +1,8 @@
 import { useState } from 'react';
-import { db, type Profile } from '../lib/db';
+import type { Profile } from '../lib/db';
 import { niceDate } from '../lib/dates';
 import { KIND } from '../lib/exercises';
-import { pastOf, stepOf, useGym } from '../lib/gym';
+import { pastOf, savePref, stepOf, useGym } from '../lib/gym';
 import { isTeen } from '../lib/plan';
 import { bestOf, noReps } from '../lib/train';
 import Chart from '../ui/Chart';
@@ -31,10 +31,12 @@ export default function ExerciseScreen({ q, profile }: { q: URLSearchParams; pro
         <h2 className="eyebrow">Estimated one-rep max</h2>
         {scored.length ? <><div className="text-3xl font-semibold tabular-nums">{n0(scored.at(-1)!.v!)} <span className="text-base font-normal text-ink-muted">kg{e.kind === 'body' || e.kind === 'assist' ? ', counting your body weight' : e.kind === 'dumbbell' ? ' each' : ''}</span></div>
           {scored.length > 1 && <Chart label="Estimated one-rep max by workout" dates={scored.map((p) => p.date)} fmt={n0} height={150} series={[{ name: 'Best', kind: 'line', area: true, color: 'var(--kcal)', values: scored.map((p) => p.v) }, { name: '', kind: 'dots', color: 'var(--kcal)', values: scored.map((p) => p.v) }]} />}
-          <p className="mt-1 text-xs text-ink-muted">Worked out from your normal sets.{isTeen(profile) ? ' It\'s for seeing progress, so please don\'t try to lift it.' : ' Expect it to be off by a few kilos.'}</p></> : <p className="mt-1 text-sm text-ink-muted">Shows up after a workout with sets of about 15 reps or fewer.</p>}
+          <p className="mt-1 text-xs text-ink-muted">Worked out from your normal sets. {isTeen(profile) ? 'It\'s for seeing progress, so please don\'t try to lift it.' : 'Expect it to be off by a few kilos.'}</p></> : <p className="mt-1 text-sm text-ink-muted">Shows up after a workout with sets of about 15 reps or fewer.</p>}
       </section>}
       {!noReps(e) && e.kind !== 'band' && <section className="card mt-4"><label className="flex items-center gap-3"><span className="flex-1"><span className="block font-medium">Smallest weight jump</span><span className="block text-xs text-ink-muted">Match it to the weights you have</span></span>
-        <select className="field !w-28" value={step} onChange={(x) => db.exprefs.put({ id: e.id, step: Number(x.target.value) })}>{[...new Set([0.5, 1, 1.25, 2, 2.5, 4, 5, 7, 10, KIND[e.kind].step])].sort((a, b) => a - b).map((n) => <option key={n} value={n}>{n} kg</option>)}</select></label></section>}
+        <select className="field !w-28" value={step} onChange={(x) => savePref(e.id, { step: Number(x.target.value) })}>{[...new Set([0.5, 1, 1.25, 2, 2.5, 4, 5, 7, 10, KIND[e.kind].step])].sort((a, b) => a - b).map((n) => <option key={n} value={n}>{n} kg</option>)}</select></label>
+        {e.kind === 'barbell' && <label className="mt-4 flex items-center gap-3"><span className="flex-1"><span className="block font-medium">Your bar weighs</span><span className="block text-xs text-ink-muted">Used to work out the plates</span></span><select className="field !w-28" value={gym.prefs.get(e.id)?.bar ?? 20} onChange={(x) => savePref(e.id, { bar: Number(x.target.value) })}>{[5, 7, 10, 15, 20, 25].map((n) => <option key={n} value={n}>{n} kg</option>)}</select></label>}</section>}
+      <section className="card mt-4"><label className="block font-medium">Your notes<textarea rows={2} className="field mt-2 font-normal" placeholder="e.g. seat on 4, elbows tucked" defaultValue={gym.prefs.get(e.id)?.note ?? ''} onBlur={(x) => savePref(e.id, { note: x.target.value.trim().slice(0, 300) || undefined })} /></label><p className="mt-1 text-xs text-ink-muted">Shows up every time you do this exercise.</p></section>
       <section className="mt-4 overflow-hidden rounded-3xl border border-surface-border bg-surface shadow-sm">
         <h2 className="eyebrow px-4 pt-4 pb-2">History</h2>
         {!past.length && <p className="px-4 pb-4 text-sm text-ink-muted">Nothing yet.</p>}

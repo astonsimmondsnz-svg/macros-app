@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { addDays, dateKey } from '../lib/dates';
-import { NOT_SETS, PART_NAME, PARTS, partSets, partsOf, readyText, recovery, setShade, shade, TIRED, type Feeling, type Part, type Tired } from '../lib/body';
+import { NOT_SETS, PART_NAME, PARTS, partSets, partsOf, readyText, recovery, setShade, shade, TIRED, VOLUME, type Feeling, type Part, type Tired } from '../lib/body';
 import { MUSCLES } from '../lib/exercises';
 import { paceOf, saidNow, sayFeel, sinceWork, tiredNow, weekStart, weekVolume, workIn, type Gym } from '../lib/gym';
 import type { Workout } from '../lib/db';
@@ -8,9 +8,6 @@ import BodyMap, { COOL, HEAT, Scale } from './BodyMap';
 import Chart from './Chart';
 import { cap } from './ExercisePicker';
 import { cx, go, g1, Sheet, Tabs, toast } from './kit';
-
-/** ACSM's 2026 guidance is around 10 sets a muscle each week. */
-const GOOD = 10;
 
 /** The body, coloured by how tired each muscle is or by how much it has done this week. */
 export default function Muscles({ gym }: { gym: Gym }) {
@@ -31,7 +28,7 @@ export default function Muscles({ gym }: { gym: Gym }) {
         {view === 'tired'
           ? <BodyMap sex={gym.sex} colors={HEAT} shadeOf={(p) => shade(tired[p].loss)} picked={part} onPick={setPart} label={still.length ? `Still tired: ${still.map((p) => PART_NAME[p]).join(', ')}` : 'Every muscle is ready'} />
           : <BodyMap sex={gym.sex} colors={COOL} shadeOf={(p) => setShade(sets[p])} picked={part} onPick={setPart} label="Sets for each muscle this week. The list below has the numbers." />}
-        {view === 'tired' ? <Scale colors={HEAT} from="Ready" to="Very tired" /> : <Scale colors={COOL} from="No sets" to={`${GOOD} or more`} />}
+        {view === 'tired' ? <Scale colors={HEAT} from="Ready" to="Very tired" /> : <Scale colors={COOL} from="No sets" to={`${VOLUME.at(-1)!.from} or more`} />}
       </div>
       {view === 'tired' ? (
         <>
@@ -68,20 +65,22 @@ function HowItWorks({ gym }: { gym: Gym }) {
   );
 }
 const SOURCES = [['Dourado 2023', 'https://pmc.ncbi.nlm.nih.gov/articles/PMC10286608/'], ['Pareja-Blanco 2019', 'https://www.mdpi.com/2075-4663/7/3/59'], ['Refalo 2023', 'https://pmc.ncbi.nlm.nih.gov/articles/PMC9908800/'], ['Soares 2015', 'https://pubmed.ncbi.nlm.nih.gov/25807025/'], ['Sousa 2024', 'https://pmc.ncbi.nlm.nih.gov/articles/PMC11057610/']] as const;
+/** The bar runs to 20 sets, with marks where a muscle starts to grow and where extra sets start adding less. */
+const FULL = 20;
 function Volume({ gym, from }: { gym: Gym; from: string }) {
   const now = weekVolume(gym, from), before = weekVolume(gym, addDays(from, -7));
   return (
     <>
-      <div className="mt-3 space-y-2">
+      <ul className="mt-3 space-y-3">
         {MUSCLES.map((m) => (
-          <div key={m} className="flex items-center gap-3 text-sm">
-            <span className="w-24">{cap(m)}</span>
-            <span className="relative h-2.5 flex-1 overflow-hidden rounded-full bg-surface-sunk"><span className="absolute inset-y-0 left-0 rounded-full" style={{ width: `${Math.min(100, (now[m] / GOOD) * 100)}%`, background: COOL[setShade(now[m])] }} /></span>
-            <span className="w-20 text-right tabular-nums"><b>{now[m]}</b> <span className="text-xs text-ink-muted">last {before[m]}</span></span>
-          </div>
+          <li key={m} className="text-sm">
+            <span className="flex items-baseline gap-2"><span className="flex-1 font-medium">{cap(m)}</span><span className="text-xs text-ink-muted">{VOLUME[setShade(now[m])].t}</span><span className="w-16 text-right tabular-nums"><b>{now[m]}</b> {now[m] === 1 ? 'set' : 'sets'}</span></span>
+            <span className="relative mt-1 block h-3 overflow-hidden rounded-full bg-surface-track" aria-hidden><span className="grow absolute inset-y-0 left-0 rounded-full" style={{ width: `${Math.min(100, (now[m] / FULL) * 100)}%`, background: `linear-gradient(90deg, ${COOL[2]}, ${COOL[4]})`, backgroundSize: `${100 / Math.max(0.05, Math.min(1, now[m] / FULL))}% 100%` }} />{[4, 11].map((x) => <span key={x} className="absolute inset-y-0 w-0.5 bg-surface" style={{ left: `${(x / FULL) * 100}%` }} />)}</span>
+            <span className="mt-0.5 block text-xs text-ink-muted">Last week {before[m]}</span>
+          </li>
         ))}
-      </div>
-      <p className="mt-3 text-xs text-ink-muted">A full bar is {GOOD} sets, a good weekly amount for building muscle. Fewer still works, especially when you're new. Muscles that help in a lift count as half a set.</p>
+      </ul>
+      <p className="mt-3 text-xs text-ink-muted">The marks are at 4 and 11 sets. Around 4 hard sets a week is enough for a muscle to grow. 5 to 10 gives the most for your time, and after that each extra set adds less. Muscles that only help in a lift count as half a set. <button className="underline" onClick={() => go('/science')}>Where this comes from</button></p>
     </>
   );
 }
@@ -94,7 +93,7 @@ function PartSheet({ gym, part, tired, now, sets, since, onClose }: { gym: Gym; 
     <Sheet title={PART_NAME[part]} onClose={onClose}>
       <div className="grid grid-cols-2 gap-2 text-center">
         <div className="rounded-2xl bg-surface-alt p-3"><div className="flex items-center justify-center gap-2 font-semibold"><span aria-hidden className="h-3 w-3 rounded-sm" style={{ background: HEAT[s] }} />{TIRED[s]}</div><div className="text-xs text-ink-muted">{s ? `${readyText(tired, now)}, about ${Math.round(tired.loss)}% of its strength still missing` : 'Train it whenever you like'}</div></div>
-        <div className="rounded-2xl bg-surface-alt p-3"><div className="font-semibold tabular-nums">{g1(sets)} sets</div><div className="text-xs text-ink-muted">this week</div></div>
+        <div className="rounded-2xl bg-surface-alt p-3"><div className="font-semibold tabular-nums">{g1(sets)} sets</div><div className="text-xs text-ink-muted">this week. {VOLUME[setShade(sets)].t}</div></div>
       </div>
       {since !== undefined && <><h3 className="eyebrow mt-4">How does it feel now?</h3>{since < 12 ? <p className="mt-1 text-sm text-ink-muted">You trained it in the last few hours. Ask yourself tomorrow, once the workout itself has worn off.</p> : <div className="mt-2"><Feels gym={gym} part={part} /></div>}</>}
       <h3 className="eyebrow mt-4">Sets each week</h3>

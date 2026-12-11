@@ -7,11 +7,39 @@ export const n0 = (x: number) => Math.round(x).toLocaleString();
 export const g1 = (x: number) => (x < 10 ? (Math.round(x * 10) / 10).toString() : Math.round(x).toString());
 export const cx = (...a: (string | false | null | undefined)[]) => a.filter(Boolean).join(' ');
 
+/**
+ * The phone's back button closes an open pop-up instead of leaving the page. Each open pop-up has its own step in the
+ * browser's history, and `sync` keeps the two counts the same once everything on screen has settled.
+ */
+const sheets: { close: () => void }[] = [];
+let steps = 0, after: (() => void) | null = null, skip = false, waiting = 0;
+const arrive = (path: string) => { history.replaceState(null, '', `#${path}`); dispatchEvent(new HashChangeEvent('hashchange')); };
+function sync() {
+  clearTimeout(waiting);
+  waiting = window.setTimeout(() => {
+    if (steps && !history.state?.sheet) steps = 0;
+    if (steps < sheets.length) while (steps < sheets.length) history.pushState({ sheet: ++steps }, '');
+    else if (steps > sheets.length) { const by = steps - sheets.length; steps = sheets.length; skip = true; history.go(-by); }
+  });
+}
+addEventListener('popstate', () => {
+  const run = after;
+  if (run) { after = null; skip = false; return run(); }
+  if (skip) { skip = false; return; }
+  if (steps && (history.state?.sheet ?? 0) < steps) { steps--; sheets.at(-1)?.close(); }
+});
 export function go(path: string, replace = false) {
-  if (replace) {
-    history.replaceState(null, '', `#${path}`);
-    dispatchEvent(new HashChangeEvent('hashchange'));
-  } else location.hash = path;
+  const open = history.state?.sheet ? steps : 0;
+  clearTimeout(waiting);
+  if (open) {
+    steps = 0;
+    // Take the pop-up's step off first, so going back from the next page lands on this one.
+    const back = replace ? open : open - 1;
+    if (!back) return arrive(path);
+    after = () => arrive(path);
+    return history.go(-back);
+  }
+  if (replace) arrive(path); else location.hash = path;
 }
 export function useRoute(): [string, URLSearchParams] {
   const read = () => location.hash.slice(1) || '/';
@@ -41,10 +69,20 @@ export function Sheet({ title, onClose, children, action }: { title: string; onC
   useEffect(() => {
     const before = document.activeElement as HTMLElement | null;
     ref.current?.focus();
-    const f = (e: KeyboardEvent) => e.key === 'Escape' && close.current();
+    const me = { close: () => close.current() };
+    const f = (e: KeyboardEvent) => {
+      if (sheets.at(-1) !== me) return;
+      if (e.key === 'Escape') close.current();
+      if (e.key !== 'Tab') return;
+      // Keep the keyboard inside the pop-up.
+      const all = [...ref.current!.querySelectorAll<HTMLElement>('button:not(:disabled),input:not(:disabled),select,textarea,a[href],summary,[tabindex="0"]')].filter((x) => x.offsetParent);
+      const to = e.shiftKey ? all.at(-1) : all[0], edge = e.shiftKey ? all[0] : all.at(-1);
+      if (to && (document.activeElement === edge || document.activeElement === ref.current)) { e.preventDefault(); to.focus(); }
+    };
+    sheets.push(me); sync();
     addEventListener('keydown', f);
     document.body.style.overflow = 'hidden';
-    return () => { removeEventListener('keydown', f); document.body.style.overflow = ''; before?.focus?.(); };
+    return () => { removeEventListener('keydown', f); sheets.splice(sheets.indexOf(me), 1); sync(); if (!sheets.length) document.body.style.overflow = ''; before?.focus?.(); };
   }, []);
   return (
     <div className="fixed inset-0 z-40 flex items-end justify-center bg-black/40" onClick={onClose}>
@@ -52,8 +90,8 @@ export function Sheet({ title, onClose, children, action }: { title: string; onC
         <div className="px-4 pt-3 pb-2">
           <div className="mx-auto mb-2 h-1.5 w-10 rounded-full bg-surface-border" />
           <div className="flex items-center justify-between gap-2">
-            <div className="text-base font-semibold text-ink min-w-0 truncate">{title}</div>
-            <button onClick={onClose} className="h-11 px-2 -mr-2 text-sm text-ink-muted">Close</button>
+            <h2 className="text-base font-semibold text-ink min-w-0 truncate">{title}</h2>
+            <button onClick={onClose} className="h-11 px-3 -mr-2 text-sm font-medium text-ink-muted">Close</button>
           </div>
         </div>
         <div className="overflow-y-auto px-4 pb-4 flex-1">{children}</div>
@@ -78,7 +116,7 @@ export function Tabs<T extends string | number>({ value, options, onChange, labe
   return (
     <div role="radiogroup" aria-label={label} className="flex gap-1 rounded-full bg-surface-sunk p-1 text-sm">
       {options.map((o) => (
-        <button key={o.v} role="radio" aria-checked={value === o.v} onClick={() => onChange(o.v)} className={cx('flex-1 rounded-full px-2 py-2', value === o.v ? 'bg-surface font-semibold text-ink shadow-sm' : 'text-ink-muted')}>{o.t}</button>
+        <button key={o.v} role="radio" aria-checked={value === o.v} onClick={() => onChange(o.v)} className={cx('flex-1 rounded-full px-2 py-2', value === o.v ? 'bg-tab font-semibold text-ink shadow-sm' : 'text-ink-muted')}>{o.t}</button>
       ))}
     </div>
   );
@@ -126,7 +164,7 @@ export function Toaster() {
  */
 export function Meter({ share, kind = 'reach', unsure, className }: { share: number; kind?: 'reach' | 'limit'; unsure?: boolean; className?: string }) {
   const w = Math.min(1, Math.max(0, share));
-  const ramp = kind === 'reach' ? 'linear-gradient(90deg, var(--low), var(--mid) 60%, var(--full) 95%)' : share > 1 ? 'var(--over)' : 'linear-gradient(90deg, var(--full) 55%, var(--mid) 80%, var(--low))';
+  const ramp = kind === 'reach' && share >= 1 ? COLORS.kcal.fill : kind === 'reach' ? 'linear-gradient(90deg, var(--low), var(--mid) 60%, var(--full) 95%)' : share > 1 ? 'var(--over)' : 'linear-gradient(90deg, var(--full) 55%, var(--mid) 80%, var(--low))';
   return (
     <span className={cx('block h-3 overflow-hidden rounded-full bg-surface-track', className)} aria-hidden>
       {w > 0 && <span className={cx('grow block h-full rounded-full', unsure && 'stripes')} style={{ width: `${Math.max(4, w * 100)}%`, ...(unsure ? {} : { background: ramp, backgroundSize: `${100 / Math.max(0.04, w)}% 100%` }) }} />}

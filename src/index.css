@@ -4,7 +4,7 @@
 /* Every colour in the app. Dark has its own steps, chosen for a dark background. Plain numbers are for Tailwind, the rest is for charts. */
 :root {
   color-scheme: light;
-  --page: 244 246 250; --card: 255 255 255; --sunk: 234 238 245; --track: 211 219 231; --line: 223 229 238;
+  --page: 244 246 250; --card: 255 255 255; --tab: 255 255 255; --sunk: 234 238 245; --track: 211 219 231; --line: 223 229 238;
   --ink: 15 23 42; --muted: 82 96 122; --night: 15 23 42;
   --brand: 4 132 94; --brand-press: 4 108 78; --brand-ink: 4 110 79; --brand-soft: 229 248 240; --good-ink: 6 78 59;
   --warn-ink: 136 60 10; --warn-soft: 255 246 225; --bad-ink: 176 24 24; --bad-soft: 254 238 238;
@@ -18,7 +18,7 @@
 }
 :root.dark {
   color-scheme: dark;
-  --page: 11 16 32; --card: 22 29 46; --sunk: 34 43 64; --track: 58 70 98; --line: 43 53 76;
+  --page: 11 16 32; --card: 22 29 46; --tab: 66 80 112; --sunk: 34 43 64; --track: 58 70 98; --line: 43 53 76;
   --ink: 237 241 248; --muted: 160 173 196; --night: 45 56 82;
   --brand: 8 132 96; --brand-press: 6 108 79; --brand-ink: 82 217 168; --brand-soft: 18 56 50; --good-ink: 190 242 219;
   --warn-ink: 250 206 124; --warn-soft: 62 44 16; --bad-ink: 255 163 163; --bad-soft: 70 27 33;

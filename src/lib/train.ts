@@ -171,10 +171,10 @@ export function warmUp(e: Exercise, kg: number | null): { kg: number; reps: numb
   const step = KIND[e.kind].step, floor = e.kind === 'barbell' ? 20 : step, seen = new Set<number>();
   return ([[0.4, 8], [0.6, 5], [0.8, 3]] as const).map(([f, reps]) => ({ kg: Math.max(floor, Math.round((kg * f) / step) * step), reps })).filter((w) => w.kg < kg && !seen.has(w.kg) && seen.add(w.kg));
 }
-/** Plates for each side of a 20 kg bar, or null if it can't be made. */
-export function plates(kg: number | null): number[] | null {
-  if (!kg || kg <= 20) return null;
-  let left = (kg - 20) / 2;
+/** Plates for each side of the bar, or null if it can't be made. */
+export function plates(kg: number | null, bar = 20): number[] | null {
+  if (!kg || kg <= bar) return null;
+  let left = (kg - bar) / 2;
   const out: number[] = [];
   for (const p of [25, 20, 15, 10, 5, 2.5, 1.25]) while (left >= p - 1e-9) { out.push(p); left -= p; }
   return left < 1e-6 ? out : null;

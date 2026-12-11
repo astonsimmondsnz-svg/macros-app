@@ -20,7 +20,7 @@ export const STAPLES: [id: string, name: string, grams: number, helping: string]
 
 export interface Choice { key: string; name: string; note: string; grams: number; kcal: number; protein: number; carbs: number; fat: number; /** Amounts in this helping, not per 100 g. */ micro: Micro | null; mine?: boolean; food?: Food; meal?: number }
 export interface Low { key: string; name: string; /** Share of the daily target you have been reaching. */ share: number }
-export interface Idea { c: Choice; score: number; why: string[] }
+export interface Idea { c: Choice; score: number; why: string[]; /** How much it does for the vitamins and minerals you've been low in. */ fills: number }
 
 /**
  * How far a day is from its targets. Going over counts three times as much as being under, because there is no taking it back.
@@ -42,14 +42,29 @@ export function rank(choices: Choice[], left: Macros, goal: Macros, low: Low[], 
       return { l, part: v && t ? v / t : 0 };
     }).filter((h) => h.part >= 0.15).sort((a, b) => b.part - a.part);
     // The lower you have been, the more filling that gap is worth. No single nutrient can take over.
-    const extra = helps.reduce((s, h) => s + Math.min(h.part, 1 - h.l.share, 0.6) * 0.35, 0);
+    const extra = helps.reduce((s, h) => s + Math.min(h.part, 1 - h.l.share, 0.6) * 0.5, 0);
     if (closer <= 0 && !extra) return [];
     const why: string[] = [];
     if (c.protein >= 10 && left.protein > goal.protein * 0.1) why.push(`${Math.round(c.protein)} g protein`);
     for (const h of helps.slice(0, 2)) why.push(`${Math.min(999, Math.round(h.part * 100))}% of your ${h.l.name.toLowerCase().replace(/vitamin (\w)/, (_, x) => `vitamin ${x.toUpperCase()}`)}`);
     if (!why.length) why.push(`${Math.round(c.kcal)} kcal`);
-    return [{ c, score: closer + extra + (c.mine ? 0.03 : 0), why }];
-  }).sort((a, b) => b.score - a.score);
+    // Judged by how much good it does for its calories, or the biggest helping would always win.
+    const size = Math.max(0.06, c.kcal / Math.max(goal.kcal, 1)) ** 0.75;
+    return [{ c, score: (closer + extra * 0.35) / size + (c.mine ? 0.1 : 0), why, fills: extra / size }];
+  }).sort((a, b) => b.score - a.score).filter((i, n, all) => {
+    // One of each kind of food is enough: your own chicken breast, not that and ours as well.
+    const kind = (x: Idea) => x.c.name.toLowerCase().split(/[ ,]+/).slice(0, 2).join(' ');
+    return all.findIndex((x) => kind(x) === kind(i)) === n;
+  });
+}
+/** A list of `n` with some variety: while you're low in something, every third idea is the best food for that, or protein foods would fill the whole list. */
+export function vary(ideas: Idea[], n: number): Idea[] {
+  const out: Idea[] = [], rest = [...ideas], fillers = ideas.filter((i) => i.fills > 0).sort((a, b) => b.fills - a.fills);
+  while (out.length < n && rest.length) {
+    const next = (out.length % 3 === 2 && fillers.find((f) => rest.includes(f))) || rest[0];
+    out.push(next); rest.splice(rest.indexOf(next), 1);
+  }
+  return out;
 }
 export const helping = (food: Pick<Food, 'per100' | 'micro'>, grams: number) => {
   const f = grams / 100;

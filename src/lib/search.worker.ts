@@ -27,6 +27,10 @@ self.addEventListener('message', async ({ data }) => {
       if (data.ids.some((i: string) => !index.ids.has(i))) await all;
       result = data.ids.map((i: string) => index.ids.get(i)?.micro ?? null);
     }
+    else if (type === 'foods') {
+      await basics;
+      result = data.ids.map((i: string) => index.ids.get(i) ?? null);
+    }
     self.postMessage({ id, result });
   } catch (e) {
     self.postMessage({ id, error: (e as Error).message });
