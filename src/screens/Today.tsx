@@ -83,7 +83,7 @@ export default function Today({ profile, q }: { profile: Profile; q: URLSearchPa
 
       {(entries.length > 0 || short) && <LinkCard label={short?.length ? 'Vitamins and minerals: low this week' : 'Vitamins and minerals'} name={!short ? 'See what is in your food' : short.length ? short.slice(0, 2).join(', ') : 'Looking good this week'} to={`/nutrients?d=${date}`} />}
 
-      {date === today && entries.length > 0 && goals.kcal - sum(entries).kcal >= 150 && <LinkCard label="Not sure what to have?" name={`Ideas for the ${n0(goals.kcal - sum(entries).kcal)} kcal you have left`} to="/ideas" />}
+      {date === today && entries.length > 0 && goals.kcal - sum(entries).kcal >= 150 && <LinkCard label="Not sure what to have?" name={`Ideas for your last ${n0(goals.kcal - sum(entries).kcal)} kcal`} to="/ideas" />}
 
       {day?.status === 'suspect' && date < today && (
         <div className="mt-3"><Note tone="warn">Only {n0(day.kcal)} kcal is logged. Was that everything?
