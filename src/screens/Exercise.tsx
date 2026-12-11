@@ -1,0 +1,42 @@
+import { db, type Profile } from '../lib/db';
+import { niceDate } from '../lib/dates';
+import { KIND } from '../lib/exercises';
+import { pastOf, stepOf, useGym } from '../lib/gym';
+import { isTeen } from '../lib/plan';
+import { bestOf } from '../lib/train';
+import Chart from '../ui/Chart';
+import { about } from '../ui/ExercisePicker';
+import { go, Header, n0 } from '../ui/kit';
+
+export const setText = (kg: number | null, reps: number | null, timed?: boolean, kind?: string) => (timed ? `${reps} s` : kind === 'body' && !kg ? `${reps}` : `${kind === 'body' ? '+' : ''}${kg ?? 0} × ${reps}`);
+export default function ExerciseScreen({ q, profile }: { q: URLSearchParams; profile: Profile }) {
+  const gym = useGym();
+  if (!gym) return null;
+  const e = gym.by.get(q.get('id') ?? '');
+  if (!e) return <Header back title="Exercise not found" />;
+  const past = pastOf(gym, e.id), scored = past.map((p) => ({ date: p.w.date, v: bestOf(e, p) })).filter((p) => p.v !== null).slice(-30);
+  const step = stepOf(gym, e);
+  return (
+    <>
+      <Header back title={e.name} />
+      <section className="card">
+        <div className="text-sm text-ink-muted">{about(e)}</div>
+        {e.cue && <p className="mt-2">{e.cue}</p>}
+        <a className="btn2 mt-3 block text-center" target="_blank" rel="noreferrer" href={`https://www.youtube.com/results?search_query=${encodeURIComponent(`${e.name} exercise how to proper form`)}`}>Find a video on YouTube</a>
+      </section>
+      {!e.timed && <section className="card mt-4">
+        <h2 className="eyebrow">Estimated one-rep max</h2>
+        {scored.length ? <><div className="text-3xl font-semibold tabular-nums">{n0(scored.at(-1)!.v!)} <span className="text-base font-normal text-ink-muted">kg{e.kind === 'body' || e.kind === 'assist' ? ', counting your body weight' : e.kind === 'dumbbell' ? ' each' : ''}</span></div>
+          {scored.length > 1 && <Chart label="Estimated one-rep max by workout" dates={scored.map((p) => p.date)} fmt={n0} height={150} series={[{ name: 'Best', kind: 'line', color: '#059669', values: scored.map((p) => p.v) }, { name: '', kind: 'dots', color: '#059669', values: scored.map((p) => p.v) }]} />}
+          <p className="mt-1 text-xs text-ink-muted">Worked out from your normal sets.{isTeen(profile) ? ' It\'s for seeing progress, so please don\'t try to lift it.' : ' Expect it to be off by a few kilos.'}</p></> : <p className="mt-1 text-sm text-ink-muted">Shows up after a workout with sets of about 15 reps or fewer.</p>}
+      </section>}
+      {!e.timed && <section className="card mt-4"><label className="flex items-center gap-3"><span className="flex-1"><span className="block font-medium">Smallest weight jump</span><span className="block text-xs text-ink-muted">Match it to the weights you have</span></span>
+        <select className="field !w-28" value={step} onChange={(x) => db.exprefs.put({ id: e.id, step: Number(x.target.value) })}>{[...new Set([0.5, 1, 1.25, 2, 2.5, 4, 5, 7, 10, KIND[e.kind].step])].sort((a, b) => a - b).map((n) => <option key={n} value={n}>{n} kg</option>)}</select></label></section>}
+      <section className="mt-4 overflow-hidden rounded-3xl border border-surface-border bg-white shadow-sm">
+        <h2 className="eyebrow px-4 pt-4 pb-2">History</h2>
+        {!past.length && <p className="px-4 pb-4 text-sm text-ink-muted">Nothing yet.</p>}
+        {[...past].reverse().slice(0, 30).map((p, i) => <button key={i} onClick={() => go(`/workout?id=${p.w.id}`)} className="flex w-full gap-3 border-t border-surface-border px-4 py-3 text-left text-sm active:bg-surface-alt"><span className="w-24 shrink-0 text-ink-muted">{niceDate(p.w.date)}</span><span className="tabular-nums">{p.sets.filter((s) => s.done).map((s, k, all) => <span key={k} className="whitespace-nowrap">{setText(s.kg, s.reps, e.timed, e.kind)}{k < all.length - 1 && ', '}</span>)}</span></button>)}
+      </section>
+    </>
+  );
+}

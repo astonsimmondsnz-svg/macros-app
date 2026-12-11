@@ -1,0 +1,56 @@
+import { useState } from 'react';
+import { db } from '../lib/db';
+import { KIND, MUSCLES, type Exercise, type Kind, type Muscle } from '../lib/exercises';
+import type { Gym } from '../lib/gym';
+import { cx, Sheet } from './kit';
+
+export const cap = (s: string) => s[0].toUpperCase() + s.slice(1);
+export const about = (e: Exercise) => [KIND[e.kind].label, e.main.map(cap).join(', ')].filter(Boolean).join(' · ');
+const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+const OTHER: Record<string, string> = { rdl: 'romanian deadlift', ohp: 'overhead press', pullup: 'pull up', chinup: 'chin up', pushup: 'push up', situp: 'crunch', abs: 'core', legs: 'quads', db: 'dumbbell', bb: 'barbell', flyes: 'fly', lats: 'back', delts: 'shoulders' };
+
+/** Pick an exercise. When swapping, ones that train the same thing come first. */
+export default function ExercisePicker({ gym, like, hide = [], onPick, onClose }: { gym: Gym; like?: Exercise; hide?: string[]; onPick: (e: Exercise) => void; onClose: () => void }) {
+  const [text, setText] = useState('');
+  const [muscle, setMuscle] = useState<Muscle | null>(null);
+  const [make, setMake] = useState(false);
+  const words = norm(text).split(' ').filter(Boolean).flatMap((w) => (OTHER[w] ?? w).split(' '));
+  const uses = new Map<string, number>();
+  for (const w of gym.done) for (const i of w.items) uses.set(i.ex, (uses.get(i.ex) ?? 0) + 1);
+  const near = (e: Exercise) => (like && !words.length ? (e.pattern && e.pattern === like.pattern ? 1000 : e.main[0] === like.main[0] ? 500 : 0) : 0) + Math.min(400, uses.get(e.id) ?? 0);
+  const found = gym.all.filter((e) => !hide.includes(e.id) && (!muscle || e.main.includes(muscle)) && words.every((w) => norm(`${e.name} ${KIND[e.kind].label} ${e.main.join(' ')}`).includes(w))).sort((a, b) => near(b) - near(a));
+  if (make) return <NewExercise name={text.trim()} onClose={() => setMake(false)} onDone={onPick} />;
+  return (
+    <Sheet title={like ? `Swap ${like.name}` : 'Add an exercise'} onClose={onClose}>
+      <input className="field" aria-label="Search exercises" placeholder="Search exercises" value={text} onChange={(e) => setText(e.target.value)} />
+      <div className="-mx-4 mt-2 flex gap-2 overflow-x-auto px-4 pb-1">
+        {MUSCLES.map((m) => <button key={m} aria-pressed={muscle === m} onClick={() => setMuscle(muscle === m ? null : m)} className={cx('min-h-11 shrink-0 rounded-full border px-3 text-sm', muscle === m ? 'border-brand-600 bg-brand-50 text-brand-700' : 'border-surface-border')}>{cap(m)}</button>)}
+      </div>
+      <div className="mt-2 min-h-[50dvh]">
+        {found.map((e) => <button key={e.id} onClick={() => onPick(e)} className="w-full border-b border-surface-border py-3 text-left active:bg-surface-alt"><div className="font-medium">{e.name}</div><div className="text-xs text-ink-muted">{about(e)}</div></button>)}
+        {!found.length && <p className="py-4 text-center text-sm text-ink-muted">No match.</p>}
+        <button className="btn2 mt-3 w-full" onClick={() => setMake(true)}>Make your own exercise</button>
+      </div>
+    </Sheet>
+  );
+}
+function NewExercise({ name: first, onClose, onDone }: { name: string; onClose: () => void; onDone: (e: Exercise) => void }) {
+  const [name, setName] = useState(cap(first || ' ').trim());
+  const [kind, setKind] = useState<Kind>('dumbbell');
+  const [main, setMain] = useState<Muscle[]>([]);
+  const [timed, setTimed] = useState(false);
+  const save = async () => {
+    const e: Exercise = { id: `my:${Date.now()}`, name: name.trim(), kind, main, also: [], ...(timed && { timed }) };
+    await db.exercises.add(e);
+    onDone(e);
+  };
+  return (
+    <Sheet title="Your own exercise" onClose={onClose} action={<button className="btn w-full" disabled={!name.trim() || !main.length} onClick={save}>Save exercise</button>}>
+      <label className="text-xs font-medium text-ink-muted">Name<input className="field mt-1 text-ink" value={name} onChange={(e) => setName(e.target.value)} /></label>
+      <label className="mt-3 block text-xs font-medium text-ink-muted">Equipment<select className="field mt-1 text-ink" value={kind} onChange={(e) => setKind(e.target.value as Kind)}>{Object.entries(KIND).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}</select></label>
+      <div className="mt-3 text-xs font-medium text-ink-muted">Muscles it works most</div>
+      <div className="mt-1 flex flex-wrap gap-2">{MUSCLES.map((m) => <button key={m} aria-pressed={main.includes(m)} onClick={() => setMain(main.includes(m) ? main.filter((x) => x !== m) : [...main, m])} className={cx('min-h-11 rounded-full border px-3 text-sm', main.includes(m) ? 'border-brand-600 bg-brand-50 text-brand-700' : 'border-surface-border')}>{cap(m)}</button>)}</div>
+      <label className="mt-3 flex min-h-11 items-center gap-3 text-sm"><input type="checkbox" className="h-5 w-5" checked={timed} onChange={(e) => setTimed(e.target.checked)} />Held for time, not counted in reps</label>
+    </Sheet>
+  );
+}

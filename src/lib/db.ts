@@ -4,6 +4,8 @@ import { FAMILY } from './edition';
 import { estimate, type DayEstimate, type DayInput } from './engine';
 import { buildTargets, fitGoal, fitProgram, isTeen, smoothBurn, startingBurn, type Body, type Goal, type Macros, type Program } from './plan';
 import { keyAllowed } from './keys';
+import type { Exercise } from './exercises';
+import type { PlanItem, Scheme, SetLog, Target } from './train';
 import type { Food, Per100, Portion, Source } from './types';
 
 export type MealSlot = 'breakfast' | 'lunch' | 'dinner' | 'snack';
@@ -45,6 +47,13 @@ export interface Profile extends Body {
   lastCheckIn: string;
 }
 
+export interface Routine { id?: number; order: number; name: string; items: PlanItem[] }
+export interface WorkoutItem { ex: string; name: string; scheme: Scheme; target: Target; sets: SetLog[] }
+/** No end means it is still going. It is saved after every tap, so closing the app loses nothing. */
+export interface Workout { id?: number; date: string; start: number; end?: number; name: string; routineId?: number; bodyKg: number; items: WorkoutItem[] }
+/** The smallest weight jump you have for an exercise. */
+export interface ExPref { id: string; step: number }
+
 class Db extends Dexie {
   entries!: Table<Entry, number>;
   weights!: Table<Weight, string>;
@@ -55,6 +64,10 @@ class Db extends Dexie {
   plans!: Table<PlanRow, string>;
   corrections!: Table<Correction, number>;
   kv!: Table<{ key: string; value: any }, string>;
+  routines!: Table<Routine, number>;
+  workouts!: Table<Workout, number>;
+  exercises!: Table<Exercise, string>;
+  exprefs!: Table<ExPref, string>;
   constructor() {
     // Both builds can live on the same web address, so each keeps its own data.
     super(FAMILY ? 'macros-family' : 'macros-2');
@@ -62,6 +75,7 @@ class Db extends Dexie {
       entries: '++id, date, foodId, ts', weights: 'date', marks: 'date', foods: 'id, barcode', meals: '++id, name',
       photos: '++id', plans: 'from', corrections: '++id, key', kv: 'key',
     });
+    this.version(2).stores({ routines: '++id, order', workouts: '++id, start, date', exercises: 'id', exprefs: 'id' });
   }
 }
 export const db = new Db();
@@ -169,20 +183,24 @@ export function newProfile(b: Body, goal: Goal, program: Program, name?: string)
 }
 
 // Backup ------------------------------------------------------------------
-const TABLES = ['entries', 'weights', 'marks', 'foods', 'meals', 'plans', 'corrections', 'kv'] as const;
+const FOOD_TABLES = ['entries', 'weights', 'marks', 'foods', 'meals', 'plans', 'corrections', 'kv'] as const;
+const GYM_TABLES = ['routines', 'workouts', 'exercises', 'exprefs'] as const;
+const TABLES = [...FOOD_TABLES, ...GYM_TABLES];
 /** The AI key is deliberately left out of backups. Photos are too, to keep the file small. */
 export async function exportBackup(): Promise<Blob> {
-  const data: Record<string, any> = { app: 'macros', version: 2, exported: new Date().toISOString() };
+  const data: Record<string, any> = { app: 'macros', version: 3, exported: new Date().toISOString() };
   for (const t of TABLES) data[t] = await db.table(t).toArray();
   data.kv = data.kv.map((r: any) => (r.key === 'profile' ? { ...r, value: { ...r.value, aiKey: undefined } } : r));
   return new Blob([JSON.stringify(data)], { type: 'application/json' });
 }
 export async function importBackup(text: string) {
   const data = JSON.parse(text);
-  if (data?.app !== 'macros' || data.version !== 2 || !TABLES.every((t) => Array.isArray(data[t]))) throw new Error('This is not a Macros backup file.');
+  if (data?.app !== 'macros' || ![2, 3].includes(data.version) || !(data.version === 2 ? FOOD_TABLES : TABLES).every((t) => Array.isArray(data[t]))) throw new Error('This is not a Macros backup file.');
+  // Backups from before workouts existed leave the workouts on this phone alone.
+  const tables = TABLES.filter((t) => Array.isArray(data[t]));
   const key = (await getProfile())?.aiKey;
-  await db.transaction('rw', TABLES.map((t) => db.table(t)), async () => {
-    for (const t of TABLES) {
+  await db.transaction('rw', tables.map((t) => db.table(t)), async () => {
+    for (const t of tables) {
       await db.table(t).clear();
       await db.table(t).bulkAdd(data[t]);
     }

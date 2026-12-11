@@ -99,9 +99,11 @@ await btn('Save food').click(); await addIt();
 await page.getByText('Test muesli').waitFor(); check('own food saved and logged', true);
 
 // --- Photo, with the AI's answer faked
-let sent = null;
+let sent = null, turnedAway = 0; const asked = [];
 await ctx.route('**/generativelanguage.googleapis.com/**', (r) => {
   const body = JSON.parse(r.request().postData());
+  if (body.contents[0].parts.length > 1) asked.push(r.request().url().match(/models\/(.*):/)[1]);
+  if (body.contents[0].parts.length > 1 && turnedAway < 2) { turnedAway++; return turnedAway === 1 ? r.fulfill({ status: 503, contentType: 'application/json', body: '{"error":{"message":"overloaded"}}' }) : r.abort(); }
   if (body.contents[0].parts.length > 1) sent = { url: r.request().url(), key: r.request().headers()['x-goog-api-key'] };
   const item = (name, search, g, k, p, c, f, x = {}) => ({ name, search, brand: '', count: 0, unit: '', grams_low: g * 0.75, grams_best: g, grams_high: g * 1.4, added_fat_g: 0, sure: 0.9, per100: { kcal: k, protein: p, carbs: c, fat: f }, ...x });
   const meal = { items: [item('Grilled chicken breast', 'chicken breast grilled', 160, 165, 31, 0, 4, { added_fat_g: 5 }), item('White rice', 'rice white cooked', 180, 130, 2.7, 28, 0.3), item('Broccoli', 'broccoli cooked', 80, 35, 2.4, 7, 0.4), item('Mystery fritter', 'zzqx fritter', 60, 240, 6, 25, 12, { sure: 0.4 })], question: 'Was the chicken cooked in oil?' };
@@ -113,7 +115,9 @@ await btn('Gallery').waitFor();
 const [fc] = await Promise.all([page.waitForEvent('filechooser'), btn('Gallery').click()]);
 await fc.setFiles(`${out}/08-today.png`);
 await btn('Find the foods').click();
+await page.getByText(/trying/).waitFor(); await shot('11a-photo-retry');
 await page.getByText('Check your meal').waitFor();
+check('photo still works when Google is busy and the connection drops', asked.length === 3 && new Set(asked).size === 3, asked.join(' > '));
 await page.getByText('Mystery fritter', { exact: true }).waitFor();
 await shot('11-photo', true);
 const txt = await page.locator('main').innerText();
@@ -198,6 +202,67 @@ await sp.getByLabel('Search foods').fill('peanut slab'); await sp.getByText(/Sti
 await sp.getByText(/Peanut Slab/i).first().waitFor().then(() => check('results refresh when products finish loading', true), () => check('results refresh when products finish loading', false));
 await slow.close();
 
+// --- Workouts
+const dump = (t) => page.evaluate((t) => new Promise((res) => { const o = indexedDB.open('macros-2'); o.onsuccess = () => { const q = o.result.transaction(t).objectStore(t).getAll(); q.onsuccess = () => { o.result.close(); res(q.result); }; }; }), t);
+const card = (n) => page.getByRole('region', { name: n, exact: true });
+await ctx.setOffline(false);
+await page.goto(base + '#/train'); await btn('Build my plan').click();
+await page.getByRole('radio', { name: /A fair bit/ }).click(); await page.getByRole('radio', { name: '60 min' }).click();
+await shot('30-setup', true); await btn('Use this plan').click();
+await page.getByText('Next workout').waitFor(); await shot('31-train', true);
+await btn(/^Start, about/).click();
+await card('Back squat').waitFor();
+const sq = card('Back squat');
+await sq.getByRole('button', { name: 'Set 1 done' }).click();
+check('asks for a weight before the first set', await page.getByText('Type the weight you used first').isVisible());
+await sq.getByLabel('Set 1 weight').fill('60'); await sq.getByLabel('Set 1 reps', { exact: true }).fill('10'); await sq.getByRole('button', { name: 'Set 1 done' }).click();
+await page.getByRole('timer').waitFor(); check('rest timer starts', true);
+await shot('32-workout');
+await sq.getByRole('button', { name: '5+', exact: true }).click();
+await sq.getByRole('button', { name: /Use .* kg next/ }).click();
+await page.waitForTimeout(400); const second = await sq.getByLabel('Set 2 weight').inputValue(); check('finds a better weight for set 2', Number(second) > 60 && Number(second) <= 72.5, second);
+await page.reload(); await sq.waitFor();
+check('workout and timer survive closing the app', (await sq.getByLabel('Set 1 weight').inputValue()) === '60' && await page.getByRole('timer').isVisible());
+for (const n of [2, 3]) { await sq.getByRole('button', { name: `Set ${n} done` }).click(); await sq.getByRole('button', { name: '2', exact: true }).click(); }
+await page.waitForTimeout(400); check('weight carries to the next set', (await sq.getByLabel('Set 3 weight').inputValue()) === second);
+await btn('Options for Bench press').click(); await btn('Swap exercise').click(); await page.getByLabel('Search exercises').fill('db bench'); await shot('33-swap');
+await page.getByRole('dialog').getByText('Dumbbell bench press').click();
+await card('Dumbbell bench press').waitFor(); check('swap works mid-workout', (await card('Bench press').count()) === 0);
+await btn('Finish', true).click(); await btn('Save workout').click();
+await page.getByRole('button', { name: 'Delete this workout' }).waitFor(); await shot('34-done', true);
+let ws = await dump('workouts');
+check('only ticked sets are saved', ws.length === 1 && !!ws[0].end && ws[0].items.length === 1 && ws[0].items[0].sets.length === 3);
+await page.goto(base + '#/train'); await page.getByRole('heading', { name: 'Full body B' }).waitFor(); check('moves on to the next workout', true);
+// Ten weeks of steady progress, to check the advice, records and charts.
+await page.evaluate((w) => new Promise((res) => { const o = indexedDB.open('macros-2'); o.onsuccess = () => { const tx = o.result.transaction('workouts', 'readwrite'), st = tx.objectStore('workouts'); st.clear();
+  for (let i = 0; i < 20; i++) { const d = new Date(Date.now() - (20 - i) * 3.5 * 864e5), date = d.toLocaleDateString('en-CA'); const { id, ...c } = structuredClone(w); st.add({ ...c, date, start: +d, end: +d + 3e6, items: [{ ...c.items[0], sets: [0, 1, 2].map(() => ({ kg: 60 + 2.5 * Math.floor(i / 2), reps: i % 2 ? 10 : 8, rir: 2, done: true, at: +d + 3e6 })) }] }); }
+  tx.oncomplete = () => { o.result.close(); res(); }; }; }), ws[0]);
+await page.reload(); await page.getByText('Your strength').waitFor(); await shot('35-train-history', true);
+await btn('Start Full body A').click(); await sq.waitFor();
+check('adds weight after reaching the top of the range', /go up 2.5 kg/.test(await sq.innerText()) && (await sq.getByLabel('Set 1 weight').getAttribute('placeholder')) === '85', (await sq.innerText()).split('\n')[2]);
+check('shows warm-up and plates', /Warm up first/.test(await sq.innerText()) && /20 kg bar: 25 \+ 5 \+ 2.5/.test(await sq.innerText()));
+await shot('36-workout-next');
+for (const n of [1, 2, 3]) await sq.getByRole('button', { name: `Set ${n} done` }).click();
+await page.waitForTimeout(300); await ctx.setOffline(true); await page.reload(); await sq.waitFor(); check('works with no internet', true);
+await btn('Finish', true).click(); await btn('Save workout').click();
+await page.getByText('Stronger than ever').waitFor(); check('shows a new best', true); check('all three sets saved', (await dump('workouts')).at(-1).items[0].sets.length === 3); await ctx.setOffline(false);
+await page.goto(base + '#/exercise?id=back-squat'); await page.getByText('Estimated one-rep max').waitFor(); await shot('37-exercise', true);
+await page.goto(base + '#/'); await page.getByText('Workout done').waitFor(); await shot('38-today-gym');
+check('Today shows the workout', true);
+// Edit a day, then put a backup back.
+await page.goto(base + '#/train'); await btn(/^Full body B/).first().click(); await btn('Add an exercise').click(); await page.getByLabel('Search exercises').fill('farmers carry'); await btn('Make your own exercise').click();
+await btn('Core', true).click(); await btn('Save exercise').click(); await btn(/^Farmers carry/).click(); await shot('39-edit'); await btn('Done', true).click();
+check('own exercise added to a workout', (await dump('routines')).some((r) => r.items.some((i) => i.ex.startsWith('my:'))));
+await page.goto(base + '#/settings');
+const [file] = await Promise.all([page.waitForEvent('download'), btn('Save backup').click()]); await file.saveAs(`${out}/backup.json`);
+const saved = JSON.stringify([await dump('workouts'), await dump('routines'), await dump('exercises'), await dump('entries')]);
+await page.evaluate(() => new Promise((res) => { const o = indexedDB.open('macros-2'); o.onsuccess = () => { const tx = o.result.transaction(['workouts', 'routines', 'entries'], 'readwrite'); for (const t of ['workouts', 'routines', 'entries']) tx.objectStore(t).clear(); tx.oncomplete = () => { o.result.close(); res(); }; }; }));
+page.on('dialog', (d) => d.accept());
+const [bf] = await Promise.all([page.waitForEvent('filechooser'), page.getByText('Restore', { exact: true }).click()]); await bf.setFiles(`${out}/backup.json`);
+await page.waitForTimeout(2500);
+check('backup brings back food and workouts', JSON.stringify([await dump('workouts'), await dump('routines'), await dump('exercises'), await dump('entries')]) === saved);
+rmSync(`${out}/backup.json`);
+
 // --- A 16 year old, in a separate empty app
 const c16 = await browser.newContext({ viewport: { width: 390, height: 844 } });
 const p = await c16.newPage(); p.setDefaultTimeout(12000);
@@ -232,6 +297,9 @@ await f16.setFiles(`${out}/08-today.png`); await b16('Find the foods').click();
 await p.getByText('Check your meal').waitFor();
 check('16: photo read by Claude and matched', /Using: Rice, white/i.test(await p.locator('main').innerText()) && (claude.headers['x-api-key'] ?? claude.headers.authorization).includes('sk-ant-fake') && claude.body.output_config.format.schema.properties.items.items.additionalProperties === false);
 await p.goto(family + '#/plan'); await p.getByText('Daily targets').waitFor(); await p.screenshot({ path: `${out}/23-teen-planscreen.png` });
+await p.goto(family + '#/setup'); await p.getByRole('radio', { name: /For years/ }).click(); await p.getByRole('radio', { name: /Get stronger/ }).click(); await p.screenshot({ path: `${out}/25-teen-setup.png`, fullPage: true });
+check('16: workouts stay at 8 reps or more', !/× [1-7]–/.test(await p.locator('main').innerText()));
+await b16('Use this plan').click(); await p.getByText(/Ask a coach/).waitFor();
 check('16: no page errors', !errors.some((e) => !/404|Failed to load resource|ERR_INTERNET/.test(e)), errors.join(' | ').slice(0, 300));
 await browser.close();
 rmSync(`${out}/cam.y4m`);

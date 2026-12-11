@@ -1,6 +1,7 @@
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useEffect, useState } from 'react';
 import { addDays, dateKey, niceDate } from '../lib/dates';
+import { nextRoutine, useGym } from '../lib/gym';
 import { analyse, checkIn, db, guessSlot, macrosOf, SLOTS, sum, targetOn, type Entry, type MealSlot, type Profile } from '../lib/db';
 import FoodSheet, { entryFood } from '../ui/FoodSheet';
 import { cx, g1, go, n0, Note, Num, Sheet, toast } from '../ui/kit';
@@ -13,6 +14,7 @@ export default function Today({ profile, q }: { profile: Profile; q: URLSearchPa
   const date = q.get('d') ?? today;
   const a = useLiveQuery(() => analyse(profile), [profile]);
   const entries = useLiveQuery(() => db.entries.where('date').equals(date).sortBy('ts'), [date]);
+  const gym = useGym();
   const [left, setLeft] = useState(() => localStorage.getItem('left') !== '0');
   const [edit, setEdit] = useState<Entry | null>(null);
   const [menu, setMenu] = useState(false);
@@ -24,6 +26,8 @@ export default function Today({ profile, q }: { profile: Profile; q: URLSearchPa
 
   const goals = targetOn(a.plans, date) ?? { kcal: 0, protein: 0, carbs: 0, fat: 0 };
   const day = a.days.get(date);
+  const trained = gym?.done.filter((w) => w.date === date) ?? [];
+  const up = gym && date === today && !trained.length && !gym.active ? nextRoutine(gym) : undefined;
   const ci = checkIn(profile, a);
   const weight = a.weights.find((w) => w.date === date);
   const to = (d: string) => go(d === today ? '/' : `/?d=${d}`, true);
@@ -60,6 +64,8 @@ export default function Today({ profile, q }: { profile: Profile; q: URLSearchPa
           <div className="font-semibold tabular-nums">{n0(a.now?.tdee ?? profile.startBurn)} kcal</div>
         </button>
       </div>
+
+      {date === today && gym?.active ? <GymCard label="Workout in progress" name={gym.active.name} to="/workout" /> : trained.length ? <GymCard label="Workout done" name={trained.map((w) => w.name).join(', ')} to={trained.length > 1 ? '/train' : `/workout?id=${trained[0].id}`} /> : up && <GymCard label="Next workout" name={up.name} to="/train" />}
 
       {day?.status === 'suspect' && date < today && (
         <div className="mt-3"><Note tone="warn">Only {n0(day.kcal)} kcal is logged. Was that everything?
@@ -114,6 +120,9 @@ export default function Today({ profile, q }: { profile: Profile; q: URLSearchPa
     </>
   );
 }
+const GymCard = ({ label, name, to }: { label: string; name: string; to: string }) => (
+  <button onClick={() => go(to)} className="card mt-3 flex w-full items-center !p-3 text-left"><span className="min-w-0 flex-1"><span className="block text-xs text-ink-muted">{label}</span><span className="block truncate font-semibold">{name}</span></span><span aria-hidden className="text-ink-muted">›</span></button>
+);
 function Row({ e, onClick }: { e: Entry; onClick: () => void }) {
   const m = macrosOf(e.per100, e.grams);
   const photo = useLiveQuery(() => (e.photoId ? db.photos.get(e.photoId) : undefined), [e.photoId]);

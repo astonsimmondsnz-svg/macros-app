@@ -17,7 +17,7 @@ export default function SettingsScreen({ profile }: { profile: Profile }) {
     a.href = URL.createObjectURL(file); a.download = file.name; a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 10000);
   };
-  const wipe = async () => { if (confirm('Delete all food, weights and settings from this phone? This cannot be undone.')) { await db.delete(); location.hash = '/'; location.reload(); } };
+  const wipe = async () => { if (confirm('Delete all food, weights, workouts and settings from this phone? This cannot be undone.')) { await db.delete(); location.hash = '/'; location.reload(); } };
   return (
     <>
       <Header title="Settings" />
@@ -28,7 +28,7 @@ export default function SettingsScreen({ profile }: { profile: Profile }) {
           <div className="flex gap-2"><button className="btn2 flex-1" onClick={backup}>Save backup</button><RestoreButton confirmFirst className="btn2 flex-1">Restore</RestoreButton></div></section>
         <section className="card text-sm text-ink-muted"><h2 className="eyebrow mb-1">About</h2>
           <p>Food data: USDA FoodData Central, and <a className="underline" href="https://openfoodfacts.org" target="_blank" rel="noreferrer">Open Food Facts</a> under the <a className="underline" href="https://opendatacommons.org/licenses/odbl/1-0/" target="_blank" rel="noreferrer">Open Database License</a>. Product entries are added by volunteers, so check anything that looks off against the packet.</p>
-          <p className="mt-2">What leaves your phone: barcodes that aren't in the built-in list go to Open Food Facts. Meal and label photos go to {FAMILY ? 'Anthropic, which makes Claude,' : 'Google or Anthropic, whichever key you added,'} if you turned that on. Nothing else.</p></section>
+          <p className="mt-2">What leaves your phone: barcodes that aren't in the built-in list go to Open Food Facts. Meal and label photos go to {FAMILY ? 'Anthropic, which makes Claude,' : 'Google or Anthropic, whichever key you added,'} if you turned that on. Tapping an exercise video opens a YouTube search. Nothing else.</p></section>
         <button className="w-full min-h-11 text-sm text-red-700" onClick={wipe}>Delete everything</button>
       </div>
       {b && <Sheet title="About you" onClose={() => setB(null)} action={<button className="btn w-full" disabled={!bodyOk(b)} onClick={async () => { await saveBody({ ...profile, ...(b as Profile) }); setB(null); toast(isTeen(b) ? 'Saved. Your plan is updated.' : 'Saved. Used from your next plan update.'); }}>Save</button>}><BodyForm b={b} onChange={setB} weight={false} /><div className="mt-5"><ActivityForm b={b} onChange={setB} /></div></Sheet>}

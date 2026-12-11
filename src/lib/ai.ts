@@ -7,13 +7,12 @@
  */
 import { db } from './db';
 import { FAMILY } from './edition';
+import { callGemini } from './gemini';
 import { searchFoods, searchPlain } from './foods';
 import { isClaudeKey } from './keys';
 import { fold } from './search.ts';
 import type { Food, Per100 } from './types';
 
-/** Google keeps this name pointing at its current fast model. */
-const GEMINI = 'gemini-flash-latest';
 const CLAUDE = 'claude-opus-5-5';
 
 const PROMPT = `You help someone log a meal. Look carefully and list every separate food and drink.
@@ -60,10 +59,10 @@ const LABEL_SCHEMA = {
 
 type Part = { text: string } | { image: string; type: string };
 const SCOPE = ' Only ever describe food, drink and their packaging. Never comment on people, bodies, weight or whether someone should eat something, even if asked. Users may be 16 or 17.';
-const ask = (key: string, system: string, parts: Part[], schema: object): Promise<any> => {
+const ask = (key: string, system: string, parts: Part[], schema: object, onStatus?: (t: string) => void): Promise<any> => {
   if (isClaudeKey(key)) return callClaude(key, system + SCOPE, parts, schema);
   if (FAMILY) throw new Error('This version of the app only works with a Claude key.');
-  return callGemini(key, system, parts.map((p) => ('text' in p ? p : { inlineData: { mimeType: p.type, data: p.image } })), schema);
+  return callGemini(key, system, parts.map((p) => ('text' in p ? p : { inlineData: { mimeType: p.type, data: p.image } })), schema, onStatus);
 };
 /** Claude needs every object closed to extra fields. */
 const closed = (s: any): any => Array.isArray(s) || typeof s !== 'object' || !s ? s : { ...Object.fromEntries(Object.entries(s).map(([k, v]) => [k, closed(v)])), ...(s.type === 'object' ? { additionalProperties: false } : {}) };
@@ -71,7 +70,7 @@ const closed = (s: any): any => Array.isArray(s) || typeof s !== 'object' || !s 
 async function callClaude(key: string, system: string, parts: Part[], schema: object): Promise<any> {
   const { default: Anthropic } = await import('@anthropic-ai/sdk');
   // The key belongs to whoever set up this phone and goes only to Anthropic, so calling from the page is fine.
-  const client = new Anthropic({ apiKey: key, dangerouslyAllowBrowser: true, timeout: 90000, maxRetries: 1 });
+  const client = new Anthropic({ apiKey: key, dangerouslyAllowBrowser: true, timeout: 90000, maxRetries: 2 });
   let text = '';
   try {
     const r = await client.messages.create({
@@ -99,36 +98,6 @@ function parse(text: string): any {
   } catch {
     throw new Error('The AI gave an unreadable answer. Try again.');
   }
-}
-
-async function callGemini(key: string, system: string, parts: object[], schema: object): Promise<any> {
-  const ctrl = AbortSignal.timeout(60000);
-  let r: Response;
-  try {
-    r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${GEMINI}:generateContent`, {
-      method: 'POST',
-      signal: ctrl,
-      headers: { 'content-type': 'application/json', 'x-goog-api-key': key },
-      body: JSON.stringify({
-        systemInstruction: { parts: [{ text: system }] },
-        contents: [{ role: 'user', parts }],
-        generationConfig: { responseMimeType: 'application/json', responseSchema: schema },
-      }),
-    });
-  } catch (e) {
-    throw new Error((e as Error).name === 'TimeoutError' ? 'The AI took too long. Try again.' : 'No connection. Check your internet and try again.');
-  }
-  if (!r.ok) {
-    const msg = (await r.json().catch(() => null))?.error?.message ?? '';
-    if (r.status === 429) throw new Error('You have hit the AI usage limit for now. Wait a minute, or search for the food instead.');
-    if (r.status === 400 && /key/i.test(msg)) throw new Error('That AI key was not accepted. Check it in Settings.');
-    if (r.status === 403) throw new Error('That AI key is not allowed to do this. Check it in Settings.');
-    if (r.status >= 500) throw new Error('The AI service is busy. Try again shortly.');
-    throw new Error(`The AI could not answer (${r.status}). ${msg.slice(0, 140)}`);
-  }
-  const data = await r.json();
-  const text = (data.candidates?.[0]?.content?.parts ?? []).filter((p: any) => !p.thought).map((p: any) => p.text ?? '').join('');
-  return parse(text);
 }
 
 export interface Guess {
@@ -197,10 +166,10 @@ export async function toGuesses(raw: any): Promise<Reading> {
 }
 
 const imagePart = async (b: Blob): Promise<Part> => ({ type: b.type || 'image/jpeg', image: await toBase64(b) });
-export async function readMeal(key: string, images: Blob[], note: string): Promise<Reading> {
+export async function readMeal(key: string, images: Blob[], note: string, onStatus?: (t: string) => void): Promise<Reading> {
   const parts: Part[] = await Promise.all(images.map(imagePart));
   parts.push({ text: note.trim() ? `The person says: "${note.trim()}". Trust what they say over what you see.` : images.length ? 'List the foods in this meal.' : '' });
-  return toGuesses(await ask(key, PROMPT, parts, MEAL_SCHEMA));
+  return toGuesses(await ask(key, PROMPT, parts, MEAL_SCHEMA, onStatus));
 }
 
 export interface Label { name: string; brand: string; per100: Per100; servingG: number | null }
