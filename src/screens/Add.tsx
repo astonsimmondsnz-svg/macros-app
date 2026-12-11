@@ -1,8 +1,8 @@
 import { useLiveQuery } from 'dexie-react-hooks';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { dateKey, niceDate } from '../lib/dates';
 import { db, getProfile, guessSlot, sum, type MealSlot } from '../lib/db';
-import { regulars, searchFoods } from '../lib/foods';
+import { productsReady, regulars, searchFoods, watchProducts } from '../lib/foods';
 import { parseAmount } from '../lib/search.ts';
 import type { Food } from '../lib/types';
 import CustomFoodSheet from '../ui/CustomFood';
@@ -24,6 +24,7 @@ export default function AddScreen({ q }: { q: URLSearchParams }) {
   const profile = useLiveQuery(getProfile, []);
   const box = useRef<HTMLInputElement>(null);
   const amount = parseAmount(text);
+  const allLoaded = useSyncExternalStore(watchProducts, productsReady);
 
   useEffect(() => {
     const t = amount.text.trim();
@@ -31,7 +32,7 @@ export default function AddScreen({ q }: { q: URLSearchParams }) {
     let live = true;
     const timer = setTimeout(() => searchFoods(t).then((r) => live && (setFound(r), setErr('')), () => live && setErr('Food list could not load. Reopen the app while online.')), 120);
     return () => { live = false; clearTimeout(timer); };
-  }, [amount.text]);
+  }, [amount.text, allLoaded]);
 
   const list = found ? found.map((food) => ({ food, grams: amount.grams })) : recent;
   return (
@@ -56,6 +57,7 @@ export default function AddScreen({ q }: { q: URLSearchParams }) {
               ))}
             </div>
           )}
+          {found && !allLoaded && <p className="p-3 text-center text-xs text-ink-muted">Still loading packaged products…</p>}
           {found?.length === 0 && <p className="p-4 text-center text-sm text-ink-muted">No match for "{amount.text}".</p>}
           {(found || recent) && <div className="mt-4 flex gap-2"><button className="btn2 flex-1" onClick={() => setCustom(true)}>Add from a label</button><button className="btn2 flex-1" onClick={() => go(`/scan?d=${date}&s=${slot}`)}>Scan barcode</button></div>}
         </>

@@ -9,7 +9,7 @@ const load = async (file: string, source: 'usda' | 'off') => {
 };
 const basics = load('foods.json', 'usda');
 const all = basics.then(() => load('products.json', 'off'));
-all.catch(() => {});
+all.then(() => self.postMessage({ ready: true }), () => {});
 self.addEventListener('message', async ({ data }) => {
   if (data.base) return;
   const { id, type } = data;

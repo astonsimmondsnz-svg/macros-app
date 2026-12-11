@@ -180,6 +180,24 @@ await page.getByText(/Peanut Slab/i).first().waitFor({ timeout: 15000 }).then(()
 check('no page errors', errors.filter((e) => !/404|Failed to load resource|ERR_INTERNET/.test(e)).length === 0, errors.join(' | ').slice(0, 400));
 await ctx.setOffline(false);
 
+// --- First visit on a slow connection: products turn up after the search was typed
+const slow = await browser.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block' });
+let release; const held = new Promise((r) => (release = r));
+await slow.route('**/products.json', async (r) => { await held; await r.continue(); });
+const sp = await slow.newPage(); sp.setDefaultTimeout(40000);
+await sp.goto(base + '#/add');
+if (await sp.getByRole('button', { name: 'Get started' }).isVisible().catch(() => false) || !(await sp.getByLabel('Search foods').isVisible())) {
+  await sp.getByRole('button', { name: 'Get started' }).click(); await sp.getByRole('radio', { name: 'Male', exact: true }).click();
+  await sp.getByLabel('Age').fill('30'); await sp.getByLabel('Height').fill('180'); await sp.getByLabel('Weight').fill('80');
+  for (let i = 0; i < 4; i++) await sp.getByRole('button', { name: 'Next' }).click();
+  await sp.getByRole('button', { name: 'Start tracking' }).click();
+  await sp.getByRole('heading', { name: 'Today' }).or(sp.getByLabel('Search foods')).first().waitFor();
+  await sp.goto(base + '#/add');
+}
+await sp.getByLabel('Search foods').fill('peanut slab'); await sp.getByText(/Still loading packaged/).waitFor(); release();
+await sp.getByText(/Peanut Slab/i).first().waitFor().then(() => check('results refresh when products finish loading', true), () => check('results refresh when products finish loading', false));
+await slow.close();
+
 // --- A 16 year old, in a separate empty app
 const c16 = await browser.newContext({ viewport: { width: 390, height: 844 } });
 const p = await c16.newPage(); p.setDefaultTimeout(12000);

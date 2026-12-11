@@ -6,11 +6,17 @@ import type { Food, Per100 } from './types';
 let worker: Worker | null = null;
 let seq = 0;
 const waiting = new Map<number, { resolve: (v: any) => void; reject: (e: Error) => void }>();
+/** Packaged products arrive a little after plain foods on a first visit, so searches run again once they do. */
+let ready = false;
+const onReady = new Set<() => void>();
+export const productsReady = () => ready;
+export const watchProducts = (f: () => void) => (onReady.add(f), () => void onReady.delete(f));
 function ask<T>(msg: object): Promise<T> {
   if (!worker) {
     worker = new Worker(new URL('./search.worker.ts', import.meta.url), { type: 'module' });
     worker.postMessage({ base: new URL('./', location.href.split('#')[0]).href });
     worker.onmessage = ({ data }) => {
+      if (data.ready) { ready = true; onReady.forEach((f) => f()); return; }
       const w = waiting.get(data.id);
       waiting.delete(data.id);
       if (data.error) w?.reject(new Error(data.error));
