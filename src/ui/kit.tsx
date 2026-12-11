@@ -1,11 +1,8 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 
-export const COLORS = {
-  kcal: { stroke: '#10b981', track: '#d1fae5' },
-  protein: { stroke: '#0ea5e9', track: '#e0f2fe' },
-  carbs: { stroke: '#f59e0b', track: '#fef3c7' },
-  fat: { stroke: '#a855f7', track: '#f3e8ff' },
-};
+/** Defined in index.css, once for light and once for dark. `from` is the pale end of the gradient. */
+const color = (k: string) => ({ stroke: `var(--${k})`, from: `var(--${k}-2)`, track: `var(--${k}-soft)`, fill: `linear-gradient(90deg, var(--${k}-2), var(--${k}))` });
+export const COLORS = { kcal: color('kcal'), protein: color('protein'), carbs: color('carbs'), fat: color('fat') };
 export const n0 = (x: number) => Math.round(x).toLocaleString();
 export const g1 = (x: number) => (x < 10 ? (Math.round(x * 10) / 10).toString() : Math.round(x).toString());
 export const cx = (...a: (string | false | null | undefined)[]) => a.filter(Boolean).join(' ');
@@ -51,7 +48,7 @@ export function Sheet({ title, onClose, children, action }: { title: string; onC
   }, []);
   return (
     <div className="fixed inset-0 z-40 flex items-end justify-center bg-black/40" onClick={onClose}>
-      <div ref={ref} tabIndex={-1} role="dialog" aria-modal="true" aria-label={title} className="sheet w-full max-w-md rounded-t-3xl bg-white max-h-[92dvh] flex flex-col outline-none" onClick={(e) => e.stopPropagation()}>
+      <div ref={ref} tabIndex={-1} role="dialog" aria-modal="true" aria-label={title} className="sheet w-full max-w-md rounded-t-3xl bg-surface max-h-[92dvh] flex flex-col outline-none" onClick={(e) => e.stopPropagation()}>
         <div className="px-4 pt-3 pb-2">
           <div className="mx-auto mb-2 h-1.5 w-10 rounded-full bg-surface-border" />
           <div className="flex items-center justify-between gap-2">
@@ -69,7 +66,7 @@ export function Choice<T extends string>({ value, options, onChange, label }: { 
   return (
     <div role="radiogroup" aria-label={label} className="space-y-2">
       {options.map((o) => (
-        <button key={o.v} role="radio" aria-checked={value === o.v} onClick={() => onChange(o.v)} className={cx('w-full rounded-2xl border p-3 text-left', value === o.v ? 'border-brand-600 bg-brand-50' : 'border-surface-border bg-white active:bg-surface-alt')}>
+        <button key={o.v} role="radio" aria-checked={value === o.v} onClick={() => onChange(o.v)} className={cx('w-full rounded-2xl border p-3 text-left', value === o.v ? 'border-brand-600 bg-brand-50' : 'border-surface-border bg-surface active:bg-surface-alt')}>
           <div className="font-medium text-ink">{o.t}</div>
           {o.d && <div className="text-xs text-ink-muted mt-0.5">{o.d}</div>}
         </button>
@@ -79,9 +76,9 @@ export function Choice<T extends string>({ value, options, onChange, label }: { 
 }
 export function Tabs<T extends string | number>({ value, options, onChange, label }: { value: T; options: { v: T; t: string }[]; onChange: (v: T) => void; label: string }) {
   return (
-    <div role="radiogroup" aria-label={label} className="flex gap-1 rounded-full bg-slate-100 p-1 text-sm">
+    <div role="radiogroup" aria-label={label} className="flex gap-1 rounded-full bg-surface-sunk p-1 text-sm">
       {options.map((o) => (
-        <button key={o.v} role="radio" aria-checked={value === o.v} onClick={() => onChange(o.v)} className={cx('flex-1 rounded-full px-2 py-2', value === o.v ? 'bg-white font-semibold text-ink shadow-sm' : 'text-ink-muted')}>{o.t}</button>
+        <button key={o.v} role="radio" aria-checked={value === o.v} onClick={() => onChange(o.v)} className={cx('flex-1 rounded-full px-2 py-2', value === o.v ? 'bg-surface font-semibold text-ink shadow-sm' : 'text-ink-muted')}>{o.t}</button>
       ))}
     </div>
   );
@@ -105,10 +102,10 @@ export function Num({ value, onChange, label, unit, step = 'any', className, pla
   );
 }
 export function Note({ tone = 'info', children }: { tone?: 'info' | 'warn' | 'bad'; children: ReactNode }) {
-  return <div role={tone === 'bad' ? 'alert' : undefined} className={cx('rounded-2xl p-3 text-sm', tone === 'info' && 'bg-brand-50 text-emerald-900', tone === 'warn' && 'bg-amber-50 text-amber-900', tone === 'bad' && 'bg-red-50 text-red-800')}>{children}</div>;
+  return <div role={tone === 'bad' ? 'alert' : undefined} className={cx('rounded-2xl p-3 text-sm', tone === 'info' && 'bg-brand-50 text-good', tone === 'warn' && 'bg-warn-soft text-warn', tone === 'bad' && 'bg-bad-soft text-bad')}>{children}</div>;
 }
 export const Spinner = () => (
-  <svg className="h-5 w-5 animate-spin text-brand-600" viewBox="0 0 24 24" fill="none" aria-hidden><circle cx="12" cy="12" r="10" stroke="currentColor" strokeOpacity="0.25" strokeWidth="3" /><path d="M22 12a10 10 0 0 1-10 10" stroke="currentColor" strokeWidth="3" strokeLinecap="round" /></svg>
+  <svg className="h-5 w-5 animate-spin text-brand-700" viewBox="0 0 24 24" fill="none" aria-hidden><circle cx="12" cy="12" r="10" stroke="currentColor" strokeOpacity="0.25" strokeWidth="3" /><path d="M22 12a10 10 0 0 1-10 10" stroke="currentColor" strokeWidth="3" strokeLinecap="round" /></svg>
 );
 let showToast: (t: string, undo?: () => void) => void = () => {};
 export const toast = (t: string, undo?: () => void) => showToast(t, undo);
@@ -118,7 +115,21 @@ export function Toaster() {
   showToast = (t, undo) => { clearTimeout(timer.current); set({ t, undo }); timer.current = window.setTimeout(() => set(null), 4500); };
   return (
     <div aria-live="polite" className="pointer-events-none fixed inset-x-0 bottom-24 z-50 flex justify-center px-4">
-      {m && <div className="pointer-events-auto flex items-center gap-3 rounded-full bg-ink px-4 py-2.5 text-sm text-white shadow-lg">{m.t}{m.undo && <button className="font-semibold text-emerald-300" onClick={() => { m.undo!(); set(null); }}>Undo</button>}</div>}
+      {m && <div className="pointer-events-auto flex items-center gap-3 rounded-full bg-night px-4 py-2.5 text-sm text-white shadow-lg">{m.t}{m.undo && <button className="font-semibold text-emerald-300" onClick={() => { m.undo!(); set(null); }}>Undo</button>}</div>}
     </div>
+  );
+}
+
+/**
+ * A progress bar whose colour tells you where you are, as well as its length. The gradient is stretched over the whole
+ * bar, so a short bar only shows the start of it. Stripes mean a lot of the food had no figure.
+ */
+export function Meter({ share, kind = 'reach', unsure, className }: { share: number; kind?: 'reach' | 'limit'; unsure?: boolean; className?: string }) {
+  const w = Math.min(1, Math.max(0, share));
+  const ramp = kind === 'reach' ? 'linear-gradient(90deg, var(--low), var(--mid) 60%, var(--full) 95%)' : share > 1 ? 'var(--over)' : 'linear-gradient(90deg, var(--full) 55%, var(--mid) 80%, var(--low))';
+  return (
+    <span className={cx('block h-3 overflow-hidden rounded-full bg-surface-track', className)} aria-hidden>
+      {w > 0 && <span className={cx('grow block h-full rounded-full', unsure && 'stripes')} style={{ width: `${Math.max(4, w * 100)}%`, ...(unsure ? {} : { background: ramp, backgroundSize: `${100 / Math.max(0.04, w)}% 100%` }) }} />}
+    </span>
   );
 }

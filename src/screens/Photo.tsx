@@ -108,10 +108,10 @@ export default function PhotoScreen({ q, profile }: { q: URLSearchParams; profil
                   <div className="font-medium">{i.name}{i.count > 0 && i.unit && <span className="text-sm font-normal text-ink-muted"> · {g1(i.count)} {i.unit}{i.count > 1 && !i.unit.endsWith('s') ? 's' : ''}</span>}</div>
                   <button onClick={() => setSwap(k)} className="min-h-9 text-left text-xs text-ink-muted underline decoration-dotted underline-offset-2">{i.food.source === 'ai' ? 'AI estimate, tap to choose a food' : `Using: ${i.food.name}${i.food.brand ? `, ${i.food.brand}` : ''}`}</button>
                 </div>
-                <div className="text-right"><div className="font-semibold tabular-nums">{n0(kcalOf(i))}</div><button className="min-h-9 text-xs text-red-700" onClick={() => upd(k, { on: !i.on })}>{i.on ? 'Remove' : 'Put back'}</button></div>
+                <div className="text-right"><div className="font-semibold tabular-nums">{n0(kcalOf(i))}</div><button className="min-h-9 text-xs text-bad" onClick={() => upd(k, { on: !i.on })}>{i.on ? 'Remove' : 'Put back'}</button></div>
               </div>
               {i.on && <>
-                {i.sure < 0.6 && <p className="mb-1 text-xs text-amber-800">Not sure what this is. Please check it.</p>}
+                {i.sure < 0.6 && <p className="mb-1 text-xs text-warn">Not sure what this is. Please check it.</p>}
                 <div className="mt-1 flex items-center gap-2">
                   {([['Less', i.low], ['Best guess', i.best], ['More', i.high]] as const).map(([t, v]) => <button key={t} onClick={() => upd(k, { grams: v })} className={cx('flex-1 rounded-xl border px-1 py-1.5 text-xs', i.grams === v ? 'border-brand-600 bg-brand-50 font-semibold text-brand-700' : 'border-surface-border')}>{t}<div className="tabular-nums">{v} g</div></button>)}
                   <Num label={`Grams of ${i.name}`} hideLabel value={i.grams} unit="g" onChange={(v) => upd(k, { grams: v ?? 0 })} className="w-24" />

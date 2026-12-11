@@ -2,6 +2,7 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { useEffect } from 'react';
 import { createRoot } from 'react-dom/client';
 import './index.css';
+import './lib/theme';
 import { getProfile } from './lib/db';
 import { warmUp } from './lib/foods';
 import AddScreen from './screens/Add';
@@ -30,7 +31,7 @@ const ICONS: Record<string, string> = {
 function Nav({ path }: { path: string }) {
   const tabs = [['/', 'Today'], ['/train', 'Train'], ['/trends', 'Trends'], ['/plan', 'Plan'], ['/settings', 'Settings']];
   return (
-    <nav className="fixed bottom-0 inset-x-0 z-30 border-t border-surface-border bg-white/95 backdrop-blur pb-safe">
+    <nav className="fixed bottom-0 inset-x-0 z-30 border-t border-surface-border bg-surface/95 backdrop-blur pb-safe">
       <div className="mx-auto flex max-w-md">
         {tabs.map(([href, label]) => {
           const on = path === href;

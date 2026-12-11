@@ -40,7 +40,7 @@ export default function PlanScreen({ profile }: { profile: Profile }) {
           {manual ? <p className="mt-3 text-sm">You set your own targets, so nothing changes. Your estimated burn is <b>{n0(a.now?.tdee ?? 0)} kcal</b>.</p> : ci.enough ? (
             <>
               <div className="mt-3 grid grid-cols-2 gap-2 text-center">
-                <div className="rounded-2xl bg-slate-100 py-3"><div className="text-xs text-ink-muted">Now</div><div className="text-xl font-semibold tabular-nums">{n0(cur?.avgKcal ?? 0)}</div></div>
+                <div className="rounded-2xl bg-surface-sunk py-3"><div className="text-xs text-ink-muted">Now</div><div className="text-xl font-semibold tabular-nums">{n0(cur?.avgKcal ?? 0)}</div></div>
                 <div className="rounded-2xl bg-brand-50 py-3"><div className="text-xs text-brand-700">From today</div><div className="text-xl font-semibold tabular-nums">{n0(ci.next.avgKcal)}</div></div>
               </div>
               <p className="mt-3 text-sm">{Math.abs(diff) < 15 ? 'Your plan is on track, so it barely changes.' : `You burn about ${n0(ci.nextBurn)} kcal a day, ${Math.abs(ci.nextBurn - (cur?.burn ?? 0)) < 15 ? 'about the same as before' : `${n0(Math.abs(ci.nextBurn - (cur?.burn ?? 0)))} ${ci.nextBurn > (cur?.burn ?? 0) ? 'more' : 'less'} than we thought`}. Your target goes ${diff > 0 ? 'up' : 'down'} by ${n0(Math.abs(diff))} kcal to keep you at your chosen pace.`}</p>
@@ -69,5 +69,5 @@ export default function PlanScreen({ profile }: { profile: Profile }) {
   );
 }
 function DayRow({ d, m, on }: { d: string; m: Macros; on: boolean }) {
-  return <div className={cx('flex items-center gap-2 rounded-xl px-2 py-1.5 text-sm tabular-nums', on && 'bg-slate-100 font-medium')}><span className="w-9 text-ink-muted">{d}</span><span className="w-14 font-semibold">{n0(m.kcal)}</span><span className="flex flex-1 justify-between text-xs">{(['protein', 'carbs', 'fat'] as const).map((k) => <span key={k} className="flex items-center gap-1"><i className="h-2 w-2 rounded-full" style={{ background: COLORS[k].stroke }} />{m[k]}g <span className="text-ink-muted">{k[0].toUpperCase()}</span></span>)}</span></div>;
+  return <div className={cx('flex items-center gap-2 rounded-xl px-2 py-1.5 text-sm tabular-nums', on && 'bg-surface-sunk font-medium')}><span className="w-9 text-ink-muted">{d}</span><span className="w-14 font-semibold">{n0(m.kcal)}</span><span className="flex flex-1 justify-between text-xs">{(['protein', 'carbs', 'fat'] as const).map((k) => <span key={k} className="flex items-center gap-1"><i className="h-2 w-2 rounded-full" style={{ background: COLORS[k].stroke }} />{m[k]}g <span className="text-ink-muted">{k[0].toUpperCase()}</span></span>)}</span></div>;
 }

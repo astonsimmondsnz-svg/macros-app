@@ -39,13 +39,13 @@ export default function FoodSheet({ food, grams: start, count, date, slot: start
   return (
     <Sheet title={food.name} onClose={onClose} action={
       <div className="flex gap-2">
-        {entry && <button onClick={remove} className="btn2 text-red-700">Delete</button>}
+        {entry && <button onClick={remove} className="btn2 text-bad">Delete</button>}
         <button onClick={save} disabled={!grams} className="btn flex-1">{entry ? 'Save' : 'Add'} · {n0(m.kcal)} kcal</button>
       </div>}>
       <div className="text-sm text-ink-muted -mt-1 mb-3">{[food.brand, `${n0(food.per100.kcal)} kcal per 100 g`, food.source === 'ai' && 'AI estimate'].filter(Boolean).join(' · ')}</div>
       <div className="grid grid-cols-4 gap-2 text-center mb-4">
         {([['Calories', n0(m.kcal), COLORS.kcal], ['Protein', g1(m.protein) + 'g', COLORS.protein], ['Carbs', g1(m.carbs) + 'g', COLORS.carbs], ['Fat', g1(m.fat) + 'g', COLORS.fat]] as const).map(([l, v, c]) => (
-          <div key={l} className="rounded-2xl py-2.5" style={{ background: c.track }}><div className="font-semibold tabular-nums">{v}</div><div className="text-xs text-slate-600">{l}</div></div>
+          <div key={l} className="rounded-2xl py-2.5" style={{ background: c.track }}><div className="font-semibold tabular-nums">{v}</div><div className="text-xs text-ink-muted">{l}</div></div>
         ))}
       </div>
       <div className="flex items-end gap-2">
@@ -77,8 +77,8 @@ function InIt({ food, grams }: { food: Food; grams: number }) {
 }
 export function SlotPicker({ value, onChange }: { value: MealSlot; onChange: (s: MealSlot) => void }) {
   return (
-    <div role="radiogroup" aria-label="Meal" className="flex gap-1 rounded-full bg-slate-100 p-1 text-xs">
-      {SLOTS.map((s) => <button key={s} role="radio" aria-checked={value === s} onClick={() => onChange(s)} className={cx('flex-1 rounded-full py-2 capitalize', value === s ? 'bg-white font-semibold text-ink shadow-sm' : 'text-ink-muted')}>{s}</button>)}
+    <div role="radiogroup" aria-label="Meal" className="flex gap-1 rounded-full bg-surface-sunk p-1 text-xs">
+      {SLOTS.map((s) => <button key={s} role="radio" aria-checked={value === s} onClick={() => onChange(s)} className={cx('flex-1 rounded-full py-2 capitalize', value === s ? 'bg-surface font-semibold text-ink shadow-sm' : 'text-ink-muted')}>{s}</button>)}
     </div>
   );
 }

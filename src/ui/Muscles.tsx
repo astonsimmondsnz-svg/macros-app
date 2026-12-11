@@ -52,7 +52,7 @@ export default function Muscles({ gym }: { gym: Gym }) {
 const FEELS: { v: Feeling; t: string }[] = [{ v: 'fresh', t: 'Feels fresh' }, { v: 'bit', t: 'A bit tired' }, { v: 'sore', t: 'Still sore' }];
 function Feels({ gym, part }: { gym: Gym; part: Part }) {
   const said = saidNow(gym, part);
-  return <div role="group" aria-label={`How ${PART_NAME[part].toLowerCase()} feels`} className="grid grid-cols-3 gap-2">{FEELS.map((f) => <button key={f.v} aria-pressed={said === f.v} onClick={() => void sayFeel(part, f.v)} className={cx('min-h-11 rounded-xl border px-1 text-sm', said === f.v ? 'border-brand-600 bg-brand-50 font-semibold text-brand-700' : 'border-surface-border bg-white')}>{f.t}</button>)}</div>;
+  return <div role="group" aria-label={`How ${PART_NAME[part].toLowerCase()} feels`} className="grid grid-cols-3 gap-2">{FEELS.map((f) => <button key={f.v} aria-pressed={said === f.v} onClick={() => void sayFeel(part, f.v)} className={cx('min-h-11 rounded-xl border px-1 text-sm', said === f.v ? 'border-brand-600 bg-brand-50 font-semibold text-brand-700' : 'border-surface-border bg-surface')}>{f.t}</button>)}</div>;
 }
 function HowItWorks({ gym }: { gym: Gym }) {
   const p = paceOf(gym), from = [p.lifts && `${p.lifts} of your lifts`, p.feels && `${p.feels} ${p.feels === 1 ? 'answer' : 'answers'} about how you felt`].filter(Boolean).join(' and '), by = Math.round(Math.abs(p.pace - 1) * 100);
@@ -76,7 +76,7 @@ function Volume({ gym, from }: { gym: Gym; from: string }) {
         {MUSCLES.map((m) => (
           <div key={m} className="flex items-center gap-3 text-sm">
             <span className="w-24">{cap(m)}</span>
-            <span className="relative h-2.5 flex-1 overflow-hidden rounded-full bg-slate-100"><span className="absolute inset-y-0 left-0 rounded-full" style={{ width: `${Math.min(100, (now[m] / GOOD) * 100)}%`, background: COOL[setShade(now[m])] }} /></span>
+            <span className="relative h-2.5 flex-1 overflow-hidden rounded-full bg-surface-sunk"><span className="absolute inset-y-0 left-0 rounded-full" style={{ width: `${Math.min(100, (now[m] / GOOD) * 100)}%`, background: COOL[setShade(now[m])] }} /></span>
             <span className="w-20 text-right tabular-nums"><b>{now[m]}</b> <span className="text-xs text-ink-muted">last {before[m]}</span></span>
           </div>
         ))}
@@ -98,7 +98,7 @@ function PartSheet({ gym, part, tired, now, sets, since, onClose }: { gym: Gym; 
       </div>
       {since !== undefined && <><h3 className="eyebrow mt-4">How does it feel now?</h3>{since < 12 ? <p className="mt-1 text-sm text-ink-muted">You trained it in the last few hours. Ask yourself tomorrow, once the workout itself has worn off.</p> : <div className="mt-2"><Feels gym={gym} part={part} /></div>}</>}
       <h3 className="eyebrow mt-4">Sets each week</h3>
-      {perWeek.some(Boolean) ? <Chart zero label={`Sets a week for ${PART_NAME[part]}`} dates={weeks} fmt={g1} height={150} series={[{ name: 'Week of, sets', kind: 'bars', color: '#1d4ed8', values: perWeek }]} /> : <p className="mt-1 text-sm text-ink-muted">Nothing in the last 10 weeks.</p>}
+      {perWeek.some(Boolean) ? <Chart zero label={`Sets a week for ${PART_NAME[part]}`} dates={weeks} fmt={g1} height={150} series={[{ name: 'Week of, sets', kind: 'bars', color: 'var(--protein)', values: perWeek }]} /> : <p className="mt-1 text-sm text-ink-muted">Nothing in the last 10 weeks.</p>}
       {recent.length > 0 && <><h3 className="eyebrow mt-4">What you did for it</h3>{recent.map((e) => <button key={e.id} onClick={() => go(`/exercise?id=${encodeURIComponent(e.id)}`)} className="flex min-h-11 w-full items-center border-b border-surface-border text-left text-sm"><span className="flex-1 font-medium">{e.name}</span><span className="text-xs text-ink-muted">{NOT_SETS.has(e.pattern ?? '') ? 'cardio or speed' : partsOf(e)[part] === 1 ? 'main muscle' : 'helps'}</span></button>)}</>}
     </Sheet>
   );

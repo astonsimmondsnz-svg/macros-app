@@ -81,13 +81,13 @@ export default function Today({ profile, q }: { profile: Profile; q: URLSearchPa
           const items = entries.filter((e) => e.slot === slot);
           const t = sum(items);
           return (
-            <section key={slot} className="rounded-3xl border border-surface-border bg-white shadow-sm overflow-hidden">
+            <section key={slot} className="rounded-3xl border border-surface-border bg-surface shadow-sm overflow-hidden">
               <div className="flex items-center gap-2 pl-4 pr-2 py-2">
                 <span aria-hidden>{EMOJI[slot]}</span>
                 <h2 className="flex-1 font-semibold capitalize">{slot}</h2>
                 {items.length > 0 && <button onClick={() => setSave({ slot, items })} className="h-11 px-2 text-xs text-ink-muted">Save meal</button>}
                 {items.length > 0 && <span className="text-sm tabular-nums text-ink-muted">{n0(t.kcal)}</span>}
-                <button aria-label={`Add to ${slot}`} onClick={() => add(slot)} className="h-11 w-11 text-2xl text-brand-600">+</button>
+                <button aria-label={`Add to ${slot}`} onClick={() => add(slot)} className="h-11 w-11 text-2xl text-brand-700">+</button>
               </div>
               {items.map((e) => <Row key={e.id} e={e} onClick={() => setEdit(e)} />)}
             </section>
@@ -103,7 +103,7 @@ export default function Today({ profile, q }: { profile: Profile; q: URLSearchPa
       {date < today && (!day || day.status === 'empty') && <div className="mt-4 text-center text-sm text-ink-muted">Nothing logged, so this day is skipped. <button className="underline min-h-11" onClick={() => mark('fasted')}>I really ate nothing</button></div>}
       {day?.status === 'fasted' && <div className="mt-4 text-center text-sm text-ink-muted">Counted as a day of eating nothing. <button className="underline" onClick={() => mark(null)}>Undo</button></div>}
 
-      <button onClick={() => setMenu(true)} aria-label="Log food" className="fixed bottom-24 right-4 z-20 flex h-16 w-16 items-center justify-center rounded-full bg-brand-600 text-white shadow-lg shadow-brand-600/30 active:bg-brand-700">
+      <button onClick={() => setMenu(true)} aria-label="Log food" className="fixed bottom-24 right-4 z-20 flex h-16 w-16 items-center justify-center rounded-full bg-brand-600 text-white shadow-lg shadow-brand-600/30 active:bg-brand-800">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.5} strokeLinecap="round" className="h-8 w-8" aria-hidden><path d="M12 5v14M5 12h14" /></svg>
       </button>
 
@@ -159,7 +159,7 @@ function Weigh({ date, kg, last, onClose }: { date: string; kg: number | null; l
   const bad = v !== null && (v < 30 || v > 350);
   const odd = v !== null && !bad && Math.abs(v - last) > last * 0.06;
   return (
-    <Sheet title={`Weight · ${niceDate(date)}`} onClose={onClose} action={<div className="flex gap-2">{kg !== null && <button className="btn2 text-red-700" onClick={async () => { await db.weights.delete(date); onClose(); }}>Delete</button>}<button className="btn flex-1" disabled={!v || bad} onClick={async () => { await db.weights.put({ date, kg: v! }); toast('Weight saved'); onClose(); }}>Save</button></div>}>
+    <Sheet title={`Weight · ${niceDate(date)}`} onClose={onClose} action={<div className="flex gap-2">{kg !== null && <button className="btn2 text-bad" onClick={async () => { await db.weights.delete(date); onClose(); }}>Delete</button>}<button className="btn flex-1" disabled={!v || bad} onClick={async () => { await db.weights.put({ date, kg: v! }); toast('Weight saved'); onClose(); }}>Save</button></div>}>
       <Num label="Weight" unit="kg" step="0.1" value={v} onChange={set} placeholder={last.toFixed(1)} />
       {odd && <div className="mt-3"><Note tone="warn">That is {Math.abs(v! - last).toFixed(1)} kg from your recent trend. Is it right?</Note></div>}
       <p className="mt-3 text-xs text-ink-muted">Best first thing in the morning, after the toilet and before eating. Daily jumps are mostly water and are smoothed out.</p>

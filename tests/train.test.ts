@@ -109,10 +109,10 @@ describe('over months of training', () => {
 
 describe('numbers', () => {
   it('estimates a one-rep max and ignores very long sets', () => {
-    expect(oneRepMax(bench, { kg: 100, reps: 5, rir: 0 }, 80)).toBeCloseTo(116.7, 1);
+    expect(oneRepMax(bench, { kg: 100, reps: 5, rir: 0 }, 80)).toBeCloseTo(113.7, 1);
     expect(oneRepMax(bench, { kg: 100, reps: 1, rir: 0 }, 80)).toBe(100);
     expect(oneRepMax(bench, { kg: 40, reps: 25, rir: 0 }, 80)).toBeNull();
-    expect(bestOf(bench, did(1, 100, [5, 3], 0))).toBeCloseTo(116.7, 1);
+    expect(bestOf(bench, did(1, 100, [5, 3], 0))).toBeCloseTo(113.7, 1);
   });
   it('counts body weight', () => {
     expect(load(ex('Pull-up'), 10, 80)).toBe(90);

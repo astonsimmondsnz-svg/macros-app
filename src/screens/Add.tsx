@@ -48,7 +48,7 @@ export default function AddScreen({ q }: { q: URLSearchParams }) {
           {!found && text.length > 1 && !err && <div className="flex justify-center p-6"><Spinner /></div>}
           {!found && text.length < 2 && <div className="eyebrow px-1 mb-2">{recent?.length ? 'Your regulars' : 'Foods you log will show up here'}</div>}
           {list && list.length > 0 && (text.length < 2 || found) && (
-            <div className="overflow-hidden rounded-3xl border border-surface-border bg-white divide-y divide-surface-border">
+            <div className="overflow-hidden rounded-3xl border border-surface-border bg-surface divide-y divide-surface-border">
               {list.map(({ food, grams }) => (
                 <button key={food.id} onClick={() => setPick({ food, grams, count: amount.count })} className="flex w-full items-center gap-3 px-4 py-3 text-left active:bg-surface-alt">
                   <div className="min-w-0 flex-1"><div className="text-sm font-medium leading-snug">{food.name}</div><div className="truncate text-xs text-ink-muted">{[food.brand, `P ${g1(food.per100.protein)} · C ${g1(food.per100.carbs)} · F ${g1(food.per100.fat)}`].filter(Boolean).join(' · ')}</div></div>

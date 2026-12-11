@@ -5,11 +5,12 @@ import { analyse, db, macrosOf, type Entry, type Profile } from '../lib/db';
 import { withMicro } from '../lib/foods';
 import { indexOf, NUTRIENTS, shortOf, show, stateOf, targetFor, totals, type Eaten, type Group, type Nutrient, type State, type Total } from '../lib/nutrients';
 import Chart from '../ui/Chart';
-import { cx, Header, n0, Note, Sheet, Tabs } from '../ui/kit';
+import { cx, Header, Meter, n0, Note, Sheet, Tabs } from '../ui/kit';
 
 const asEaten = (e: Entry): Eaten => ({ kcal: macrosOf(e.per100, e.grams).kcal, grams: e.grams, micro: e.micro });
-const WORD: Record<State, string> = { met: 'Reached', near: 'Nearly', low: 'Low', over: 'Over', under: 'Under the limit', unknown: 'Not enough data', none: '' };
-const TONE: Record<State, string> = { met: 'text-brand-700', near: 'text-ink-muted', low: 'text-amber-800', over: 'text-amber-800', under: 'text-brand-700', unknown: 'text-ink-muted', none: '' };
+/** Says how far along it is, so you don't have to judge the bar by eye. */
+const say = (s: State, share: number) => { const p = `${Math.round(share * 100)}%`; return s === 'met' ? 'Reached ✓' : s === 'over' ? `Over, ${p}` : s === 'low' ? `Low, ${p}` : s === 'under' ? `${p} of limit` : s === 'unknown' ? `At least ${p}` : p; };
+const TONE: Record<State, string> = { met: 'text-brand-700', near: 'text-ink-muted', low: 'text-warn', over: 'text-warn', under: 'text-brand-700', unknown: 'text-ink-muted', none: '' };
 const GROUPS: [Group, string][] = [['mineral', 'Minerals'], ['vitamin', 'Vitamins'], ['other', 'Fibre, sugar and omega-3'], ['limit', 'Try to stay under']];
 
 /** Full days only, so a half-logged day doesn't make everything look low. */
@@ -68,7 +69,7 @@ function Row({ x, t, target, onClick }: { x: Nutrient; t: Total; target: number 
     <button onClick={onClick} className="block w-full py-2 text-left">
       <span className="flex items-baseline gap-2"><span className="flex-1 text-sm font-medium">{x.name}</span>
         <span className="text-sm tabular-nums">{t.known === 0 ? <span className="text-ink-muted">no data</span> : <>{least && <span className="text-xs text-ink-muted">at least </span>}<b className="font-semibold">{show(t.amount)}</b>{target !== null && <span className="text-ink-muted"> / {show(target)}</span>} {x.unit}</>}</span></span>
-      {target !== null && <span className="mt-1 flex items-center gap-2"><span className="h-2 flex-1 overflow-hidden rounded-full bg-slate-100"><span className={cx('block h-full rounded-full', s === 'over' || s === 'low' ? 'bg-amber-500' : s === 'unknown' ? 'bg-slate-300' : 'bg-brand-500')} style={{ width: `${Math.min(100, (t.amount / target) * 100)}%` }} /></span><span className={cx('w-28 text-right text-xs', TONE[s])}>{WORD[s]}</span></span>}
+      {target !== null && <span className="mt-1.5 flex items-center gap-3"><Meter className="flex-1" share={t.amount / target} kind={x.group === 'limit' ? 'limit' : 'reach'} unsure={s === 'unknown'} /><span className={cx('w-24 text-right text-xs font-medium', TONE[s])}>{say(s, t.amount / target)}</span></span>}
     </button>
   );
 }
@@ -82,7 +83,7 @@ function Detail({ x, profile, data, chosen, days, onClose }: { x: Nutrient; prof
   return (
     <Sheet title={x.name} onClose={onClose}>
       <div className="text-3xl font-semibold tabular-nums">{here.known ? show(here.amount) : '–'} <span className="text-base font-normal text-ink-muted">{x.unit}{target !== null && `, ${x.group === 'limit' ? 'aim to stay under' : 'daily target'} ${show(target)}`}</span></div>
-      <Chart zero label={`${x.name} each day`} dates={dates} fmt={show} height={150} series={[{ name: x.unit, kind: 'bars', color: '#10b981', values: per.map((t) => t?.amount ?? null), faded: (i) => dates[i] === data.today || (per[i]?.known ?? 1) < 0.7 }, ...(target !== null ? [{ name: x.group === 'limit' ? 'Limit' : 'Target', kind: 'line' as const, dash: true, color: '#0f172a', values: dates.map(() => target) }] : [])]} />
+      <Chart zero label={`${x.name} each day`} dates={dates} fmt={show} height={150} series={[{ name: x.unit, kind: 'bars', color: 'var(--kcal)', values: per.map((t) => t?.amount ?? null), faded: (i) => dates[i] === data.today || (per[i]?.known ?? 1) < 0.7 }, ...(target !== null ? [{ name: x.group === 'limit' ? 'Limit' : 'Target', kind: 'line' as const, dash: true, color: 'var(--goal)', values: dates.map(() => target) }] : [])]} />
       <p className="text-xs text-ink-muted">Pale bars are today, or days where a lot of the food had no data.</p>
       {here.known < 0.95 && <div className="mt-3"><Note tone="warn">Only {n0(here.known * 100)}% of these calories come from foods with a {x.name.toLowerCase()} figure, so the real amount is probably higher.</Note></div>}
       {top.length > 0 && <><h3 className="eyebrow mt-4">Where yours came from</h3>{top.map(([name, v]) => <div key={name} className="flex items-center gap-3 border-b border-surface-border py-2 text-sm"><span className="min-w-0 flex-1 truncate">{name}</span><span className="tabular-nums text-ink-muted">{n0((v / all) * 100)}%</span><span className="w-20 text-right tabular-nums">{show(v / Math.max(1, days))} {x.unit}</span></div>)}</>}

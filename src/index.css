@@ -1,24 +1,59 @@
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
-:root { color-scheme: light; }
+/* Every colour in the app. Dark has its own steps, chosen for a dark background. Plain numbers are for Tailwind, the rest is for charts. */
+:root {
+  color-scheme: light;
+  --page: 244 246 250; --card: 255 255 255; --sunk: 234 238 245; --track: 211 219 231; --line: 223 229 238;
+  --ink: 15 23 42; --muted: 82 96 122; --night: 15 23 42;
+  --brand: 4 132 94; --brand-press: 4 108 78; --brand-ink: 4 110 79; --brand-soft: 229 248 240; --good-ink: 6 78 59;
+  --warn-ink: 136 60 10; --warn-soft: 255 246 225; --bad-ink: 176 24 24; --bad-soft: 254 238 238;
+  --kcal: #059669; --kcal-2: #3fd3a0; --kcal-soft: #c9eedd;
+  --protein: #0284c7; --protein-2: #5cc4f5; --protein-soft: #d3ebf8;
+  --carbs: #c2700a; --carbs-2: #f7b84b; --carbs-soft: #fae6c4;
+  --fat: #9333ea; --fat-2: #c993fa; --fat-soft: #ebdcfb;
+  --burn: #e0560c; --burn-2: #fba463; --grid: #dfe5ee; --axis: #52607a; --dot: #8492ab; --goal: #0f172a;
+  --low: #c9640a; --mid: #b88a00; --full: #059669; --over: #c62828; --unsure: #5b6f95; --unsure-2: #93a4c4;
+  --hero: linear-gradient(140deg, #ffffff 30%, #e6f7f0);
+}
+:root.dark {
+  color-scheme: dark;
+  --page: 11 16 32; --card: 22 29 46; --sunk: 34 43 64; --track: 58 70 98; --line: 43 53 76;
+  --ink: 237 241 248; --muted: 160 173 196; --night: 45 56 82;
+  --brand: 8 132 96; --brand-press: 6 108 79; --brand-ink: 82 217 168; --brand-soft: 18 56 50; --good-ink: 190 242 219;
+  --warn-ink: 250 206 124; --warn-soft: 62 44 16; --bad-ink: 255 163 163; --bad-soft: 70 27 33;
+  --kcal: #10a674; --kcal-2: #5fe3b1; --kcal-soft: #1d463f;
+  --protein: #1f9ad6; --protein-2: #7dd0f9; --protein-soft: #17405c;
+  --carbs: #cf8a10; --carbs-2: #fbcb6b; --carbs-soft: #4d3a17;
+  --fat: #a35cf0; --fat-2: #d3adfb; --fat-soft: #402a61;
+  --burn: #e8702a; --burn-2: #ffb785; --grid: #2b354c; --axis: #a0adc4; --dot: #7d8cab; --goal: #edf1f8;
+  --low: #e08a2c; --mid: #d6b02a; --full: #10a674; --over: #e35d5d; --unsure: #8fa3cc; --unsure-2: #5f7199;
+  --hero: linear-gradient(140deg, #161d2e 30%, #14342f);
+}
 html, body, #root { min-height: 100%; }
-body { background: #f8fafc; color: #0f172a; -webkit-font-smoothing: antialiased; -webkit-tap-highlight-color: transparent; overscroll-behavior-y: contain; }
+body { background: rgb(var(--page)); color: rgb(var(--ink)); -webkit-font-smoothing: antialiased; -webkit-tap-highlight-color: transparent; overscroll-behavior-y: contain; }
 input, textarea, select, button { font: inherit; }
 /* Android zooms into inputs smaller than 16px */
 input, select, textarea { font-size: 16px; }
 input[type='number']::-webkit-inner-spin-button { -webkit-appearance: none; }
+::placeholder { color: rgb(var(--muted)); opacity: 0.85; }
 .pb-safe { padding-bottom: max(env(safe-area-inset-bottom, 0px), 12px); }
 .pt-safe { padding-top: max(env(safe-area-inset-top, 0px), 8px); }
 .ring-stroke { transition: stroke-dashoffset 0.6s ease; }
-:focus-visible { outline: 2px solid #059669; outline-offset: 2px; }
+:focus-visible { outline: 2px solid rgb(var(--brand-ink)); outline-offset: 2px; }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation-duration: 0.01ms !important; } }
 @layer components {
-  .card { @apply rounded-3xl bg-white p-4 border border-surface-border shadow-sm; }
-  .btn { @apply rounded-2xl bg-brand-600 px-4 py-3 text-sm font-semibold text-white active:bg-brand-700 disabled:opacity-40; }
-  .btn2 { @apply rounded-2xl border border-surface-border bg-white px-4 py-3 text-sm font-medium text-ink active:bg-surface-alt disabled:opacity-40; }
-  .field { @apply w-full rounded-xl border border-surface-border bg-white px-3 py-2.5; }
+  .card { @apply rounded-3xl bg-surface p-4 border border-surface-border shadow-sm; }
+  .btn { @apply rounded-2xl bg-brand-600 px-4 py-3 text-sm font-semibold text-white active:bg-brand-800 disabled:opacity-40; }
+  .btn2 { @apply rounded-2xl border border-surface-border bg-surface px-4 py-3 text-sm font-medium text-ink active:bg-surface-alt disabled:opacity-40; }
+  .field { @apply w-full rounded-xl border border-surface-border bg-surface px-3 py-2.5; }
   .eyebrow { @apply text-xs font-semibold uppercase tracking-wide text-ink-muted; }
 }
+/* Stripes mean "not enough data", so the difference doesn't rest on colour alone. */
+.stripes { background-image: repeating-linear-gradient(-45deg, var(--unsure) 0 4px, var(--unsure-2) 4px 8px); }
 @keyframes up { from { transform: translateY(24px); opacity: 0.4; } }
 .sheet { animation: up 0.18s ease-out; }
+@keyframes grow { from { width: 0; } }
+.grow { animation: grow 0.5s ease-out; }
+/* Before the app has started, follow the phone, so dark mode doesn't flash white. */
+@media (prefers-color-scheme: dark) { html:not(.themed), html:not(.themed) body { background: #0b1020; } }

@@ -24,18 +24,41 @@ const doneSets = (sets: SetLog[]) => sets.filter((s) => s.done && s.reps);
 /** Everything you actually moved, including the share of your own body weight. */
 export const load = (e: Exercise, kg: number, bodyKg: number) => e.kind === 'band' ? 0 : Math.max(0, e.kind === 'assist' ? bodyKg - kg : kg + (e.kind === 'body' ? bodyKg * (e.share ?? 1) : 0));
 
-/** Epley's formula with reps in reserve added. Past about 15 reps it is too loose to trust. */
+/**
+ * How many reps people manage before failing at each % of their one-rep max, from the biggest review of it so far:
+ * 952 tests on 7,289 people (Nuzzo 2024, PMC10933212). Sex, age and experience made little difference, but the exercise
+ * did: people get more reps on a leg press and slightly fewer on a bench press. tests/data/reps.json has the table.
+ */
+const PERCENT = [100, 95, 90, 85, 80, 75, 70, 65, 60, 55, 50];
+const REPS = {
+  all: [1, 3.28, 4.94, 7.16, 9.76, 12.38, 14.82, 17.13, 19.56, 22.46, 26.03],
+  bench: [1, 2.61, 4.12, 6.24, 8.83, 11.52, 14.12, 16.67, 19.47, 22.97, 27.48],
+  legpress: [1, 7.01, 8.68, 10.7, 13.08, 15.85, 19.04, 22.69, 26.85, 31.59, 36.99],
+};
+export const curveOf = (e: Exercise): keyof typeof REPS => (/leg press(?! calf)/i.test(e.name) ? 'legpress' : e.pattern === 'hpush' ? 'bench' : 'all');
+/** Straight lines between the points in the table, carried on past both ends. */
+function between(x: number, xs: number[], ys: number[]): number {
+  const up = xs[1] > xs[0];
+  let i = xs.findIndex((v, k) => k > 0 && (up ? x <= v : x >= v));
+  if (i < 0) i = xs.length - 1;
+  return ys[i - 1] + ((x - xs[i - 1]) / (xs[i] - xs[i - 1])) * (ys[i] - ys[i - 1]);
+}
+/** The share of your one-rep max you can lift this many times, and the other way round. */
+export const shareFor = (e: Exercise, reps: number) => Math.max(0.2, between(reps, REPS[curveOf(e)], PERCENT) / 100);
+export const repsFor = (e: Exercise, share: number) => between(share * 100, PERCENT, REPS[curveOf(e)]);
+
+/** The most you could probably lift once, from a normal set with reps in reserve added. Past about 15 reps it is too loose to trust. */
 export function oneRepMax(e: Exercise, s: SetLog, bodyKg: number, assumedRir = 0): number | null {
   if (noReps(e) || !s.reps) return null;
   const could = s.reps + (s.rir ?? assumedRir), w = load(e, s.kg ?? 0, bodyKg);
-  return could > 15 || !w ? null : could <= 1 ? w : w * (1 + could / 30);
+  return could > 15 || !w ? null : w / shareFor(e, Math.max(1, could));
 }
 export function bestOf(e: Exercise, p: Past): number | null {
   const all = doneSets(p.sets).map((s) => oneRepMax(e, s, p.bodyKg, p.rir)).filter((v): v is number => v !== null);
   return all.length ? Math.max(...all) : null;
 }
 /** Reps you could do at a new load, given what you could do at the old one. */
-const repsAt = (could: number, from: number, to: number) => (to <= 0 ? could : 30 * ((from * (1 + could / 30)) / to - 1));
+const repsAt = (e: Exercise, could: number, from: number, to: number) => (to <= 0 || from <= 0 ? could : repsFor(e, (shareFor(e, could) * to) / from));
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 const tidy = (kg: number) => Math.round(kg * 100) / 100;
 
@@ -83,7 +106,7 @@ export function nextTarget(e: Exercise, scheme: Scheme, past: Past[], o: { day: 
     return { kg, reps: plus, why: 'Same band, and try to get one more rep.', move: 'reps' };
   }
   const was = load(e, kg, last.bodyKg);
-  const at = (w: number) => could.map((c) => repsAt(c, was, load(e, w, o.bodyKg)) - s.rir);
+  const at = (w: number) => could.map((c) => repsAt(e, c, was, load(e, w, o.bodyKg)) - s.rir);
   const mean = (v: number[]) => v.reduce((a, b) => a + b, 0) / v.length;
   const inRange = (v: number[]) => fill(v.map((r) => clamp(Math.round(r), s.min, s.max)));
   const drop = (least: number) => {
@@ -128,7 +151,7 @@ export function adjustReps(e: Exercise, s: Scheme, t: Target, i: number, kg: num
   const want = t.reps[i] ?? t.reps.at(-1) ?? s.min;
   if (e.timed || t.kg === null || kg === null || kg === t.kg) return want;
   const from = load(e, t.kg, bodyKg), to = load(e, kg, bodyKg);
-  return from && to ? clamp(Math.round(repsAt(want + s.rir, from, to) - s.rir), 1, 30) : want;
+  return from && to ? clamp(Math.round(repsAt(e, want + s.rir, from, to) - s.rir), 1, 30) : want;
 }
 
 /** While finding your weight: a better one for the next set, or null if this one is about right. */
@@ -136,7 +159,7 @@ export function retune(e: Exercise, s: Scheme, set: SetLog, step: number, bodyKg
   if (noReps(e) || e.kind === 'body' || e.kind === 'band' || e.kind === 'assist' || !set.kg || !set.reps || set.rir == null) return null;
   const could = set.reps + set.rir, worth = could - s.rir;
   if (worth >= s.min - 0.5 && worth <= s.max + 0.5) return null;
-  const ideal = (load(e, set.kg, bodyKg) * (1 + could / 30)) / (1 + ((s.min + s.max) / 2 + s.rir) / 30);
+  const ideal = (load(e, set.kg, bodyKg) / shareFor(e, could)) * shareFor(e, (s.min + s.max) / 2 + s.rir);
   const by = Math.min(ideal, set.kg * 1.2) - set.kg;
   const kg = tidy(set.kg + (by > 0 ? Math.max(1, Math.round(by / step)) : Math.floor(by / step)) * step);
   return kg > 0 ? kg : null;

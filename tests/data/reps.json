@@ -1,0 +1,7 @@
+{
+  "about": "Average reps people managed before failing at each % of their one-rep max. Nuzzo 2024, Sports Medicine, 952 tests on 7,289 people. https://pmc.ncbi.nlm.nih.gov/articles/PMC10933212/",
+  "percent": [95, 90, 85, 80, 75, 70, 65, 60, 55, 50],
+  "all": [3.28, 4.94, 7.16, 9.76, 12.38, 14.82, 17.13, 19.56, 22.46, 26.03],
+  "bench": [2.61, 4.12, 6.24, 8.83, 11.52, 14.12, 16.67, 19.47, 22.97, 27.48],
+  "legpress": [7.01, 8.68, 10.7, 13.08, 15.85, 19.04, 22.69, 26.85, 31.59, 36.99]
+}

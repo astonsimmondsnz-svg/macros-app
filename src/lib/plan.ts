@@ -68,7 +68,32 @@ export function bmr(b: Body): number {
   if (b.bodyFat) return 370 + 21.6 * b.weightKg * (1 - b.bodyFat / 100);
   return 10 * b.weightKg + 6.25 * b.heightCm - 5 * b.age + (b.sex === 'male' ? 5 : -161);
 }
-export const startingBurn = (b: Body) => bmr(b) * ACTIVITY[b.activity];
+/**
+ * What adults burn in a day, from people whose burn was actually measured with doubly labelled water (US National
+ * Academies, Dietary Reference Intakes for Energy, 2023). Each list is base, per year, per cm, per kg. The older way,
+ * resting burn times 1.2 for a desk job, comes out well under what those measurements found. tests/data/energy.json has the source.
+ */
+export const EER: Record<Sex, Record<'sedentary' | 'light' | 'moderate' | 'active', [number, number, number, number]>> = {
+  male: { sedentary: [753.07, -10.83, 6.5, 14.1], light: [581.47, -10.83, 8.3, 14.94], moderate: [1004.82, -10.83, 6.52, 15.91], active: [-517.88, -10.83, 15.61, 19.11] },
+  female: { sedentary: [584.9, -7.01, 5.72, 11.71], light: [575.77, -7.01, 6.6, 12.14], moderate: [710.25, -7.01, 6.54, 12.34], active: [511.83, -7.01, 9.07, 12.56] },
+};
+export function startingBurn(b: Body): number {
+  if (isTeen(b)) return bmr(b) * ACTIVITY[b.activity];
+  const [base, age, cm, kg] = EER[b.sex][b.activity === 'very_active' ? 'active' : b.activity];
+  const burn = base + age * b.age + cm * b.heightCm + kg * b.weightKg;
+  // Knowing your body fat moves it by as much as it moves your resting burn.
+  return b.bodyFat ? (burn * bmr(b)) / bmr({ ...b, bodyFat: null }) : burn;
+}
+/**
+ * Body fat from height and waist (Woolcott & Bergman 2018, PMC6054651). Checked here against 2,427 adults' body scans
+ * from a US health survey: for 8 in 10 men the truth is within about 4 points, and it reads about 2 high for women.
+ * The range covers about 8 in 10 people. Adults only.
+ */
+export function waistFat(sex: Sex, heightCm: number, waistCm: number): { fat: number; low: number; high: number } {
+  const fat = 64 - (20 * heightCm) / waistCm + (sex === 'female' ? 12 : 0), off = sex === 'female' ? 2.3 : 0.5, by = sex === 'female' ? 4.9 : 4.4;
+  const keep = (v: number) => Math.min(60, Math.max(4, v));
+  return { fat: keep(fat - off), low: keep(fat - off - by), high: keep(fat - off + by) };
+}
 export const bmi = (kg: number, cm: number) => kg / (cm / 100) ** 2;
 
 /** Body weight used for protein and fat, so higher body fat doesn't inflate the numbers. */

@@ -12,8 +12,8 @@ export function BodyForm({ b, onChange, weight = true }: { b: Draft; onChange: (
         {weight && <Num label="Weight" unit="kg" value={b.weightKg} onChange={(weightKg) => onChange({ ...b, weightKg })} />}
         <Num label="Body fat (if known)" unit="%" value={b.bodyFat} onChange={(bodyFat) => onChange({ ...b, bodyFat })} />
       </div>
-      {b.age !== null && b.age >= 10 && b.age < MIN_AGE && <p className="text-sm text-amber-800">You need to be {MIN_AGE} or older to use this app.</p>}
-      {isTeen(b) && b.age! >= MIN_AGE && <p className="text-sm text-amber-800">You're still growing, so until you're 18 the app won't set weight-loss targets. You can hold steady or build muscle slowly. If you're thinking about losing weight, talk to a doctor first.</p>}
+      {b.age !== null && b.age >= 10 && b.age < MIN_AGE && <p className="text-sm text-warn">You need to be {MIN_AGE} or older to use this app.</p>}
+      {isTeen(b) && b.age! >= MIN_AGE && <p className="text-sm text-warn">You're still growing, so until you're 18 the app won't set weight-loss targets. You can hold steady or build muscle slowly. If you're thinking about losing weight, talk to a doctor first.</p>}
     </div>
   );
 }

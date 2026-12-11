@@ -224,5 +224,10 @@ export function partSets(work: Pick<Work, 'e' | 'sets'>[]): Record<Part, number>
   }
   return out;
 }
-/** The same five steps for weekly sets, where 10 is a full week. */
-export const setShade = (n: number) => (n <= 0 ? 0 : n < 4 ? 1 : n < 7 ? 2 : n < 10 ? 3 : 4);
+/**
+ * Where weekly sets sit, from 67 studies and 2,058 people (Pelland 2025, PMID 41343037). More sets grow more muscle, but
+ * each one adds less than the last. About 4 is the least that shows a measurable difference, 5 to 10 gives the most for
+ * your time, and it keeps rising slowly after that. They count helping sets as half too, which is what fitted best.
+ */
+export const VOLUME = [{ from: 0, t: 'None yet' }, { from: 0.5, t: 'A little' }, { from: 4, t: 'Enough to grow' }, { from: 11, t: 'More growth' }, { from: 19, t: 'A lot' }];
+export const setShade = (n: number) => VOLUME.reduce((s, v, i) => (n >= v.from ? i : s), 0);

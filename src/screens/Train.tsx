@@ -22,7 +22,7 @@ export default function Train({ profile }: { profile: Profile }) {
           <div className="text-sm text-emerald-50">In progress</div>
           <h2 className="text-xl font-semibold">{gym.active.name}</h2>
           <div className="text-sm text-emerald-50">{setsIn(gym.active)} sets done</div>
-          <button onClick={() => go('/workout')} className="mt-3 w-full rounded-2xl bg-white py-3 font-semibold text-brand-700">Carry on</button>
+          <button onClick={() => go('/workout')} className="mt-3 w-full rounded-2xl bg-surface py-3 font-semibold text-brand-700">Carry on</button>
         </section>
       ) : next ? (
         <section className="card">
@@ -42,7 +42,7 @@ export default function Train({ profile }: { profile: Profile }) {
 
       {(!fresh || gym.done.length > 0 || gym.active) && <Muscles gym={gym} />}
 
-      {!fresh && <section className="mt-4 overflow-hidden rounded-3xl border border-surface-border bg-white shadow-sm">
+      {!fresh && <section className="mt-4 overflow-hidden rounded-3xl border border-surface-border bg-surface shadow-sm">
         <h2 className="eyebrow px-4 pt-4 pb-2">Your workouts</h2>
         {gym.routines.map((r, i) => (
           <div key={r.id} className="flex items-center border-t border-surface-border">
@@ -56,7 +56,7 @@ export default function Train({ profile }: { profile: Profile }) {
       {fresh && <button className="mt-1 min-h-11 w-full text-sm text-ink-muted underline" onClick={addDay}>I'll make my own plan</button>}
 
       <Lifts gym={gym} />
-      {gym.done.length > 0 && <section className="mt-4 overflow-hidden rounded-3xl border border-surface-border bg-white shadow-sm">
+      {gym.done.length > 0 && <section className="mt-4 overflow-hidden rounded-3xl border border-surface-border bg-surface shadow-sm">
         <h2 className="eyebrow px-4 pt-4 pb-2">Past workouts</h2>
         {[...gym.done].reverse().slice(0, 20).map((w) => <button key={w.id} onClick={() => go(`/workout?id=${w.id}`)} className="flex w-full items-center border-t border-surface-border px-4 py-3 text-left active:bg-surface-alt"><span className="min-w-0 flex-1 truncate font-medium">{w.name}</span><span className="text-sm text-ink-muted">{niceDate(w.date)} · {setsIn(w)} sets</span></button>)}
       </section>}
@@ -76,7 +76,7 @@ function Lifts({ gym }: { gym: Gym }) {
   }).slice(0, 6);
   if (!rows.length) return null;
   return (
-    <section className="mt-4 overflow-hidden rounded-3xl border border-surface-border bg-white shadow-sm">
+    <section className="mt-4 overflow-hidden rounded-3xl border border-surface-border bg-surface shadow-sm">
       <h2 className="eyebrow px-4 pt-4 pb-2">Your strength</h2>
       {rows.map(({ e, now, pct }) => <button key={e.id} onClick={() => go(`/exercise?id=${encodeURIComponent(e.id)}`)} className="flex w-full items-center border-t border-surface-border px-4 py-3 text-left active:bg-surface-alt"><span className="min-w-0 flex-1 truncate font-medium">{e.name}</span><span className="text-sm tabular-nums">{n0(now)} kg{pct !== null && Math.abs(pct) >= 0.5 && <span className={pct > 0 ? 'text-brand-700' : 'text-ink-muted'}> {pct > 0 ? '+' : ''}{n0(pct)}%</span>}</span></button>)}
       <p className="border-t border-surface-border px-4 py-3 text-xs text-ink-muted">The most you could probably lift once, worked out from your normal sets. Change is over about a month.</p>

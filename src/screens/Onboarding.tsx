@@ -37,7 +37,7 @@ export default function Onboarding() {
         {step === 4 && <ProgramForm program={program} body={body} goal={goal} onChange={setProgram} />}
         {step === 5 && t && <div className="space-y-3">
           <div className="card text-center"><div className="eyebrow">Daily target</div><div className="text-5xl font-semibold tabular-nums">{n0(t.avgKcal)}</div><div className="text-sm text-ink-muted">kcal</div>
-            <div className="mt-4 grid grid-cols-3 gap-2">{(['protein', 'carbs', 'fat'] as const).map((k) => <div key={k} className="rounded-2xl py-2" style={{ background: COLORS[k].track }}><div className="text-lg font-semibold">{t.days[0][k]}g</div><div className="text-xs capitalize text-slate-600">{k}</div></div>)}</div></div>
+            <div className="mt-4 grid grid-cols-3 gap-2">{(['protein', 'carbs', 'fat'] as const).map((k) => <div key={k} className="rounded-2xl py-2" style={{ background: COLORS[k].track }}><div className="text-lg font-semibold">{t.days[0][k]}g</div><div className="text-xs capitalize text-ink-muted">{k}</div></div>)}</div></div>
           {t.floorApplied && !isTeen(b) && <Note tone="warn">Your pace would go lower than this, but {n0(t.avgKcal)} kcal is the lowest the app will set.</Note>}
           <Note>This starts from a formula that guesses you burn {n0(startingBurn(body))} kcal a day. It can easily be a few hundred off. Log your food and weight, and the app corrects it at each weekly check-in.</Note>
         </div>}

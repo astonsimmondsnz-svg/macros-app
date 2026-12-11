@@ -7,7 +7,7 @@ import { AIMS, buildPlan, minutesOf, type Aim, type Level, type Setup } from '..
 import { Choice, cx, go, Header, Note, Tabs, toast } from '../ui/kit';
 
 const Q = ({ t, d, children }: { t: string; d?: string; children: React.ReactNode }) => <section className="mt-6" aria-label={t}><h2 className={cx('font-semibold', !d && 'mb-2')}>{t}</h2>{d && <p className="mb-2 text-sm text-ink-muted">{d}</p>}{children}</section>;
-const Tick = ({ on }: { on: boolean }) => <span aria-hidden className={cx('flex h-5 w-5 shrink-0 items-center justify-center rounded-md border-2 text-white', on ? 'border-brand-600 bg-brand-600' : 'border-slate-300')}>{on && <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth={4} strokeLinecap="round" strokeLinejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5" /></svg>}</span>;
+const Tick = ({ on }: { on: boolean }) => <span aria-hidden className={cx('flex h-5 w-5 shrink-0 items-center justify-center rounded-md border-2 text-white', on ? 'border-brand-600 bg-brand-600' : 'border-surface-track')}>{on && <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth={4} strokeLinecap="round" strokeLinejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5" /></svg>}</span>;
 
 export default function SetupScreen({ profile }: { profile: Profile }) {
   const gym = useGym();
@@ -33,21 +33,21 @@ function Form({ gym, profile }: { gym: Gym; profile: Profile }) {
       <Q t="Have you lifted weights before?"><Choice<Level> label="Experience" value={s.level} onChange={(level) => set({ ...s, level })} options={[{ v: 'new', t: 'New to it', d: 'Simpler exercises and fewer sets to start' }, { v: 'some', t: 'A fair bit', d: 'Regularly for 6 months or more' }, { v: 'lots', t: 'For years' }]} /></Q>
       <Q t="What do you want?" d="Tap every one that matters to you, and skip the rest.">
         <div className="space-y-2">{offered.map((a) => { const on = s.aims.includes(a.v); return (
-          <button key={a.v} aria-pressed={on} onClick={() => flipAim(a.v)} className={cx('flex w-full items-center gap-3 rounded-2xl border p-3 text-left', on ? 'border-brand-600 bg-brand-50' : 'border-surface-border bg-white active:bg-surface-alt')}>
+          <button key={a.v} aria-pressed={on} onClick={() => flipAim(a.v)} className={cx('flex w-full items-center gap-3 rounded-2xl border p-3 text-left', on ? 'border-brand-600 bg-brand-50' : 'border-surface-border bg-surface active:bg-surface-alt')}>
             <Tick on={on} /><span><span className="block font-medium">{a.t}</span><span className="block text-xs text-ink-muted">{teen && a.v === 'strength' ? 'Under 18 this uses moderate weights, 8 reps or more' : a.d}</span></span>
           </button>); })}</div>
       </Q>
       {s.aims.length > 1 && <Q t="Put them in order" d="Most important at the top. Higher ones get more of your week.">
-        <ol className="overflow-hidden rounded-2xl border border-surface-border bg-white">{s.aims.map((v, i) => { const t = AIMS.find((a) => a.v === v)!.t; return (
+        <ol className="overflow-hidden rounded-2xl border border-surface-border bg-surface">{s.aims.map((v, i) => { const t = AIMS.find((a) => a.v === v)!.t; return (
           <li key={v} className="flex items-center border-b border-surface-border pl-3 last:border-0"><span className="w-7 font-semibold tabular-nums text-brand-700">{i + 1}</span><span className="flex-1 font-medium">{t}</span>
             <button aria-label={`Move ${t} up`} disabled={i === 0} onClick={() => move(i, -1)} className="h-12 w-12 text-lg text-ink-muted disabled:opacity-25">↑</button>
             <button aria-label={`Move ${t} down`} disabled={i === s.aims.length - 1} onClick={() => move(i, 1)} className="h-12 w-12 text-lg text-ink-muted disabled:opacity-25">↓</button></li>); })}</ol>
       </Q>}
       {s.aims.includes('lose') && profile.goal.type !== 'lose' && <div className="mt-3"><Note>Losing weight comes mostly from food, and your food goal isn't set to that. You can change it on the Plan tab.</Note></div>}
       <Q t="What equipment do you have?" d="Start with a button if one fits, then tick or untick anything.">
-        <div className="mb-3 flex flex-wrap gap-2">{GEAR_SETS.map((g) => <button key={g.name} aria-pressed={same(g.gear)} onClick={() => set({ ...s, gear: g.gear })} className={cx('min-h-11 rounded-full border px-4 text-sm', same(g.gear) ? 'border-brand-600 bg-brand-50 font-medium text-brand-700' : 'border-surface-border bg-white')}>{g.name}</button>)}</div>
+        <div className="mb-3 flex flex-wrap gap-2">{GEAR_SETS.map((g) => <button key={g.name} aria-pressed={same(g.gear)} onClick={() => set({ ...s, gear: g.gear })} className={cx('min-h-11 rounded-full border px-4 text-sm', same(g.gear) ? 'border-brand-600 bg-brand-50 font-medium text-brand-700' : 'border-surface-border bg-surface')}>{g.name}</button>)}</div>
         <div className="grid grid-cols-2 gap-2">{GEAR.map((g) => { const on = s.gear.includes(g.id); return (
-          <button key={g.id} aria-pressed={on} onClick={() => flipGear(g.id)} className={cx('flex min-h-12 items-center gap-2.5 rounded-2xl border px-3 py-2 text-left text-sm', 'about' in g && 'col-span-2', on ? 'border-brand-600 bg-brand-50' : 'border-surface-border bg-white active:bg-surface-alt')}>
+          <button key={g.id} aria-pressed={on} onClick={() => flipGear(g.id)} className={cx('flex min-h-12 items-center gap-2.5 rounded-2xl border px-3 py-2 text-left text-sm', 'about' in g && 'col-span-2', on ? 'border-brand-600 bg-brand-50' : 'border-surface-border bg-surface active:bg-surface-alt')}>
             <Tick on={on} /><span><span className="block font-medium">{g.name}</span>{'about' in g && <span className="block text-xs text-ink-muted">{g.about}</span>}</span>
           </button>); })}</div>
         {s.gear.includes('barbell') && !s.gear.includes('rack') && <p className="mt-2 text-sm text-ink-muted">With no rack, your plan skips barbell squats and bench press, since you couldn't get the bar into place safely.</p>}
