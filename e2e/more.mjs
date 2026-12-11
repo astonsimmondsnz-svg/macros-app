@@ -1,19 +1,19 @@
 // Second set of phone checks: recipes, copying, ideas, measurements, the back button, dark mode, notes and backups.
-// Usage: node e2e/more.mjs <screenshot-dir> [url]
+// Usage: node e2e/more.mjs <screenshot-dir> [url] [database-name]
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { chromium } from 'playwright';
-const out = process.argv[2], base = process.argv[3] ?? 'http://127.0.0.1:4173/';
+const out = process.argv[2], base = process.argv[3] ?? 'http://127.0.0.1:4173/', store = process.argv[4] ?? 'macros-2';
 mkdirSync(out, { recursive: true });
 const results = [], errors = [];
 const check = (name, ok, extra = '') => { results.push(!!ok); console.log(ok ? 'PASS' : 'FAIL', name, extra); };
 const browser = await chromium.launch({ channel: 'chromium' });
 const ctx = await browser.newContext({ viewport: { width: 384, height: 824 }, deviceScaleFactor: 1.5, isMobile: true, hasTouch: true, locale: 'en-NZ', timezoneId: 'Pacific/Auckland', serviceWorkers: 'block' });
-const page = await ctx.newPage(); page.setDefaultTimeout(12000);
+await ctx.addInitScript((s) => { window.store = s; }, store); const page = await ctx.newPage(); page.setDefaultTimeout(12000);
 page.on('pageerror', (e) => errors.push(e.message)); page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
 process.on('uncaughtException', async (e) => { console.log('STOPPED', e.message.split('\n').slice(0, 6).join(' ')); await page.screenshot({ path: `${out}/fail.png` }).catch(() => {}); console.log(errors.slice(0, 5)); process.exit(1); });
 const btn = (name, exact = false) => page.getByRole('button', { name, exact }), dlg = page.getByRole('dialog').last(), shot = (n, fullPage = false) => page.screenshot({ path: `${out}/${n}.png`, fullPage });
 const main = () => page.locator('main').innerText(), shut = () => page.getByRole('dialog').waitFor({ state: 'hidden' }), wait = (ms = 350) => page.waitForTimeout(ms);
-const dump = (t) => page.evaluate((t) => new Promise((res) => { const o = indexedDB.open('macros-2'); o.onsuccess = () => { const q = o.result.transaction(t).objectStore(t).getAll(); q.onsuccess = () => { o.result.close(); res(q.result); }; }; }), t);
+const dump = (t) => page.evaluate((t) => new Promise((res) => { const o = indexedDB.open(window.store); o.onsuccess = () => { const q = o.result.transaction(t).objectStore(t).getAll(); q.onsuccess = () => { o.result.close(); res(q.result); }; }; }), t);
 const key = (ago) => page.evaluate((n) => { const d = new Date(); d.setDate(d.getDate() - n); return d.toLocaleDateString('en-CA'); }, ago);
 
 await page.goto(base); await btn('Get started').click(); await page.getByRole('radio', { name: 'Male', exact: true }).click();
@@ -47,7 +47,7 @@ await btn('Log food').click(); await page.getByRole('dialog').waitFor(); await p
 
 // --- The same as yesterday, and any other day
 const [y, y3, now] = [await key(1), await key(3), await key(0)];
-await page.evaluate(([y, y3]) => new Promise((res) => { const o = indexedDB.open('macros-2'); o.onsuccess = () => { const tx = o.result.transaction('entries', 'readwrite'), s = tx.objectStore('entries'); const e = (date, slot, name, kcal) => s.add({ date, slot, ts: Date.now(), name, grams: 100, source: 'quick', per100: { kcal, protein: 20, carbs: 30, fat: 10 } });
+await page.evaluate(([y, y3]) => new Promise((res) => { const o = indexedDB.open(window.store); o.onsuccess = () => { const tx = o.result.transaction('entries', 'readwrite'), s = tx.objectStore('entries'); const e = (date, slot, name, kcal) => s.add({ date, slot, ts: Date.now(), name, grams: 100, source: 'quick', per100: { kcal, protein: 20, carbs: 30, fat: 10 } });
   e(y, 'breakfast', 'Toast yesterday', 300); e(y, 'snack', 'Snack yesterday', 150); e(y3, 'lunch', 'Lunch long ago', 500); e(y3, 'dinner', 'Dinner long ago', 700); tx.oncomplete = () => { o.result.close(); res(); }; }; }), [y, y3]);
 await page.reload(); await btn(/Same as yesterday: Toast/).click(); await wait(500);
 check('same as yesterday copies that meal only', (await dump('entries')).filter((e) => e.date === now && /yesterday/.test(e.name)).length === 1);
@@ -83,7 +83,7 @@ page.on('dialog', (d) => d.accept());
 const broken = JSON.parse(good); for (const e of broken.entries) e.grams = 'lots'; await restore(JSON.stringify(broken), 'broken.json');
 check('a damaged backup is refused and nothing changes', /damaged/.test(await page.locator('body').innerText()) && (await all()) === was);
 await restore('{"app":"something else"}', 'other.json'); check('some other file is refused', /not a Macros backup/.test(await page.locator('body').innerText()) && (await all()) === was);
-await page.evaluate(() => new Promise((res) => { const o = indexedDB.open('macros-2'); o.onsuccess = () => { const t = ['entries', 'foods', 'measures', 'exprefs', 'weights'], tx = o.result.transaction(t, 'readwrite'); for (const x of t) tx.objectStore(x).clear(); tx.oncomplete = () => { o.result.close(); res(); }; }; }));
+await page.evaluate(() => new Promise((res) => { const o = indexedDB.open(window.store); o.onsuccess = () => { const t = ['entries', 'foods', 'measures', 'exprefs', 'weights'], tx = o.result.transaction(t, 'readwrite'); for (const x of t) tx.objectStore(x).clear(); tx.oncomplete = () => { o.result.close(); res(); }; }; }));
 await restore(good, 'good.json'); const said = await page.getByRole('status').allInnerTexts(); check('a good backup brings back recipes, measurements and notes', (await all()) === was, said.join(' '));
 
 const odd = JSON.parse(good), first = odd.entries[0].id; odd.entries[0].grams = 'lots'; await restore(JSON.stringify(odd), 'odd.json'); const kept = await dump('entries');
