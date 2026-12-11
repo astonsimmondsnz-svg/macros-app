@@ -4,6 +4,7 @@ import { FAMILY } from './edition';
 import { estimate, type DayEstimate, type DayInput } from './engine';
 import { buildTargets, fitGoal, fitProgram, isTeen, smoothBurn, startingBurn, type Body, type Goal, type Macros, type Program } from './plan';
 import { keyAllowed } from './keys';
+import type { Micro } from './nutrients';
 import type { Exercise } from './exercises';
 import type { PlanItem, Scheme, SetLog, Target } from './train';
 import type { Food, Per100, Portion, Source } from './types';
@@ -22,6 +23,7 @@ export interface Entry {
   grams: number;
   /** Snapshot, so your history never changes if a food is edited later. */
   per100: Per100;
+  micro?: Micro;
   portions?: Portion[];
   source: Source;
   photoId?: number;
@@ -29,7 +31,7 @@ export interface Entry {
 export interface Weight { date: string; kg: number }
 /** complete = you confirmed it, partial = leave it out of the maths, fasted = really ate nothing. */
 export interface DayMark { date: string; status: 'complete' | 'partial' | 'fasted' }
-export interface CustomFood { id: string; name: string; brand?: string; per100: Per100; portions: Portion[]; barcode?: string }
+export interface CustomFood { id: string; name: string; brand?: string; per100: Per100; portions: Portion[]; barcode?: string; micro?: Micro }
 export interface SavedMeal { id?: number; name: string; items: Omit<Entry, 'id' | 'date' | 'slot' | 'ts' | 'photoId'>[] }
 export interface Photo { id?: number; blob: Blob }
 /** A week's plan. The one in force on a date is the latest that started on or before it. */
@@ -101,7 +103,7 @@ export function guessSlot(d = new Date()): MealSlot {
   return 'snack';
 }
 export function foodToEntry(f: Food, grams: number, date: string, slot: MealSlot): Entry {
-  return { date, slot, ts: Date.now(), foodId: f.id, name: f.name, brand: f.brand, grams, per100: f.per100, portions: f.portions, source: f.source };
+  return { date, slot, ts: Date.now(), foodId: f.id, name: f.name, brand: f.brand, grams, per100: f.per100, micro: f.micro, portions: f.portions, source: f.source };
 }
 
 export interface DaySummary { date: string; kcal: number; totals: Per100; count: number; status: 'empty' | 'complete' | 'partial' | 'suspect' | 'fasted' }

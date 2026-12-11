@@ -1,0 +1,97 @@
+import { useState } from 'react';
+import { addDays, dateKey } from '../lib/dates';
+import { NOT_SETS, PART_NAME, PARTS, partSets, partsOf, readyText, recovery, setShade, shade, TIRED, type Part, type Tired } from '../lib/body';
+import { MUSCLES } from '../lib/exercises';
+import { paceOf, tiredNow, weekStart, weekVolume, workIn, type Gym } from '../lib/gym';
+import type { Workout } from '../lib/db';
+import BodyMap, { COOL, HEAT, Scale } from './BodyMap';
+import Chart from './Chart';
+import { cap } from './ExercisePicker';
+import { go, g1, Sheet, Tabs } from './kit';
+
+/** ACSM's 2026 guidance is around 10 sets a muscle each week. */
+const GOOD = 10;
+
+/** The body, coloured by how tired each muscle is or by how much it has done this week. */
+export default function Muscles({ gym }: { gym: Gym }) {
+  const [view, setView] = useState<'tired' | 'sets'>('tired');
+  const [part, setPart] = useState<Part | null>(null);
+  const all = gym.active ? [...gym.done, gym.active] : gym.done, from = weekStart();
+  const now = new Date(), tired = tiredNow(gym, all, now.getTime());
+  const sets = partSets(workIn(gym, all.filter((w) => w.date >= from)));
+  const still = PARTS.filter((p) => shade(tired[p].loss) > 0).sort((a, b) => tired[b].hours - tired[a].hours);
+  const thisWeek = gym.done.filter((w) => w.date >= from).length;
+  return (
+    <section className="card mt-4" aria-label="Your muscles">
+      <div className="mb-3 flex items-baseline justify-between"><h2 className="eyebrow">Your muscles</h2>{gym.routines.length > 0 && <span className="text-sm text-ink-muted">{thisWeek} of {gym.routines.length} workouts this week</span>}</div>
+      <Tabs label="Muscle view" value={view} onChange={setView} options={[{ v: 'tired', t: 'Recovery' }, { v: 'sets', t: 'Sets this week' }]} />
+      <div className="mt-3">
+        {view === 'tired'
+          ? <BodyMap colors={HEAT} shadeOf={(p) => shade(tired[p].loss)} picked={part} onPick={setPart} label={still.length ? `Still tired: ${still.map((p) => PART_NAME[p]).join(', ')}` : 'Every muscle is ready'} />
+          : <BodyMap colors={COOL} shadeOf={(p) => setShade(sets[p])} picked={part} onPick={setPart} label="Sets for each muscle this week. The list below has the numbers." />}
+        {view === 'tired' ? <Scale colors={HEAT} from="Ready" to="Very tired" /> : <Scale colors={COOL} from="No sets" to={`${GOOD} or more`} />}
+      </div>
+      {view === 'tired' ? (
+        <>
+          {still.length ? <ul className="mt-3 divide-y divide-surface-border">{still.map((p) => <li key={p}><button onClick={() => setPart(p)} className="flex min-h-11 w-full items-center gap-3 text-left text-sm"><span aria-hidden className="h-3 w-3 rounded-sm" style={{ background: HEAT[shade(tired[p].loss)] }} /><span className="flex-1 font-medium">{PART_NAME[p]}</span><span className="text-ink-muted">{readyText(tired[p], now)}</span></button></li>)}</ul>
+            : <p className="mt-3 text-center text-sm">{all.length ? 'Everything should be recovered.' : 'This fills in after your first workout.'}</p>}
+          <HowItWorks gym={gym} />
+        </>
+      ) : <Volume gym={gym} from={from} />}
+      {part && <PartSheet gym={gym} part={part} tired={tired[part]} now={now} sets={sets[part]} onClose={() => setPart(null)} />}
+    </section>
+  );
+}
+function HowItWorks({ gym }: { gym: Gym }) {
+  const p = paceOf(gym), by = Math.round(Math.abs(p.pace - 1) * 100);
+  return (
+    <>
+      <p className="mt-2 text-sm">{p.own ? `Going by ${p.lifts} of your own lifts, you recover about ${by}% ${p.pace > 1 ? 'slower' : 'faster'} than people in the studies, so your times are adjusted.` : p.lifts ? 'These times use the average from studies. Your own lifts don\'t show a clear difference yet, and the app keeps checking.' : 'These times use the average from studies. After a couple of months of lifting, the app checks whether you recover faster or slower than that.'}</p>
+      <details className="mt-1 text-xs text-ink-muted"><summary className="flex min-h-11 cursor-pointer items-center underline">How this works</summary>
+        <p>Researchers tested people's strength before a workout and again hours and days after. Most of the drop goes within hours. The rest takes days, and lasts longer after more sets, sets closer to your limit, and leg work. A muscle shows as ready once about 3% or less is probably missing.</p>
+        <p className="mt-2">The studies were small, mostly men, and only tested legs, chest and arms, so other muscles borrow the upper body figures. Sleep and food matter too. If a muscle is still sore or weak, trust that over the colours.</p>
+        <p className="mt-2 pb-1">Based on {SOURCES.map(([n, u], i) => <span key={u}>{i > 0 && ', '}<a className="underline" href={u} target="_blank" rel="noreferrer">{n}</a></span>)}.</p>
+      </details>
+    </>
+  );
+}
+const SOURCES = [['Dourado 2023', 'https://pmc.ncbi.nlm.nih.gov/articles/PMC10286608/'], ['Pareja-Blanco 2019', 'https://www.mdpi.com/2075-4663/7/3/59'], ['Refalo 2023', 'https://pmc.ncbi.nlm.nih.gov/articles/PMC9908800/'], ['Soares 2015', 'https://pubmed.ncbi.nlm.nih.gov/25807025/'], ['Sousa 2024', 'https://pmc.ncbi.nlm.nih.gov/articles/PMC11057610/']] as const;
+function Volume({ gym, from }: { gym: Gym; from: string }) {
+  const now = weekVolume(gym, from), before = weekVolume(gym, addDays(from, -7));
+  return (
+    <>
+      <div className="mt-3 space-y-2">
+        {MUSCLES.map((m) => (
+          <div key={m} className="flex items-center gap-3 text-sm">
+            <span className="w-24">{cap(m)}</span>
+            <span className="relative h-2.5 flex-1 overflow-hidden rounded-full bg-slate-100"><span className="absolute inset-y-0 left-0 rounded-full" style={{ width: `${Math.min(100, (now[m] / GOOD) * 100)}%`, background: COOL[setShade(now[m])] }} /></span>
+            <span className="w-20 text-right tabular-nums"><b>{now[m]}</b> <span className="text-xs text-ink-muted">last {before[m]}</span></span>
+          </div>
+        ))}
+      </div>
+      <p className="mt-3 text-xs text-ink-muted">A full bar is {GOOD} sets, a good weekly amount for building muscle. Fewer still works, especially when you're new. Muscles that help in a lift count as half a set.</p>
+    </>
+  );
+}
+function PartSheet({ gym, part, tired, now, sets, onClose }: { gym: Gym; part: Part; tired: Tired; now: Date; sets: number; onClose: () => void }) {
+  const weeks = Array.from({ length: 10 }, (_, i) => addDays(weekStart(), (i - 9) * 7));
+  const perWeek = weeks.map((from) => partSets(workIn(gym, gym.done.filter((w) => w.date >= from && w.date < addDays(from, 7))))[part]);
+  const recent = [...new Map([...gym.done].reverse().flatMap((w) => workIn(gym, [w])).filter((x) => partsOf(x.e)[part]).map((x) => [x.e.id, x.e])).values()].slice(0, 6);
+  const s = shade(tired.loss);
+  return (
+    <Sheet title={PART_NAME[part]} onClose={onClose}>
+      <div className="grid grid-cols-2 gap-2 text-center">
+        <div className="rounded-2xl bg-surface-alt p-3"><div className="flex items-center justify-center gap-2 font-semibold"><span aria-hidden className="h-3 w-3 rounded-sm" style={{ background: HEAT[s] }} />{TIRED[s]}</div><div className="text-xs text-ink-muted">{s ? `${readyText(tired, now)}, about ${Math.round(tired.loss)}% of its strength still missing` : 'Train it whenever you like'}</div></div>
+        <div className="rounded-2xl bg-surface-alt p-3"><div className="font-semibold tabular-nums">{g1(sets)} sets</div><div className="text-xs text-ink-muted">this week</div></div>
+      </div>
+      <h3 className="eyebrow mt-4">Sets each week</h3>
+      {perWeek.some(Boolean) ? <Chart zero label={`Sets a week for ${PART_NAME[part]}`} dates={weeks} fmt={g1} height={150} series={[{ name: 'Week of, sets', kind: 'bars', color: '#1d4ed8', values: perWeek }]} /> : <p className="mt-1 text-sm text-ink-muted">Nothing in the last 10 weeks.</p>}
+      {recent.length > 0 && <><h3 className="eyebrow mt-4">What you did for it</h3>{recent.map((e) => <button key={e.id} onClick={() => go(`/exercise?id=${encodeURIComponent(e.id)}`)} className="flex min-h-11 w-full items-center border-b border-surface-border text-left text-sm"><span className="flex-1 font-medium">{e.name}</span><span className="text-xs text-ink-muted">{NOT_SETS.has(e.pattern ?? '') ? 'cardio or speed' : partsOf(e)[part] === 1 ? 'main muscle' : 'helps'}</span></button>)}</>}
+    </Sheet>
+  );
+}
+/** What one workout hit, shown when you finish it. */
+export function WorkoutMap({ gym, w }: { gym: Gym; w: Workout }) {
+  const t = recovery(workIn(gym, [w]), w.end ?? Date.now(), paceOf(gym).pace);
+  return <div className="mt-4"><BodyMap colors={HEAT} shadeOf={(p) => shade(t[p].loss)} label={`Worked: ${PARTS.filter((p) => shade(t[p].loss) > 0).map((p) => PART_NAME[p]).join(', ') || 'nothing much'}`} /><Scale colors={HEAT} from="Barely worked" to="Worked hard" /></div>;
+}

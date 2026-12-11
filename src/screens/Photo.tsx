@@ -64,7 +64,7 @@ export default function PhotoScreen({ q, profile }: { q: URLSearchParams; profil
     const ids = await db.transaction('rw', db.entries, db.photos, db.corrections, async () => {
       const photoId = small ? await db.photos.add({ blob: small }) : undefined;
       const ts = Date.now();
-      const rows: Entry[] = live.map((i, n) => ({ date, slot, ts: ts + n, foodId: i.food.id, name: i.food.name, brand: i.food.brand, grams: i.grams, per100: i.food.per100, portions: i.food.portions, source: i.food.source, photoId: n === 0 ? photoId : undefined }));
+      const rows: Entry[] = live.map((i, n) => ({ date, slot, ts: ts + n, foodId: i.food.id, name: i.food.name, brand: i.food.brand, grams: i.grams, per100: i.food.per100, micro: i.food.micro, portions: i.food.portions, source: i.food.source, photoId: n === 0 ? photoId : undefined }));
       const oil = live.reduce((s, i) => s + i.oil, 0);
       if (oil) rows.push({ date, slot, ts: ts + 99, foodId: 'oil', name: 'Cooking oil, butter or dressing', grams: oil, per100: OIL, source: 'ai' });
       await db.corrections.bulkAdd(live.map((i) => ({ key: correctionKey(i.name), ai: i.raw, final: i.grams })));

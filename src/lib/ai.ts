@@ -53,8 +53,8 @@ const MEAL_SCHEMA = {
 };
 const LABEL_SCHEMA = {
   type: 'object',
-  properties: { found: { type: 'boolean' }, name: S, brand: S, serving_g: N, energy_kj: N, energy_kcal: N, protein: N, carbs: N, fat: N, fibre: N },
-  required: ['found', 'name', 'brand', 'serving_g', 'energy_kj', 'energy_kcal', 'protein', 'carbs', 'fat', 'fibre'],
+  properties: { found: { type: 'boolean' }, name: S, brand: S, serving_g: N, energy_kj: N, energy_kcal: N, protein: N, carbs: N, fat: N, fibre: N, saturated_fat: N, sugars: N, sodium_mg: N },
+  required: ['found', 'name', 'brand', 'serving_g', 'energy_kj', 'energy_kcal', 'protein', 'carbs', 'fat', 'fibre', 'saturated_fat', 'sugars', 'sodium_mg'],
 };
 
 type Part = { text: string } | { image: string; type: string };
@@ -172,12 +172,14 @@ export async function readMeal(key: string, images: Blob[], note: string, onStat
   return toGuesses(await ask(key, PROMPT, parts, MEAL_SCHEMA, onStatus));
 }
 
-export interface Label { name: string; brand: string; per100: Per100; servingG: number | null }
+export interface Label { name: string; brand: string; per100: Per100; servingG: number | null; extra: Record<'fibre' | 'satfat' | 'sugars' | 'sodium', number | null> }
 export async function readLabel(key: string, image: Blob): Promise<Label> {
-  const r = await ask(key, 'Copy the nutrition panel from this photo. Use the "per 100 g" or "per 100 ml" column. If only a per-serving column exists, convert using the serving size. Copy numbers exactly and never guess. Use 0 for energy_kj or energy_kcal if that unit is not printed. Set found to false if you cannot read the panel.', [await imagePart(image), { text: 'Read this label.' }], LABEL_SCHEMA);
+  const r = await ask(key, 'Copy the nutrition panel from this photo. Use the "per 100 g" or "per 100 ml" column. If only a per-serving column exists, convert using the serving size. Copy numbers exactly and never guess. Use 0 for energy_kj or energy_kcal if that unit is not printed. Use -1 for fibre, saturated_fat, sugars or sodium_mg if the panel does not list it. Set found to false if you cannot read the panel.', [await imagePart(image), { text: 'Read this label.' }], LABEL_SCHEMA);
   if (!r.found) throw new Error("Couldn't read that label. Fill the frame with the nutrition panel and avoid glare.");
   const kcal = finite(r.energy_kcal, 0, 905) || finite(r.energy_kj, 0, 3800) / 4.184;
-  return { name: String(r.name ?? ''), brand: String(r.brand ?? ''), servingG: finite(r.serving_g, 0, 1500) || null, per100: { kcal: Math.round(kcal), protein: finite(r.protein, 0, 100), carbs: finite(r.carbs, 0, 100), fat: finite(r.fat, 0, 100), fibre: finite(r.fibre, 0, 100) } };
+  const listed = (v: unknown, max: number) => (Number.isFinite(Number(v)) && Number(v) >= 0 && Number(v) <= max ? Number(v) : null);
+  const extra = { fibre: listed(r.fibre, 100), satfat: listed(r.saturated_fat, 100), sugars: listed(r.sugars, 100), sodium: listed(r.sodium_mg, 40000) };
+  return { extra, name: String(r.name ?? ''), brand: String(r.brand ?? ''), servingG: finite(r.serving_g, 0, 1500) || null, per100: { kcal: Math.round(kcal), protein: finite(r.protein, 0, 100), carbs: finite(r.carbs, 0, 100), fat: finite(r.fat, 0, 100), fibre: finite(r.fibre, 0, 100) } };
 }
 export const testKey = (key: string) => ask(key, 'Reply with ok true.', [{ text: 'ok?' }], { type: 'object', properties: { ok: { type: 'boolean' } }, required: ['ok'] });
 

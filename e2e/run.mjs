@@ -59,7 +59,7 @@ await box.fill('2 eggs');
 await page.getByText(/^Egg, whole/).first().waitFor();
 await shot('06-search');
 await page.getByText(/^Egg, whole/).first().click();
-await page.getByRole('dialog').waitFor(); await shot('07-amount');
+await page.getByRole('dialog').waitFor(); await page.getByText('Vitamins and minerals').last().click(); await page.getByRole('dialog').getByText('Choline').scrollIntoViewIfNeeded(); await shot('07-amount'); check('food shows its vitamins', /Vitamin B12[\s\S]*µg/.test(await page.getByRole('dialog').innerText()));
 await addIt();
 await box.fill('150g banana'); await page.getByText('Banana, raw').first().click(); await addIt();
 await box.fill('weetbix'); await page.getByText(/Weet-?Bix/i).first().waitFor(); check('finds NZ packaged food', true);
@@ -92,7 +92,7 @@ await btn('Look up').click();
 await page.getByText("isn't in the food list yet").waitFor({ timeout: 15000 });
 await btn('Add from the label').click();
 await page.getByLabel('Name').fill('Test muesli'); await page.getByRole('spinbutton', { name: /^Energy/ }).fill('1680');
-await page.getByLabel('Protein').fill('10'); await page.getByLabel('Fat, total').fill('12'); await page.getByLabel('Carbohydrate').fill('60');
+await page.getByLabel('Protein').fill('10'); await page.getByLabel('Fat, total').fill('12'); await page.getByLabel('Carbohydrate').fill('60'); await page.getByLabel('Sodium (optional)').fill('350');
 await shot('10-label');
 check('kJ converts to kcal', await page.getByText('= 402 kcal').isVisible());
 await btn('Save food').click(); await addIt();
@@ -202,12 +202,46 @@ await sp.getByLabel('Search foods').fill('peanut slab'); await sp.getByText(/Sti
 await sp.getByText(/Peanut Slab/i).first().waitFor().then(() => check('results refresh when products finish loading', true), () => check('results refresh when products finish loading', false));
 await slow.close();
 
+// --- Vitamins and minerals, for a week logged before the app knew about them
+const nc = await browser.newContext({ viewport: { width: 384, height: 824 }, deviceScaleFactor: 2, locale: 'en-NZ', timezoneId: 'Pacific/Auckland' });
+const np = await nc.newPage(); np.setDefaultTimeout(20000); np.on('pageerror', (e) => errors.push(e.message));
+await np.goto(base); await np.getByRole('button', { name: 'Get started' }).click(); await np.getByRole('radio', { name: 'Female', exact: true }).click();
+await np.getByLabel('Age').fill('30'); await np.getByLabel('Height').fill('168'); await np.getByLabel('Weight').fill('65');
+for (let i = 0; i < 4; i++) await np.getByRole('button', { name: 'Next' }).click();
+await np.getByRole('button', { name: 'Start tracking' }).click(); await np.getByRole('heading', { name: 'Today' }).waitFor();
+await np.evaluate(async () => {
+  const foods = await (await fetch('./data/foods.json')).json(), products = await (await fetch('./data/products.json')).json();
+  const pick = (n) => foods.find((f) => f[1] === n) ?? foods.find((f) => f[1].startsWith(n));
+  const meal = [['usda', pick('Milk, whole'), 400], ['usda', pick('Banana, raw'), 120], ['usda', pick('Chicken breast, grilled'), 180], ['usda', pick('Rice, white, cooked'), 300], ['usda', pick('Egg, whole, boiled'), 100], ['usda', pick('Bread, white'), 120], ['usda', pick('Pasta, cooked'), 250], ['off', products.find((f) => f[1] === 'Weet-Bix' && f[2] === 'Sanitarium'), 45]];
+  await new Promise((res) => { const o = indexedDB.open('macros-2'); o.onsuccess = () => { const tx = o.result.transaction('entries', 'readwrite');
+    for (let n = 0; n <= 7; n++) { const d = new Date(Date.now() - n * 864e5); meal.forEach(([source, f, grams], i) => tx.objectStore('entries').add({ date: d.toLocaleDateString('en-CA'), slot: ['breakfast', 'lunch', 'dinner'][i % 3], ts: +d + i, foodId: f[0], name: f[1], grams, source, per100: { kcal: f[3], protein: f[4], carbs: f[5], fat: f[6], fibre: f[7] } })); }
+    tx.oncomplete = () => { o.result.close(); res(); }; }; });
+});
+await np.reload(); await np.getByText(/low this week/).waitFor(); await np.screenshot({ path: `${out}/40-today-nutrients.png` });
+await np.getByText(/low this week/).click(); await np.getByText('Average of 7 logged days').waitFor(); await np.screenshot({ path: `${out}/41-nutrients.png`, fullPage: true });
+const nt = await np.locator('main').innerText();
+check('old food gets its vitamins filled in', /Calcium\s+[\d,]{3,}/.test(nt) && !/\nno data/.test(nt), nt.match(/Calcium[^\n]*\n?[^\n]*/)?.[0].replace(/\s+/g, ' '));
+await np.getByRole('region', { name: 'Minerals' }).getByRole('button', { name: /^Iron/ }).click(); await np.getByText('Where yours came from').waitFor(); await np.screenshot({ path: `${out}/42-iron.png` });
+check('shows which foods it came from', /Weet-Bix/.test(await np.getByRole('dialog').innerText()) && /daily target 18/.test(await np.getByRole('dialog').innerText()));
+await nc.close();
+
 // --- Workouts
 const dump = (t) => page.evaluate((t) => new Promise((res) => { const o = indexedDB.open('macros-2'); o.onsuccess = () => { const q = o.result.transaction(t).objectStore(t).getAll(); q.onsuccess = () => { o.result.close(); res(q.result); }; }; }), t);
 const card = (n) => page.getByRole('region', { name: n, exact: true });
 await ctx.setOffline(false);
 await page.goto(base + '#/train'); await btn('Build my plan').click();
 await page.getByRole('radio', { name: /A fair bit/ }).click(); await page.getByRole('radio', { name: '60 min' }).click();
+check('needs at least one goal', await btn('Use this plan').isDisabled());
+for (const g of [/^Get fitter/, /^Build muscle/, /^Get stronger/]) await page.getByRole('button', { name: g }).click();
+const week = page.getByRole('region', { name: 'Your week' }), order = page.getByRole('region', { name: 'Put them in order' });
+const fitFirst = (await week.innerText()).match(/intervals/g)?.length;
+await btn('Move Build muscle up').click(); await btn('Move Get stronger up').click();
+check('goals can be ranked', /1\s*Build muscle\s*[^2]*2\s*Get stronger\s*[^3]*3\s*Get fitter/.test(await order.innerText()) && fitFirst === 3 && (await week.innerText()).match(/intervals/g)?.length === 1, (await order.innerText()).replace(/\s+/g, ' '));
+const gear = page.getByRole('region', { name: 'What equipment do you have?' });
+await gear.getByRole('button', { name: 'Just me' }).click(); check('no equipment means body weight only', !/Back squat|Dumbbell|Cable/.test(await week.innerText()));
+await gear.getByRole('button', { name: 'Barbell and plates' }).click(); check('a barbell with no rack skips barbell squats', /Romanian deadlift/.test(await week.innerText()) && !/Back squat|Bench press/.test(await week.innerText())); await shot('30b-setup-barbell', true);
+await gear.getByRole('button', { name: 'Commercial gym' }).click(); await shot('30a-setup-ranked', true);
+for (const g of [/^Get fitter/, /^Get stronger/]) await page.getByRole('button', { name: g }).click();
 await shot('30-setup', true); await btn('Use this plan').click();
 await page.getByText('Next workout').waitFor(); await shot('31-train', true);
 await btn(/^Start, about/).click();
@@ -230,14 +264,21 @@ await page.getByRole('dialog').getByText('Dumbbell bench press').click();
 await card('Dumbbell bench press').waitFor(); check('swap works mid-workout', (await card('Bench press').count()) === 0);
 await btn('Finish', true).click(); await btn('Save workout').click();
 await page.getByRole('button', { name: 'Delete this workout' }).waitFor(); await shot('34-done', true);
+check('summary shows the muscles worked', /Quads/.test(await page.getByRole('img', { name: /^Worked:/ }).getAttribute('aria-label')));
 let ws = await dump('workouts');
 check('only ticked sets are saved', ws.length === 1 && !!ws[0].end && ws[0].items.length === 1 && ws[0].items[0].sets.length === 3);
 await page.goto(base + '#/train'); await page.getByRole('heading', { name: 'Full body B' }).waitFor(); check('moves on to the next workout', true);
+const mus = page.getByRole('region', { name: 'Your muscles' }), tone = (p) => mus.locator(`[data-part=${p}]`).first().getAttribute('data-shade').then(Number);
+check('muscle map lights up what was trained', (await tone('quads')) >= 1 && (await tone('biceps')) === 0, `quads ${await tone('quads')}`);
+await mus.screenshot({ path: `${out}/31b-muscles.png` });
+await mus.getByRole('radio', { name: 'Sets this week' }).click(); check('map switches to weekly sets', (await tone('quads')) === 1 && (await tone('chest')) === 0); await mus.screenshot({ path: `${out}/31c-sets.png` });
+await mus.getByRole('radio', { name: 'Recovery' }).click(); await page.clock.setFixedTime(Date.now() + 5 * 864e5); await page.reload(); await mus.waitFor(); check('muscles recover as days pass', (await tone('quads')) === 0); await page.clock.setFixedTime(Date.now() - 5 * 864e5);
 // Ten weeks of steady progress, to check the advice, records and charts.
 await page.evaluate((w) => new Promise((res) => { const o = indexedDB.open('macros-2'); o.onsuccess = () => { const tx = o.result.transaction('workouts', 'readwrite'), st = tx.objectStore('workouts'); st.clear();
   for (let i = 0; i < 20; i++) { const d = new Date(Date.now() - (20 - i) * 3.5 * 864e5), date = d.toLocaleDateString('en-CA'); const { id, ...c } = structuredClone(w); st.add({ ...c, date, start: +d, end: +d + 3e6, items: [{ ...c.items[0], sets: [0, 1, 2].map(() => ({ kg: 60 + 2.5 * Math.floor(i / 2), reps: i % 2 ? 10 : 8, rir: 2, done: true, at: +d + 3e6 })) }] }); }
   tx.oncomplete = () => { o.result.close(); res(); }; }; }), ws[0]);
 await page.reload(); await page.getByText('Your strength').waitFor(); await shot('35-train-history', true);
+await mus.locator('[data-part=quads]').first().click(); await page.getByText('Sets each week').waitFor(); await shot('35b-part'); await btn('Close').click();
 await btn('Start Full body A').click(); await sq.waitFor();
 check('adds weight after reaching the top of the range', /go up 2.5 kg/.test(await sq.innerText()) && (await sq.getByLabel('Set 1 weight').getAttribute('placeholder')) === '85', (await sq.innerText()).split('\n')[2]);
 check('shows warm-up and plates', /Warm up first/.test(await sq.innerText()) && /20 kg bar: 25 \+ 5 \+ 2.5/.test(await sq.innerText()));
@@ -297,7 +338,7 @@ await f16.setFiles(`${out}/08-today.png`); await b16('Find the foods').click();
 await p.getByText('Check your meal').waitFor();
 check('16: photo read by Claude and matched', /Using: Rice, white/i.test(await p.locator('main').innerText()) && (claude.headers['x-api-key'] ?? claude.headers.authorization).includes('sk-ant-fake') && claude.body.output_config.format.schema.properties.items.items.additionalProperties === false);
 await p.goto(family + '#/plan'); await p.getByText('Daily targets').waitFor(); await p.screenshot({ path: `${out}/23-teen-planscreen.png` });
-await p.goto(family + '#/setup'); await p.getByRole('radio', { name: /For years/ }).click(); await p.getByRole('radio', { name: /Get stronger/ }).click(); await p.screenshot({ path: `${out}/25-teen-setup.png`, fullPage: true });
+await p.goto(family + '#/setup'); await p.getByRole('radio', { name: /For years/ }).click(); await p.getByRole('button', { name: /^Get stronger/ }).click(); check('under 18s are not offered weight loss', (await p.getByRole('button', { name: /^Lose weight/ }).count()) === 0); await p.screenshot({ path: `${out}/25-teen-setup.png`, fullPage: true });
 check('16: workouts stay at 8 reps or more', !/× [1-7]–/.test(await p.locator('main').innerText()));
 await b16('Use this plan').click(); await p.getByText(/Ask a coach/).waitFor();
 check('16: no page errors', !errors.some((e) => !/404|Failed to load resource|ERR_INTERNET/.test(e)), errors.join(' | ').slice(0, 300));

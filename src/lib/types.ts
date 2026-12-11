@@ -1,3 +1,4 @@
+import type { Micro } from './nutrients';
 import type { Macros } from './plan';
 export interface Per100 extends Macros {
   fibre: number;
@@ -16,4 +17,6 @@ export interface Food {
   portions: Portion[];
   rank: number;
   barcode?: string;
+  /** Vitamins, minerals and so on per 100 g. Missing means unknown, not zero. */
+  micro?: Micro;
 }

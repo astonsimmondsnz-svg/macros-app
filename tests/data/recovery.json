@@ -1,0 +1,392 @@
+{
+ "about": "Strength still missing after a workout, as a % of before. Used by scripts/fit-recovery.mjs and tests/body.test.ts. Each set is [reps done, reps left]. Reps left are worked out from the load with Epley's formula where the paper gives a load, and are an assumption where 'assumed' says so.",
+ "fit": [
+  {
+   "id": "Dourado 2023, leg extension",
+   "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC10286608/",
+   "who": "14 untrained men",
+   "region": "legs",
+   "share": 1,
+   "sets": [
+    8,
+    10,
+    2
+   ],
+   "assumed": "reps left not stated, taken as 2",
+   "measure": "peak torque",
+   "points": [
+    [
+     0.1,
+     18.8
+    ],
+    [
+     24,
+     4.7
+    ],
+    [
+     48,
+     4.2
+    ],
+    [
+     72,
+     1.6
+    ],
+    [
+     96,
+     0.7
+    ]
+   ]
+  },
+  {
+   "id": "Dourado 2023, leg press",
+   "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC10286608/",
+   "who": "14 untrained men",
+   "region": "legs",
+   "share": 1,
+   "sets": [
+    8,
+    10,
+    2
+   ],
+   "assumed": "reps left not stated, taken as 2",
+   "measure": "peak torque",
+   "points": [
+    [
+     0.1,
+     21.5
+    ],
+    [
+     24,
+     6.1
+    ],
+    [
+     48,
+     5.1
+    ],
+    [
+     72,
+     1.0
+    ],
+    [
+     96,
+     -0.6
+    ]
+   ]
+  },
+  {
+   "id": "Pareja-Blanco 2019, 60% load, stopped early",
+   "url": "https://www.mdpi.com/2075-4663/7/3/59",
+   "who": "17 active men",
+   "region": "legs",
+   "share": 1,
+   "sets": [
+    3,
+    7.1,
+    12.9
+   ],
+   "measure": "squat speed at a fixed load, about 1 to 1 with strength at that load",
+   "points": [
+    [
+     0.1,
+     19.0
+    ],
+    [
+     6,
+     6.9
+    ],
+    [
+     24,
+     7.8
+    ],
+    [
+     48,
+     4.5
+    ]
+   ]
+  },
+  {
+   "id": "Pareja-Blanco 2019, 60% load, pushed further",
+   "url": "https://www.mdpi.com/2075-4663/7/3/59",
+   "who": "17 active men",
+   "region": "legs",
+   "share": 1,
+   "sets": [
+    3,
+    12.0,
+    8.0
+   ],
+   "measure": "as above",
+   "points": [
+    [
+     0.1,
+     32.6
+    ],
+    [
+     6,
+     4.4
+    ],
+    [
+     24,
+     7.4
+    ],
+    [
+     48,
+     7.0
+    ]
+   ]
+  },
+  {
+   "id": "Pareja-Blanco 2019, 80% load, stopped early",
+   "url": "https://www.mdpi.com/2075-4663/7/3/59",
+   "who": "17 active men",
+   "region": "legs",
+   "share": 1,
+   "sets": [
+    3,
+    3.2,
+    4.3
+   ],
+   "measure": "as above",
+   "points": [
+    [
+     0.1,
+     21.3
+    ],
+    [
+     6,
+     4.1
+    ],
+    [
+     24,
+     4.1
+    ],
+    [
+     48,
+     -0.8
+    ]
+   ]
+  },
+  {
+   "id": "Pareja-Blanco 2019, 80% load, pushed further",
+   "url": "https://www.mdpi.com/2075-4663/7/3/59",
+   "who": "17 active men",
+   "region": "legs",
+   "share": 1,
+   "sets": [
+    3,
+    5.4,
+    2.1
+   ],
+   "measure": "as above",
+   "points": [
+    [
+     0.1,
+     22.8
+    ],
+    [
+     6,
+     6.8
+    ],
+    [
+     24,
+     10.8
+    ],
+    [
+     48,
+     4.1
+    ]
+   ]
+  },
+  {
+   "id": "Soares 2015, curl",
+   "url": "https://pubmed.ncbi.nlm.nih.gov/25807025/",
+   "who": "16 trained men",
+   "region": "upper",
+   "share": 1,
+   "sets": [
+    8,
+    10,
+    0
+   ],
+   "measure": "elbow torque",
+   "points": [
+    [
+     0.1,
+     26.8
+    ],
+    [
+     24,
+     8.4
+    ]
+   ]
+  },
+  {
+   "id": "Soares 2015, row (arms only help)",
+   "url": "https://pubmed.ncbi.nlm.nih.gov/25807025/",
+   "who": "16 trained men",
+   "region": "upper",
+   "share": 0.5,
+   "sets": [
+    8,
+    10,
+    0
+   ],
+   "measure": "elbow torque, back to normal at 24 h",
+   "points": [
+    [
+     0.1,
+     15.1
+    ],
+    [
+     24,
+     0
+    ]
+   ]
+  }
+ ],
+ "fitOwnScale": [
+  {
+   "id": "Refalo 2023, to failure",
+   "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC9908800/",
+   "group": "refalo",
+   "who": "24 trained men and women",
+   "region": "upper",
+   "share": 1,
+   "sets": [
+    6,
+    10,
+    0
+   ],
+   "measure": "bench speed at 75%, so only compared with itself",
+   "points": [
+    [
+     0.1,
+     25
+    ],
+    [
+     24,
+     3
+    ],
+    [
+     48,
+     0
+    ]
+   ]
+  },
+  {
+   "id": "Refalo 2023, 1 rep left",
+   "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC9908800/",
+   "group": "refalo",
+   "who": "24 trained men and women",
+   "region": "upper",
+   "share": 1,
+   "sets": [
+    6,
+    9,
+    1
+   ],
+   "measure": "as above",
+   "points": [
+    [
+     0.1,
+     13
+    ],
+    [
+     24,
+     3
+    ],
+    [
+     48,
+     0
+    ]
+   ]
+  },
+  {
+   "id": "Refalo 2023, 3 reps left",
+   "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC9908800/",
+   "group": "refalo",
+   "who": "24 trained men and women",
+   "region": "upper",
+   "share": 1,
+   "sets": [
+    6,
+    7,
+    3
+   ],
+   "measure": "as above",
+   "points": [
+    [
+     0.1,
+     8
+    ],
+    [
+     24,
+     -2
+    ],
+    [
+     48,
+     0
+    ]
+   ]
+  }
+ ],
+ "check": [
+  {
+   "id": "Davies 2018, men",
+   "url": "https://doi.org/10.3389/fphys.2018.01480",
+   "region": "legs",
+   "share": 1,
+   "sets": [
+    6,
+    5,
+    2
+   ],
+   "assumed": "five sets of 5 at 80% and one to exhaustion",
+   "measure": "squat strength",
+   "points": [
+    [
+     24,
+     10
+    ]
+   ]
+  },
+  {
+   "id": "Davies 2018, women",
+   "url": "https://doi.org/10.3389/fphys.2018.01480",
+   "region": "legs",
+   "share": 1,
+   "sets": [
+    6,
+    5,
+    2
+   ],
+   "assumed": "as above",
+   "measure": "squat strength",
+   "points": [
+    [
+     24,
+     25
+    ]
+   ]
+  }
+ ],
+ "longer": [
+  {
+   "id": "Moran-Navarro 2017, as reported in the review by Sousa 2024",
+   "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC11057610/",
+   "about": "3x10 to failure took 24 to 48 hours longer to recover from than 6x5 at the same load, so the same reps with 5 left each set",
+   "a": [
+    3,
+    10,
+    0
+   ],
+   "b": [
+    6,
+    5,
+    5
+   ],
+   "hours": 36,
+   "give": 12
+  }
+ ]
+}

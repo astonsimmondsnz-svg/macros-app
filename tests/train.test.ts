@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { EXERCISES, fits, type Exercise, type Kit } from '../src/lib/exercises';
-import { adjustReps, bestOf, buildPlan, load, minutesOf, nextTarget, oneRepMax, plates, retune, volume, warmUp, type Aim, type Level, type Past, type Scheme } from '../src/lib/train';
+import { ALL_GEAR, EXERCISES, fits, GEAR_SETS, type Exercise, type Gear, type Pattern } from '../src/lib/exercises';
+import { adjustReps, AIMS, bestOf, buildPlan, load, minutesOf, nextTarget, oneRepMax, plates, retune, schemeFor, volume, warmUp, type Aim, type Level, type Past, type Scheme, type Setup } from '../src/lib/train';
 
 const ex = (name: string) => EXERCISES.find((e) => e.name === name)!;
 const bench = ex('Bench press'), s: Scheme = { sets: 3, min: 8, max: 12, rir: 2, rest: 120 };
@@ -133,23 +133,59 @@ describe('numbers', () => {
 
 describe('plan builder', () => {
   it('has unique exercises', () => expect(new Set(EXERCISES.map((e) => e.id)).size).toBe(EXERCISES.length));
-  it('only uses kit you have, fits the time, and never repeats a move in a day', () => {
-    for (const days of [2, 3, 4, 5, 6]) for (const aim of ['muscle', 'strength', 'general'] as Aim[]) for (const level of ['new', 'some', 'lots'] as Level[]) for (const kit of ['g', 'h', 'd', 'n'] as Kit[]) for (const minutes of [30, 45, 60, 75]) for (const teen of [false, true]) {
-      const plan = buildPlan({ days, aim, level, kit, minutes }, teen);
-      expect(plan).toHaveLength(days);
+  const by = (id: string) => EXERCISES.find((e) => e.id === id)!, lifts = (i: { ex: string }) => !['power', 'cardio'].includes(by(i.ex).pattern!);
+  const base: Setup = { days: 3, aims: ['muscle'], level: 'some', gear: ALL_GEAR, minutes: 60 };
+  const of = (o: Partial<Setup>, teen = false) => buildPlan({ ...base, ...o }, teen), count = (o: Partial<Setup>, p: Pattern) => of(o).flatMap((d) => d.items).filter((i) => by(i.ex).pattern === p).length;
+  it('only uses gear you have, fits the time, and never repeats a move in a day', () => {
+    const gears: Gear[][] = [ALL_GEAR, ...GEAR_SETS.map((g) => g.gear), ...ALL_GEAR.map((g) => [g]), ['barbell', 'bench', 'rack'], ['barbell', 'bench'], ['dumbbells', 'bench'], ['kettlebells', 'pullup'], ['bands', 'dips', 'rope']];
+    const goals: Aim[][] = [...AIMS.map((a) => [a.v]), ['muscle', 'strength', 'athletic', 'fit'], ['speed', 'lose'], ['fit', 'athletic'], ['strength', 'feel', 'speed'], AIMS.map((a) => a.v)];
+    for (const days of [2, 3, 4, 5, 6]) for (const aims of goals) for (const level of ['new', 'some', 'lots'] as Level[]) for (const gear of gears) for (const minutes of [30, 45, 60, 75]) for (const teen of [false, true]) {
+      const plan = buildPlan({ days, aims, level, gear, minutes }, teen), at = `${aims} / ${gear} / ${minutes} / ${level}`;
+      if (plan.length !== days) throw new Error(at);
       for (const d of plan) {
         const ids = d.items.map((i) => i.ex);
-        expect(new Set(ids).size).toBe(ids.length);
-        expect(ids.length, `${d.name} ${kit}`).toBeGreaterThanOrEqual(3);
-        expect(ids.every((id) => fits(EXERCISES.find((e) => e.id === id)!, kit))).toBe(true);
-        if (ids.length > 3) expect(minutesOf(d.items)).toBeLessThanOrEqual(minutes + 3);
-        if (teen) expect(d.items.every((i) => i.rir >= 2 && i.min >= 8)).toBe(true);
+        if (new Set(ids).size !== ids.length) throw new Error(`repeat: ${at}`);
+        if (d.items.filter(lifts).length < 2 || ids.length < 3) throw new Error(`too few: ${d.name} ${at}`);
+        if (!ids.every((id) => fits(by(id), gear))) throw new Error(`gear: ${ids} ${at}`);
+        if (ids.length > 3 && minutesOf(d.items) > minutes + 3) throw new Error(`long ${minutesOf(d.items)}: ${d.name} ${ids} ${at}`);
+        if (teen && !d.items.every((i) => i.rir >= 2 && (i.min >= 8 || by(i.ex).pattern === 'power'))) throw new Error(`teen: ${at}`);
       }
     }
   });
+  it('never asks for a rack, bench or barbell you did not tick', () => {
+    const ids = (gear: Gear[]) => of({ days: 6, minutes: 75, gear }).flatMap((d) => d.items.map((i) => i.ex));
+    expect(ids(['barbell'])).not.toContain('back-squat'); expect(ids(['barbell'])).not.toContain('bench-press'); expect(ids(['barbell'])).toContain('romanian-deadlift');
+    expect(ids(['barbell', 'rack', 'bench'])).toEqual(expect.arrayContaining(['back-squat', 'bench-press']));
+    expect(ids(['kettlebells']).some((i) => i.startsWith('kettlebell'))).toBe(true);
+    expect(ids(['smith', 'cables', 'pullup', 'bench']).filter((i) => i.startsWith('smith')).length).toBeGreaterThan(3);
+  });
+  it('each goal changes the plan, and ranking it higher changes it more', () => {
+    for (const a of AIMS.slice(1)) expect(JSON.stringify(of({ aims: [a.v] })), a.v).not.toBe(JSON.stringify(of({ aims: ['muscle'] })));
+    const sprints = (aims: Aim[]) => count({ aims, days: 3 }, 'power'), cardio = (aims: Aim[]) => count({ aims, days: 3 }, 'cardio');
+    expect([sprints(['speed']), sprints(['muscle', 'speed']), sprints(['muscle', 'strength', 'speed']), sprints(['muscle'])]).toEqual([3, 2, 1, 0]);
+    expect([cardio(['fit']), cardio(['muscle', 'fit']), cardio(['muscle', 'strength', 'fit']), cardio(['muscle'])]).toEqual([3, 2, 1, 0]);
+    const low = (aims: Aim[]) => of({ aims }).flatMap((d) => d.items).filter((i) => lifts(i) && i.max <= 8).length;
+    expect(low(['strength'])).toBeGreaterThan(low(['muscle', 'strength'])); expect(low(['muscle', 'strength'])).toBeGreaterThan(low(['muscle']));
+  });
+  it('keeps low reps for lifts you can load', () => {
+    for (const gear of [[], ['bands'], ['barbell']] as Gear[][]) for (const d of of({ aims: ['strength'], gear })) for (const i of d.items) if (by(i.ex).kind === 'band' || (by(i.ex).kind === 'body' && by(i.ex).share !== 1 && lifts(i) && !by(i.ex).timed)) expect(i.max, i.ex).toBeGreaterThanOrEqual(10);
+    expect(of({ aims: ['strength'] }, true).flatMap((d) => d.items).every((i) => i.max > i.min)).toBe(true);
+  });
+  it('puts fast work first and cardio last', () => {
+    const d = of({ aims: ['athletic', 'fit'], minutes: 75 })[0].items;
+    expect(by(d[0].ex).pattern).toBe('power'); expect(by(d.at(-1)!.ex).pattern).toBe('cardio');
+  });
+  it('gives sensible advice for jumps, cardio and bands', () => {
+    const go = (n: string, reps: number[], kg = 0) => next(ex(n), [did(1, kg, reps)], {}, schemeFor(ex(n)));
+    expect(go('Squat jump', [5, 5, 5])).toMatchObject({ kg: 0, reps: [5, 5, 5] });
+    expect(go('Bike intervals', [60, 60, 60, 60, 60, 60]).why).toMatch(/faster or harder/);
+    expect(next(ex('Band row'), [did(1, 2, [12, 12, 12])])).toMatchObject({ kg: 3, move: 'up' });
+    expect(next(ex('Band row'), [did(1, 2, [10, 9, 9])])).toMatchObject({ kg: 2, reps: [11, 10, 10] });
+    expect(bestOf(ex('Band row'), did(1, 2, [10]))).toBeNull(); expect(bestOf(ex('Squat jump'), did(1, 0, [5]))).toBeNull();
+  });
   it('gives every muscle useful weekly work on a normal gym plan', () => {
     for (const days of [3, 4, 5, 6]) {
-      const v = volume(buildPlan({ days, aim: 'muscle', level: 'some', kit: 'g', minutes: 60 }).flatMap((d) => d.items.map((i) => ({ e: EXERCISES.find((e) => e.id === i.ex)!, sets: Array.from({ length: i.sets }, () => ({ kg: 1, reps: 10, rir: 2, done: true })) }))));
+      const v = volume(buildPlan({ days, aims: ['muscle'], level: 'some', gear: ALL_GEAR, minutes: 60 }).flatMap((d) => d.items.map((i) => ({ e: EXERCISES.find((e) => e.id === i.ex)!, sets: Array.from({ length: i.sets }, () => ({ kg: 1, reps: 10, rir: 2, done: true })) }))));
       for (const m of ['chest', 'back', 'shoulders', 'quads', 'hamstrings', 'glutes'] as const) expect(v[m], `${days} days: ${m}`).toBeGreaterThanOrEqual(6);
       for (const m of ['biceps', 'triceps'] as const) expect(v[m], `${days} days: ${m}`).toBeGreaterThanOrEqual(4.5);
     }

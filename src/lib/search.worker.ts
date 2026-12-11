@@ -23,6 +23,10 @@ self.addEventListener('message', async ({ data }) => {
       await all;
       result = index.barcodes.get(normaliseBarcode(data.code)) ?? null;
     }
+    else if (type === 'micro') {
+      if (data.ids.some((i: string) => !index.ids.has(i))) await all;
+      result = data.ids.map((i: string) => index.ids.get(i)?.micro ?? null);
+    }
     self.postMessage({ id, result });
   } catch (e) {
     self.postMessage({ id, error: (e as Error).message });

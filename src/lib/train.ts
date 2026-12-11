@@ -4,7 +4,7 @@
  * Every set is turned into "how many reps could you have done", which is reps plus reps left in the tank (RIR).
  * You add reps at the same weight until you reach the top of the range, then weight goes up by one step.
  */
-import { EXERCISES, fits, isCompound, KIND, MUSCLES, type Exercise, type Kit, type Muscle, type Pattern } from './exercises';
+import { EXERCISES, fits, isCompound, KIND, MUSCLES, type Exercise, type Gear, type Muscle, type Pattern } from './exercises';
 
 export interface SetLog { kg: number | null; reps: number | null; rir?: number | null; done?: boolean; at?: number }
 export interface Scheme { sets: number; min: number; max: number; rir: number; rest: number }
@@ -18,13 +18,15 @@ export const fitScheme = (s: Scheme, teen: boolean, timed = false): Scheme => {
   return { ...t, max: Math.max(t.min, t.max) };
 };
 
+/** Jumps and sprints are about speed, so rep limits and reps left don't apply to them. */
+export const noReps = (e: Exercise) => !!e.timed || e.pattern === 'power';
 const doneSets = (sets: SetLog[]) => sets.filter((s) => s.done && s.reps);
 /** Everything you actually moved, including the share of your own body weight. */
-export const load = (e: Exercise, kg: number, bodyKg: number) => Math.max(0, e.kind === 'assist' ? bodyKg - kg : kg + (e.kind === 'body' ? bodyKg * (e.share ?? 1) : 0));
+export const load = (e: Exercise, kg: number, bodyKg: number) => e.kind === 'band' ? 0 : Math.max(0, e.kind === 'assist' ? bodyKg - kg : kg + (e.kind === 'body' ? bodyKg * (e.share ?? 1) : 0));
 
 /** Epley's formula with reps in reserve added. Past about 15 reps it is too loose to trust. */
 export function oneRepMax(e: Exercise, s: SetLog, bodyKg: number, assumedRir = 0): number | null {
-  if (e.timed || !s.reps) return null;
+  if (noReps(e) || !s.reps) return null;
   const could = s.reps + (s.rir ?? assumedRir), w = load(e, s.kg ?? 0, bodyKg);
   return could > 15 || !w ? null : could <= 1 ? w : w * (1 + could / 30);
 }
@@ -40,13 +42,16 @@ const tidy = (kg: number) => Math.round(kg * 100) / 100;
 const BREAK_DAYS = 21;
 
 export function nextTarget(e: Exercise, scheme: Scheme, past: Past[], o: { day: number; bodyKg: number; step?: number; teen?: boolean }): Target {
-  const s = fitScheme(scheme, !!o.teen, e.timed), step = o.step ?? KIND[e.kind].step;
+  const s = fitScheme(scheme, !!o.teen, noReps(e)), step = o.step ?? KIND[e.kind].step;
   const history = past.filter((p) => doneSets(p.sets).length).sort((a, b) => a.day - b.day);
   const last = history.at(-1);
   const fill = (reps: number[]) => Array.from({ length: s.sets }, (_, i) => reps[i] ?? reps.at(-1) ?? s.min);
   const mid = Math.round((s.min + s.max) / 2);
+  if (e.pattern === 'power') return { kg: 0, reps: fill([s.max]), move: last ? 'hold' : 'first', why: e.timed ? 'Flat out, then rest fully. Stop the sets early if you are slowing down.' : 'Every rep as high or as far as you can, then rest fully. Better jumps, not more of them.' };
   if (!last) {
-    const why = e.timed ? `Hold for ${s.min} to ${s.max} seconds, with good form.`
+    const why = e.pattern === 'cardio' ? `Go hard for ${s.min} to ${s.max} seconds, easy in between. You should only manage a few words.`
+      : e.kind === 'band' ? `Number your bands from 1, lightest first. Pick one where ${s.min} to ${s.max} reps leaves about ${s.rir} in the tank.`
+      : e.timed ? `Hold for ${s.min} to ${s.max} seconds, with good form.`
       : e.kind === 'body' ? `Do ${s.min} to ${s.max} reps. Stop when you could do about ${s.rir} more.`
         : `First time: start light, and find a weight where ${s.min} to ${s.max} reps leaves about ${s.rir} in the tank.`;
     return { kg: e.kind === 'body' ? 0 : null, reps: fill([e.timed ? s.min : mid]), why, move: 'first' };
@@ -61,8 +66,8 @@ export function nextTarget(e: Exercise, scheme: Scheme, past: Past[], o: { day: 
   if (e.timed) {
     const worst = Math.min(...sets.map((x) => x.reps!));
     const up = worst + 5;
-    if (worst >= s.max) return { kg, reps: fill([s.max]), why: 'You hit the top of the range. Add a little weight or try a harder version.', move: 'hold' };
-    return { kg, reps: fill([clamp(up, s.min, s.max)]), why: 'Aim to hold each set a little longer.', move: 'reps' };
+    if (worst >= s.max) return { kg, reps: fill([s.max]), why: e.pattern === 'cardio' ? 'You last the full time now, so go a bit faster or harder.' : 'You hit the top of the range. Add a little weight or try a harder version.', move: 'hold' };
+    return { kg, reps: fill([clamp(up, s.min, s.max)]), why: e.pattern === 'cardio' ? 'Same effort, a few seconds longer each time.' : 'Aim to hold each set a little longer.', move: 'reps' };
   }
 
   const harder = (n: number) => tidy(e.kind === 'assist' ? Math.max(0, kg - step * n) : kg + step * n);
@@ -71,6 +76,12 @@ export function nextTarget(e: Exercise, scheme: Scheme, past: Past[], o: { day: 
   const could = sets.map((x) => x.reps! + (x.rir ?? last.rir));
   const worth = could.map((c) => c - s.rir);
   const avg = worth.reduce((a, b) => a + b, 0) / worth.length;
+  if (e.kind === 'band') {
+    const plus = fill(worth.map((r) => clamp(Math.round(r) + 1, s.min, s.max)));
+    if (avg >= s.max - 0.5) return { kg: kg + 1, reps: fill([s.min]), why: `You reached the top of the range, so use your next band up, number ${kg + 1}. No stronger band? Slow each rep down instead.`, move: 'up' };
+    if (avg < s.min - 2.5 && kg > 1) return { kg: kg - 1, reps: fill([mid]), why: 'That band was too strong for this rep range, so go one lighter.', move: 'down' };
+    return { kg, reps: plus, why: 'Same band, and try to get one more rep.', move: 'reps' };
+  }
   const was = load(e, kg, last.bodyKg);
   const at = (w: number) => could.map((c) => repsAt(c, was, load(e, w, o.bodyKg)) - s.rir);
   const mean = (v: number[]) => v.reduce((a, b) => a + b, 0) / v.length;
@@ -122,7 +133,7 @@ export function adjustReps(e: Exercise, s: Scheme, t: Target, i: number, kg: num
 
 /** While finding your weight: a better one for the next set, or null if this one is about right. */
 export function retune(e: Exercise, s: Scheme, set: SetLog, step: number, bodyKg: number): number | null {
-  if (e.timed || e.kind === 'body' || e.kind === 'assist' || !set.kg || !set.reps || set.rir == null) return null;
+  if (noReps(e) || e.kind === 'body' || e.kind === 'band' || e.kind === 'assist' || !set.kg || !set.reps || set.rir == null) return null;
   const could = set.reps + set.rir, worth = could - s.rir;
   if (worth >= s.min - 0.5 && worth <= s.max + 0.5) return null;
   const ideal = (load(e, set.kg, bodyKg) * (1 + could / 30)) / (1 + ((s.min + s.max) / 2 + s.rir) / 30);
@@ -133,7 +144,7 @@ export function retune(e: Exercise, s: Scheme, set: SetLog, step: number, bodyKg
 
 /** Light sets to do before the first heavy one. */
 export function warmUp(e: Exercise, kg: number | null): { kg: number; reps: number }[] {
-  if (!kg || !isCompound(e) || !['barbell', 'dumbbell', 'machine', 'cable'].includes(e.kind) || kg < (e.kind === 'barbell' ? 30 : 14)) return [];
+  if (!kg || !isCompound(e) || !['barbell', 'dumbbell', 'kettlebell', 'smith', 'machine', 'cable'].includes(e.kind) || kg < (e.kind === 'barbell' ? 30 : 14)) return [];
   const step = KIND[e.kind].step, floor = e.kind === 'barbell' ? 20 : step, seen = new Set<number>();
   return ([[0.4, 8], [0.6, 5], [0.8, 3]] as const).map(([f, reps]) => ({ kg: Math.max(floor, Math.round((kg * f) / step) * step), reps })).filter((w) => w.kg < kg && !seen.has(w.kg) && seen.add(w.kg));
 }
@@ -150,6 +161,7 @@ export function plates(kg: number | null): number[] | null {
 export function volume(items: { e: Exercise; sets: SetLog[] }[]): Record<Muscle, number> {
   const v = Object.fromEntries(MUSCLES.map((m) => [m, 0])) as Record<Muscle, number>;
   for (const { e, sets } of items) {
+    if (e.pattern === 'cardio' || e.pattern === 'power') continue;
     const n = doneSets(sets).filter((s) => (s.rir ?? 0) <= 4).length;
     for (const m of e.main) v[m] += n;
     for (const m of e.also) v[m] += n / 2;
@@ -158,9 +170,19 @@ export function volume(items: { e: Exercise; sets: SetLog[] }[]): Record<Muscle,
 }
 
 // Plan builder ---------------------------------------------------------------
-export type Aim = 'muscle' | 'strength' | 'general';
+export type Aim = 'muscle' | 'strength' | 'lose' | 'athletic' | 'speed' | 'fit' | 'feel';
+export const AIMS: { v: Aim; t: string; d: string }[] = [
+  { v: 'muscle', t: 'Build muscle', d: 'Most sets of 6 to 15 reps, close to your limit' },
+  { v: 'strength', t: 'Get stronger', d: 'Heavier weights and longer rests on the big lifts' },
+  { v: 'lose', t: 'Lose weight', d: 'Keeps your muscle while your food plan does the losing, plus some cardio' },
+  { v: 'athletic', t: 'Be more athletic', d: 'Jumps, single-leg work and core' },
+  { v: 'speed', t: 'Get faster', d: 'Short sprints, and more for the back of your legs' },
+  { v: 'fit', t: 'Get fitter', d: 'Hard cardio intervals at the end, and shorter rests' },
+  { v: 'feel', t: 'Feel better', d: 'Moderate weights, a bit of cardio, nothing extreme' },
+];
+type Style = 'muscle' | 'strength' | 'general';
 export type Level = 'new' | 'some' | 'lots';
-export interface Setup { days: number; aim: Aim; level: Level; kit: Kit; minutes: number }
+export interface Setup { days: number; /** Most important first. */ aims: Aim[]; level: Level; gear: Gear[]; minutes: number }
 export interface PlanItem extends Scheme { ex: string }
 export interface PlanDay { name: string; items: PlanItem[] }
 
@@ -183,33 +205,69 @@ const SPLIT: Record<number, [string, string][]> = {
   5: [['Upper', 'upperA'], ['Lower', 'lowerA'], ['Push', 'push'], ['Pull', 'pull'], ['Legs', 'lowerB']],
   6: [['Push A', 'push'], ['Pull A', 'pull'], ['Legs A', 'legs'], ['Push B', 'push'], ['Pull B', 'pull'], ['Legs B', 'lowerB']],
 };
-export function schemeFor(e: Exercise, aim: Aim = 'muscle', level: Level = 'some', teen = false): Scheme {
+export function schemeFor(e: Exercise, aim: Style = 'muscle', level: Level = 'some', teen = false): Scheme {
   const big = isCompound(e), fresh = level === 'new';
+  if (e.pattern === 'power') return e.timed ? { sets: fresh ? 3 : 4, min: 8, max: 12, rir: 2, rest: 120 } : { sets: 3, min: 3, max: 5, rir: 2, rest: 90 };
+  if (e.pattern === 'cardio') return { sets: fresh ? 4 : 6, min: 30, max: 60, rir: 2, rest: 60 };
   if (e.timed) return { sets: fresh ? 2 : 3, min: 20, max: 60, rir: 2, rest: 60 };
   const rir = fresh ? 3 : big ? 2 : 1;
   const heavy = aim === 'strength' && big && !fresh;
-  const [min, max] = heavy && e.kind === 'barbell' ? [3, 6] : heavy ? [5, 8] : big ? (fresh || teen || aim === 'general' ? [8, 12] : [6, 10]) : [10, 15];
+  const [min, max] = heavy && teen ? [8, 10] : heavy && e.kind === 'barbell' ? [3, 6] : heavy ? [5, 8] : big ? (fresh || teen || aim === 'general' ? [8, 12] : [6, 10]) : [10, 15];
   return fitScheme({ sets: fresh ? 2 : heavy && e.kind === 'barbell' ? 4 : 3, min, max, rir, rest: heavy ? 180 : big ? 120 : 75 }, teen);
 }
 /** Rough length, counting 40 seconds of lifting per set and a few minutes to warm up. */
 export const minutesOf = (items: Scheme[]) => Math.round(items.reduce((t, i) => t + i.sets * (40 + i.rest), 0) / 60 + (items.length ? 5 : 0));
 
+const LEG_DAYS = ['fullA', 'fullB', 'fullC', 'lowerA', 'lowerB', 'legs'];
+/** Moves these goals bring forward, after the first three big lifts. */
+const FIRST: Partial<Record<Aim, Pattern[]>> = { athletic: ['lunge', 'core', 'ham'], speed: ['ham', 'calves', 'lunge', 'glute'] };
+
+/**
+ * Your top goal sets the style of the lifting. The others add to it, and the higher they rank the more of the week
+ * they get: first place is every day it suits, second is every other day, anything lower is once a week.
+ */
 export function buildPlan(o: Setup, teen = false): PlanDay[] {
-  const used = new Set<string>();
-  return SPLIT[clamp(o.days, 2, 6)].map(([name, key]) => {
-    const items: PlanItem[] = [], today = new Set<string>();
-    for (const p of DAY[key]) {
-      const can = EXERCISES.filter((e) => e.pattern === p && fits(e, o.kit) && !today.has(e.id));
-      if (!can.length) continue;
+  const used = new Set<string>(), aims: Aim[] = o.aims.length ? o.aims : ['feel'], top = aims[0];
+  const rank = (...of: Aim[]) => Math.min(...of.map((a) => (aims.includes(a) ? aims.indexOf(a) : 99)));
+  const share = (r: number, n: number) => (r === 0 ? true : r === 1 ? n % 2 === 0 : r < 99 && n === 0);
+  const base: Style = top === 'fit' || top === 'feel' ? 'general' : 'muscle';
+  let legDays = 0;
+  return SPLIT[clamp(o.days, 2, 6)].map(([name, key], dayNo) => {
+    const today = new Set<string>();
+    const choose = (p: Pattern) => {
+      const can = EXERCISES.filter((e) => e.pattern === p && fits(e, o.gear) && !today.has(e.id));
       // Beginners and under-18s get the simpler moves first. A new move beats repeating one from earlier in the week.
-      const score = (e: Exercise) => (used.has(e.id) ? 0 : 2) + ((o.level === 'new' || teen) && e.easy ? 4 : 0);
-      const pick = can.reduce((a, b) => (score(b) > score(a) ? b : a));
-      const item = { ex: pick.id, ...schemeFor(pick, o.aim, o.level, teen) };
-      if (items.length >= 3 && minutesOf([...items, item]) > o.minutes + 3) break;
-      items.push(item);
-      used.add(pick.id);
-      today.add(pick.id);
+      const score = (e: Exercise) => (used.has(e.id) ? 0 : 2) + ((o.level === 'new' || teen) && e.easy ? 4 : 0) + (p === 'power' && !!e.timed === rank('speed') < rank('athletic') ? 1 : 0);
+      return can.length ? can.reduce((a, b) => (score(b) > score(a) ? b : a)) : null;
+    };
+    const take = (e: Exercise) => { used.add(e.id); today.add(e.id); };
+    const extra = (p: Pattern): PlanItem[] => { const e = choose(p); return e ? [{ ex: e.id, ...schemeFor(e, 'muscle', o.level, teen) }] : []; };
+    // Fast work goes first, while you're fresh. Cardio goes last, so it doesn't tire you for the lifts.
+    const before = LEG_DAYS.includes(key) && share(rank('athletic', 'speed'), legDays++) ? extra('power') : [];
+    const hard = rank('fit', 'lose'), easy = rank('feel');
+    const after = share(hard, dayNo) || share(easy === 99 ? 99 : easy + 1, dayNo) ? extra('cardio') : [];
+    const first = aims.slice(0, 2).flatMap((a) => FIRST[a] ?? []), all = DAY[key], rest = all.slice(3);
+    const order = [...all.slice(0, 3), ...first.filter((p) => rest.includes(p)), ...rest.filter((p) => !first.includes(p))];
+    const lifts: PlanItem[] = [];
+    let big = 0;
+    const least = before.length + after.length ? 2 : 3;
+    for (const p of order) {
+      const pick = choose(p);
+      if (!pick) continue;
+      // Low reps only make sense when you can add weight.
+      const loads = isCompound(pick) && pick.kind !== 'band' && (pick.kind !== 'body' || pick.share === 1);
+      const heavy = loads && (top === 'strength' || ((rank('strength') === 1 || top === 'athletic' || top === 'speed') && big === 0));
+      const s = schemeFor(pick, heavy ? 'strength' : base, o.level, teen);
+      const item = { ex: pick.id, ...s, rest: top === 'fit' && !heavy ? Math.max(45, Math.round((s.rest * 0.75) / 15) * 15) : s.rest };
+      if (lifts.length >= least && minutesOf([...before, ...lifts, item, ...after]) > o.minutes + 3) break;
+      if (loads) big++;
+      lifts.push(item);
+      take(pick);
     }
+    // Very short workouts can't hold everything. The lifts stay, and the lower ranked extra goes.
+    let items = [...before, ...lifts, ...after];
+    if (before.length && after.length && minutesOf(items) > o.minutes + 3) items = rank('athletic', 'speed') < Math.min(hard, easy) ? [...before, ...lifts] : [...lifts, ...after];
+    for (const i of items) used.add(i.ex);
     return { name, items };
   });
 }

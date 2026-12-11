@@ -1,5 +1,8 @@
-import { useState } from 'react';
-import { db, foodToEntry, macrosOf, SLOTS, type Entry, type MealSlot } from '../lib/db';
+import { useLiveQuery } from 'dexie-react-hooks';
+import { useEffect, useState } from 'react';
+import { db, foodToEntry, getProfile, macrosOf, SLOTS, type Entry, type MealSlot } from '../lib/db';
+import { withMicro } from '../lib/foods';
+import { NUTRIENTS, show, targetFor } from '../lib/nutrients';
 import type { Food, Portion } from '../lib/types';
 import { COLORS, cx, g1, n0, Num, Sheet, toast } from './kit';
 
@@ -53,8 +56,23 @@ export default function FoodSheet({ food, grams: start, count, date, slot: start
       <div className="mt-3 flex flex-wrap gap-2">
         {units.map((u, i) => <button key={i} onClick={() => pick(i)} aria-pressed={unit === i} className={cx('rounded-full border px-3 py-2 text-sm', unit === i ? 'border-brand-600 bg-brand-50 font-semibold text-brand-700' : 'border-surface-border')}>{i === 0 ? 'grams' : `${u.label} (${g1(u.grams)} g)`}</button>)}
       </div>
+      <InIt food={food} grams={grams} />
       <div className="mt-4"><SlotPicker value={slot} onChange={setSlot} /></div>
     </Sheet>
+  );
+}
+/** Vitamins and minerals in this amount, tucked away until you want them. */
+function InIt({ food, grams }: { food: Food; grams: number }) {
+  const profile = useLiveQuery(getProfile, []);
+  const [micro, setMicro] = useState(food.micro);
+  useEffect(() => { let live = true; if (!food.micro) void withMicro<Pick<Entry, 'foodId' | 'micro' | 'source'>>([{ foodId: food.id, source: food.source }]).then(([f]) => live && setMicro(f.micro)); return () => { live = false; }; }, [food]);
+  const rows = NUTRIENTS.map((x, i) => ({ x, v: micro?.[i] })).filter((r): r is { x: (typeof NUTRIENTS)[number]; v: number } => r.v != null);
+  if (!rows.length || !profile) return null;
+  return (
+    <details className="mt-4 rounded-2xl border border-surface-border">
+      <summary className="min-h-11 cursor-pointer px-3 py-3 text-sm font-medium">{rows.length > 6 ? 'Vitamins and minerals' : 'Fibre, sugar and salt'}</summary>
+      <div className="px-3 pb-3">{rows.map(({ x, v }) => { const t = targetFor(x.key, profile, 2000), a = (v * grams) / 100; return <div key={x.key} className="flex gap-2 border-t border-surface-border py-1.5 text-sm"><span className="flex-1">{x.name}</span><span className="tabular-nums">{show(a)} {x.unit}</span><span className="w-12 text-right tabular-nums text-ink-muted">{x.key !== 'satfat' && t ? `${n0((a / t) * 100)}%` : ''}</span></div>; })}<p className="pt-2 text-xs text-ink-muted">Percentages are of your daily target, or limit for sodium.{rows.length <= 6 && ' The packet lists nothing else.'}</p></div>
+    </details>
   );
 }
 export function SlotPicker({ value, onChange }: { value: MealSlot; onChange: (s: MealSlot) => void }) {
@@ -64,4 +82,4 @@ export function SlotPicker({ value, onChange }: { value: MealSlot; onChange: (s:
     </div>
   );
 }
-export const entryFood = (e: Entry): Food => ({ id: e.foodId ?? '', name: e.name, brand: e.brand, per100: e.per100, source: e.source, portions: e.portions ?? [], rank: 0 });
+export const entryFood = (e: Entry): Food => ({ id: e.foodId ?? '', name: e.name, brand: e.brand, per100: e.per100, micro: e.micro, source: e.source, portions: e.portions ?? [], rank: 0 });

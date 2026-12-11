@@ -5,6 +5,7 @@
  * local names). Then the food whose NAME IS what you typed beats foods that merely contain it:
  * "banana" should give a banana, not banana yoghurt.
  */
+import type { Micro } from './nutrients.ts';
 import type { Food } from './types.ts';
 
 /** NZ/UK words -> words used in the USDA data. Each alternative is tried as well as the original. */
@@ -66,9 +67,11 @@ export class FoodIndex {
         if (list) list.push(n);
         else this.byPrefix.set(key, [n]);
       }
+      this.ids.set(food.id, food);
       if (food.barcode) this.barcodes.set(normaliseBarcode(food.barcode), food);
     }
   }
+  readonly ids = new Map<string, Food>();
   get size() {
     return this.docs.length;
   }
@@ -195,12 +198,12 @@ export function parseAmount(q: string): { text: string; grams?: number; count?: 
   return { text: q };
 }
 
-type Row = [string, string, string, number, number, number, number, number, number, [string, number][]];
+type Row = [string, string, string, number, number, number, number, number, number, [string, number][], Micro?];
 export function fromRow(r: Row, source: 'usda' | 'off'): Food {
   return {
     id: r[0], name: r[1], brand: r[2] || undefined, source, rank: r[8],
     per100: { kcal: r[3], protein: r[4], carbs: r[5], fat: r[6], fibre: r[7] },
     portions: r[9].map(([label, grams]) => ({ label, grams })),
-    barcode: source === 'off' ? r[0] : undefined,
+    barcode: source === 'off' ? r[0] : undefined, micro: r[10],
   };
 }

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { db } from '../lib/db';
-import { KIND, MUSCLES, type Exercise, type Kind, type Muscle } from '../lib/exercises';
+import { fits, KIND, MUSCLES, type Exercise, type Kind, type Muscle } from '../lib/exercises';
 import type { Gym } from '../lib/gym';
 import { cx, Sheet } from './kit';
 
@@ -17,7 +17,7 @@ export default function ExercisePicker({ gym, like, hide = [], onPick, onClose }
   const words = norm(text).split(' ').filter(Boolean).flatMap((w) => (OTHER[w] ?? w).split(' '));
   const uses = new Map<string, number>();
   for (const w of gym.done) for (const i of w.items) uses.set(i.ex, (uses.get(i.ex) ?? 0) + 1);
-  const near = (e: Exercise) => (like && !words.length ? (e.pattern && e.pattern === like.pattern ? 1000 : e.main[0] === like.main[0] ? 500 : 0) : 0) + Math.min(400, uses.get(e.id) ?? 0);
+  const near = (e: Exercise) => (like && !words.length ? (e.pattern && e.pattern === like.pattern ? 1000 : e.main[0] === like.main[0] ? 500 : 0) : 0) + Math.min(400, uses.get(e.id) ?? 0) + (gym.setup && e.pattern && !fits(e, gym.setup.gear) ? -2000 : 0);
   const found = gym.all.filter((e) => !hide.includes(e.id) && (!muscle || e.main.includes(muscle)) && words.every((w) => norm(`${e.name} ${KIND[e.kind].label} ${e.main.join(' ')}`).includes(w))).sort((a, b) => near(b) - near(a));
   if (make) return <NewExercise name={text.trim()} onClose={() => setMake(false)} onDone={onPick} />;
   return (

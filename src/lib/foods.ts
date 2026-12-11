@@ -1,6 +1,7 @@
 /** One place to find foods: your own, the bundled lists, then Open Food Facts online. */
-import { db, type CustomFood } from './db';
+import { db, type CustomFood, type Entry } from './db';
 import { fold, FoodIndex, normaliseBarcode } from './search.ts';
+import { NUTRIENTS, type Micro } from './nutrients';
 import type { Food, Per100 } from './types';
 
 let worker: Worker | null = null;
@@ -58,9 +59,18 @@ export async function regulars(limit = 20): Promise<{ food: Food; grams: number 
     const hit = m.get(key);
     const pts = Math.pow(0.5, age / 14);
     if (hit) hit.score += pts;
-    else m.set(key, { grams: e.grams, score: pts, food: { id: key, name: e.name, brand: e.brand, per100: e.per100, source: e.source, portions: e.portions ?? [], rank: 0 } });
+    else m.set(key, { grams: e.grams, score: pts, food: { id: key, name: e.name, brand: e.brand, per100: e.per100, micro: e.micro, source: e.source, portions: e.portions ?? [], rank: 0 } });
   }
   return [...m.values()].sort((a, b) => b.score - a.score).slice(0, limit);
+}
+
+/** Food logged before nutrients existed gets them from the food list, if the food is still in it. */
+export async function withMicro<T extends Pick<Entry, 'foodId' | 'micro' | 'source'>>(items: T[]): Promise<T[]> {
+  const ids = [...new Set(items.filter((i) => !i.micro && i.foodId && (i.source === 'usda' || i.source === 'off')).map((i) => i.foodId!))];
+  if (!ids.length) return items;
+  const found = await ask<(Micro | null)[]>({ type: 'micro', ids }).catch(() => []);
+  const by = new Map(ids.map((id, i) => [id, found[i]]));
+  return items.map((i) => (i.micro || !i.foodId ? i : { ...i, micro: by.get(i.foodId) ?? undefined }));
 }
 
 export type BarcodeResult = { kind: 'found'; food: Food } | { kind: 'missing' } | { kind: 'offline' };
@@ -92,5 +102,19 @@ export function offToFood(p: any, code: string): Food | null {
   if (protein === null || carbs === null || fat === null || kcal === null) return null;
   const per100: Per100 = { kcal: Math.round(kcal), protein, carbs, fat, fibre: num(n.fiber_100g) ?? 0 };
   const g = num(p.serving_quantity);
-  return { id: code, name, brand: p.brands?.split(',')[0], per100, source: 'off', barcode: code, rank: 0, portions: g ? [{ label: '1 serving', grams: g }] : [] };
+  return { id: code, name, brand: p.brands?.split(',')[0], per100, micro: offMicro(n), source: 'off', barcode: code, rank: 0, portions: g ? [{ label: '1 serving', grams: g }] : [] };
 }
+
+/** Open Food Facts gives grams for everything. The same columns and limits as scripts/build-foods.py. */
+const OFF: Record<string, [string, number, number]> = {
+  fibre: ['fiber', 1, 100], sugars: ['sugars', 1, 100], satfat: ['saturated-fat', 1, 100], sodium: ['sodium', 1e3, 40000], potassium: ['potassium', 1e3, 20000], calcium: ['calcium', 1e3, 5000],
+  iron: ['iron', 1e3, 60], magnesium: ['magnesium', 1e3, 1500], zinc: ['zinc', 1e3, 60], phosphorus: ['phosphorus', 1e3, 5000], copper: ['copper', 1e3, 10], selenium: ['selenium', 1e6, 500],
+  vita: ['vitamin-a', 1e6, 5000], b1: ['vitamin-b1', 1e3, 15], b2: ['vitamin-b2', 1e3, 20], b3: ['vitamin-pp', 1e3, 150], b6: ['vitamin-b6', 1e3, 20], folate: ['vitamin-b9', 1e6, 4000], b12: ['vitamin-b12', 1e6, 60],
+  vitc: ['vitamin-c', 1e3, 2000], vitd: ['vitamin-d', 1e6, 100], vite: ['vitamin-e', 1e3, 100], vitk: ['vitamin-k', 1e6, 3000], choline: ['choline', 1e3, 2500],
+};
+const PANEL = ['fibre', 'sugars', 'satfat', 'sodium'];
+export const offMicro = (n: Record<string, unknown>): Micro => NUTRIENTS.map(({ key }) => {
+  const col = OFF[key], raw = col && n[`${col[0]}_100g`], v = raw === undefined || raw === null || raw === '' ? NaN : Number(raw) * col[1];
+  // A zero vitamin usually means nobody filled it in. Only the standard panel is trusted at zero.
+  return !Number.isFinite(v) || v < 0 || v > col[2] || (v === 0 && !PANEL.includes(key)) ? null : Math.round(v * 1000) / 1000;
+});

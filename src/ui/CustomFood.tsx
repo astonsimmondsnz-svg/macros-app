@@ -2,6 +2,7 @@ import { useRef, useState } from 'react';
 import { readLabel, shrink } from '../lib/ai';
 import { db, type CustomFood } from '../lib/db';
 import { customToFood } from '../lib/foods';
+import { NUTRIENTS } from '../lib/nutrients';
 import type { Food } from '../lib/types';
 import { n0, Note, Num, Sheet, Spinner, Tabs } from './kit';
 
@@ -10,7 +11,7 @@ export default function CustomFoodSheet({ barcode, name: startName = '', aiKey, 
   const [name, setName] = useState(startName);
   const [brand, setBrand] = useState('');
   const [unit, setUnit] = useState<'kJ' | 'kcal'>('kJ');
-  const [v, set] = useState<Record<'energy' | 'protein' | 'fat' | 'carbs' | 'fibre' | 'serving', number | null>>({ energy: null, protein: null, fat: null, carbs: null, fibre: null, serving: null });
+  const [v, set] = useState<Record<'energy' | 'protein' | 'fat' | 'carbs' | 'fibre' | 'serving' | 'satfat' | 'sugars' | 'sodium', number | null>>({ energy: null, protein: null, fat: null, carbs: null, fibre: null, serving: null, satfat: null, sugars: null, sodium: null });
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
   const file = useRef<HTMLInputElement>(null);
@@ -26,16 +27,16 @@ export default function CustomFoodSheet({ barcode, name: startName = '', aiKey, 
       if (l.name) setName((n) => n || l.name);
       if (l.brand) setBrand((b) => b || l.brand);
       setUnit('kcal');
-      set({ energy: l.per100.kcal, protein: l.per100.protein, fat: l.per100.fat, carbs: l.per100.carbs, fibre: l.per100.fibre, serving: l.servingG });
+      set({ energy: l.per100.kcal, protein: l.per100.protein, fat: l.per100.fat, carbs: l.per100.carbs, serving: l.servingG, ...l.extra });
     } catch (e) { setErr((e as Error).message); }
     setBusy(false);
   };
   const save = async () => {
-    const f: CustomFood = { id: `c-${crypto.randomUUID()}`, name: name.trim(), brand: brand.trim() || undefined, barcode, per100: { kcal: Math.round(kcal!), protein: v.protein ?? 0, carbs: v.carbs ?? 0, fat: v.fat ?? 0, fibre: v.fibre ?? 0 }, portions: v.serving ? [{ label: '1 serving', grams: v.serving }] : [] };
+    const f: CustomFood = { id: `c-${crypto.randomUUID()}`, name: name.trim(), brand: brand.trim() || undefined, barcode, per100: { kcal: Math.round(kcal!), protein: v.protein ?? 0, carbs: v.carbs ?? 0, fat: v.fat ?? 0, fibre: v.fibre ?? 0 }, micro: NUTRIENTS.map(({ key }) => (key === 'fibre' || key === 'satfat' || key === 'sugars' || key === 'sodium' ? v[key] : null)), portions: v.serving ? [{ label: '1 serving', grams: v.serving }] : [] };
     await db.foods.put(f);
     onSaved(customToFood(f));
   };
-  const num = (k: keyof typeof v, label: string) => <Num label={label} unit="g" value={v[k]} onChange={(x) => set({ ...v, [k]: x })} />;
+  const num = (k: keyof typeof v, label: string, unit = 'g') => <Num label={label} unit={unit} value={v[k]} onChange={(x) => set({ ...v, [k]: x })} />;
   return (
     <Sheet title="Add from the label" onClose={onClose} action={<button className="btn w-full" disabled={!ok || busy} onClick={save}>Save food</button>}>
       {aiKey && <><button className="btn2 mb-3 flex w-full items-center justify-center gap-2" disabled={busy} onClick={() => file.current?.click()}>{busy ? <><Spinner /> Reading label…</> : '📷 Read the label with a photo'}</button>
@@ -46,7 +47,7 @@ export default function CustomFoodSheet({ barcode, name: startName = '', aiKey, 
       <div className="mt-4 mb-2 flex items-center justify-between gap-3"><div className="eyebrow">Per 100 g or 100 ml</div><div className="w-36"><Tabs label="Energy unit" value={unit} options={[{ v: 'kJ', t: 'kJ' }, { v: 'kcal', t: 'kcal' }]} onChange={setUnit} /></div></div>
       <div className="grid grid-cols-2 gap-3">
         <Num label="Energy" unit={unit} value={v.energy} onChange={(x) => set({ ...v, energy: x })} />
-        {num('protein', 'Protein')}{num('fat', 'Fat, total')}{num('carbs', 'Carbohydrate')}{num('fibre', 'Fibre (optional)')}{num('serving', 'Serving size (optional)')}
+        {num('protein', 'Protein')}{num('fat', 'Fat, total')}{num('carbs', 'Carbohydrate')}{num('serving', 'Serving size (optional)')}{num('satfat', 'Saturated (optional)')}{num('sugars', 'Sugars (optional)')}{num('fibre', 'Fibre (optional)')}{num('sodium', 'Sodium (optional)', 'mg')}
       </div>
       {unit === 'kJ' && kcal !== null && <p className="mt-2 text-xs text-ink-muted">= {n0(kcal)} kcal</p>}
       {mismatch && <div className="mt-3"><Note tone="warn">The protein, carbs and fat add up to about {n0(calc)} kcal, not {n0(kcal!)}. Check you used the "per 100 g" column and the right energy unit.</Note></div>}

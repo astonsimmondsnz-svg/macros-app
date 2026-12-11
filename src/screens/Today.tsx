@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { addDays, dateKey, niceDate } from '../lib/dates';
 import { nextRoutine, useGym } from '../lib/gym';
 import { analyse, checkIn, db, guessSlot, macrosOf, SLOTS, sum, targetOn, type Entry, type MealSlot, type Profile } from '../lib/db';
+import { useShort } from './Nutrients';
 import FoodSheet, { entryFood } from '../ui/FoodSheet';
 import { cx, g1, go, n0, Note, Num, Sheet, toast } from '../ui/kit';
 import MacroRings from '../ui/MacroRings';
@@ -15,6 +16,7 @@ export default function Today({ profile, q }: { profile: Profile; q: URLSearchPa
   const a = useLiveQuery(() => analyse(profile), [profile]);
   const entries = useLiveQuery(() => db.entries.where('date').equals(date).sortBy('ts'), [date]);
   const gym = useGym();
+  const short = useShort(profile);
   const [left, setLeft] = useState(() => localStorage.getItem('left') !== '0');
   const [edit, setEdit] = useState<Entry | null>(null);
   const [menu, setMenu] = useState(false);
@@ -65,7 +67,9 @@ export default function Today({ profile, q }: { profile: Profile; q: URLSearchPa
         </button>
       </div>
 
-      {date === today && gym?.active ? <GymCard label="Workout in progress" name={gym.active.name} to="/workout" /> : trained.length ? <GymCard label="Workout done" name={trained.map((w) => w.name).join(', ')} to={trained.length > 1 ? '/train' : `/workout?id=${trained[0].id}`} /> : up && <GymCard label="Next workout" name={up.name} to="/train" />}
+      {date === today && gym?.active ? <LinkCard label="Workout in progress" name={gym.active.name} to="/workout" /> : trained.length ? <LinkCard label="Workout done" name={trained.map((w) => w.name).join(', ')} to={trained.length > 1 ? '/train' : `/workout?id=${trained[0].id}`} /> : up && <LinkCard label="Next workout" name={up.name} to="/train" />}
+
+      {(entries.length > 0 || short) && <LinkCard label={short?.length ? 'Vitamins and minerals: low this week' : 'Vitamins and minerals'} name={!short ? 'See what is in your food' : short.length ? short.slice(0, 2).join(', ') : 'Looking good this week'} to={`/nutrients?d=${date}`} />}
 
       {day?.status === 'suspect' && date < today && (
         <div className="mt-3"><Note tone="warn">Only {n0(day.kcal)} kcal is logged. Was that everything?
@@ -120,7 +124,7 @@ export default function Today({ profile, q }: { profile: Profile; q: URLSearchPa
     </>
   );
 }
-const GymCard = ({ label, name, to }: { label: string; name: string; to: string }) => (
+const LinkCard = ({ label, name, to }: { label: string; name: string; to: string }) => (
   <button onClick={() => go(to)} className="card mt-3 flex w-full items-center !p-3 text-left"><span className="min-w-0 flex-1"><span className="block text-xs text-ink-muted">{label}</span><span className="block truncate font-semibold">{name}</span></span><span aria-hidden className="text-ink-muted">›</span></button>
 );
 function Row({ e, onClick }: { e: Entry; onClick: () => void }) {

@@ -5,6 +5,7 @@ import './index.css';
 import { getProfile } from './lib/db';
 import { warmUp } from './lib/foods';
 import AddScreen from './screens/Add';
+import NutrientsScreen from './screens/Nutrients';
 import Onboarding from './screens/Onboarding';
 import PhotoScreen from './screens/Photo';
 import PlanScreen from './screens/Plan';
@@ -51,7 +52,7 @@ function App() {
   if (profile === null) return <main className="mx-auto max-w-md px-4 pt-safe"><Onboarding /><Toaster /></main>;
   const screen = path === '/add' ? <AddScreen q={q} /> : path === '/scan' ? <ScanScreen q={q} profile={profile} /> : path === '/photo' ? <PhotoScreen q={q} profile={profile} />
     : path === '/train' ? <Train profile={profile} /> : path === '/workout' ? <WorkoutScreen q={q} profile={profile} /> : path === '/routine' ? <RoutineScreen q={q} profile={profile} /> : path === '/setup' ? <SetupScreen profile={profile} /> : path === '/exercise' ? <ExerciseScreen q={q} profile={profile} />
-    : path === '/trends' ? <Trends profile={profile} /> : path === '/plan' ? <PlanScreen profile={profile} /> : path === '/settings' ? <SettingsScreen profile={profile} /> : <Today profile={profile} q={q} />;
+    : path === '/nutrients' ? <NutrientsScreen q={q} profile={profile} /> : path === '/trends' ? <Trends profile={profile} /> : path === '/plan' ? <PlanScreen profile={profile} /> : path === '/settings' ? <SettingsScreen profile={profile} /> : <Today profile={profile} q={q} />;
   const tab = ['/', '/train', '/trends', '/plan', '/settings'].includes(path);
   return (
     <>

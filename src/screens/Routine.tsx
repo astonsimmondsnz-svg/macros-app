@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { db, type Profile, type Routine } from '../lib/db';
 import { useGym } from '../lib/gym';
 import { isTeen } from '../lib/plan';
-import { minutesOf, schemeFor, type PlanItem } from '../lib/train';
+import { minutesOf, noReps, schemeFor, type PlanItem } from '../lib/train';
 import ExercisePicker, { about } from '../ui/ExercisePicker';
 import { go, Header, Num, Sheet } from '../ui/kit';
 
@@ -19,7 +19,7 @@ export default function RoutineScreen({ q, profile }: { q: URLSearchParams; prof
   const set = (p: Partial<PlanItem>) => save((x) => { Object.assign(x.items[edit!], p); });
   const move = (by: number) => { const i = edit!, j = i + by; void save((x) => { [x.items[i], x.items[j]] = [x.items[j], x.items[i]]; }); setEdit(j); };
   const bad = !!item && (item.max < item.min || item.min < 1 || item.sets < 1);
-  const low = teen && !ex?.timed ? 8 : 1;
+  const low = teen && !(ex && noReps(ex)) ? 8 : 1;
   return (
     <>
       <Header back title="Edit workout" right={<span className="text-sm text-ink-muted">about {minutesOf(r.items)} min</span>} />
@@ -45,7 +45,7 @@ export default function RoutineScreen({ q, profile }: { q: URLSearchParams; prof
           {item.max < item.min && <p role="alert" className="mt-2 text-sm text-red-700">The second number needs to be the bigger one.</p>}
           {item.min < low && <p className="mt-2 text-sm text-ink-muted">Under 18, the app will use 8 or more reps.</p>}
           <div className="mt-3 grid grid-cols-2 gap-2">
-            {!ex?.timed && <label className="text-xs font-medium text-ink-muted">Stop with this many left<select className="field mt-1 text-ink" value={teen ? Math.max(2, item.rir) : item.rir} onChange={(e) => set({ rir: Number(e.target.value) })}>{(teen ? [2, 3, 4] : [0, 1, 2, 3, 4]).map((n) => <option key={n} value={n}>{n === 0 ? '0, all out' : `${n} rep${n > 1 ? 's' : ''}`}</option>)}</select></label>}
+            {!(ex && noReps(ex)) && <label className="text-xs font-medium text-ink-muted">Stop with this many left<select className="field mt-1 text-ink" value={teen ? Math.max(2, item.rir) : item.rir} onChange={(e) => set({ rir: Number(e.target.value) })}>{(teen ? [2, 3, 4] : [0, 1, 2, 3, 4]).map((n) => <option key={n} value={n}>{n === 0 ? '0, all out' : `${n} rep${n > 1 ? 's' : ''}`}</option>)}</select></label>}
             <label className="text-xs font-medium text-ink-muted">Rest<select className="field mt-1 text-ink" value={item.rest} onChange={(e) => set({ rest: Number(e.target.value) })}>{[...new Set([30, 45, 60, 75, 90, 120, 150, 180, 240, 300, item.rest])].sort((a, b) => a - b).map((n) => <option key={n} value={n}>{Math.floor(n / 60)}:{String(n % 60).padStart(2, '0')}</option>)}</select></label>
           </div>
           <div className="mt-4 grid grid-cols-2 gap-2">
