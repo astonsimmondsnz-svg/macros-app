@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" rx="112" fill="#10b981"/>
+  <circle cx="256" cy="256" r="160" stroke="white" stroke-width="32" fill="none" opacity="0.35"/>
+  <path d="M256 96 a160 160 0 0 1 160 160" stroke="white" stroke-width="32" fill="none" stroke-linecap="round"/>
+  <text x="256" y="312" font-family="-apple-system, system-ui, Segoe UI, Roboto, sans-serif" font-size="180" font-weight="800" text-anchor="middle" fill="white">M</text>
+</svg>
