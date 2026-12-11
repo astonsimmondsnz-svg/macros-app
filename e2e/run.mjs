@@ -68,7 +68,10 @@ await btn('Done').click();
 await page.getByText('Banana, raw').waitFor();
 await shot('08-today');
 check('three foods logged', (await page.getByRole('button', { name: /Banana, raw|Egg, whole|Weet-?Bix/i }).count()) === 3);
-await btn('Save meal').click(); await btn(/^Save 3 foods/).click();
+await btn('Save as meal').click(); await page.getByRole('dialog').getByLabel('Name').fill('Big breakfast'); await btn(/^Save 3 foods as one meal/).click(); await page.waitForTimeout(400);
+check('saved foods show as one line', (await btn(/^Big breakfast/).count()) === 1 && (await page.getByRole('button', { name: /Banana, raw/ }).count()) === 0);
+await btn(/^Big breakfast/).click(); check('the meal opens to show its foods', (await page.getByRole('button', { name: /^(Banana, raw|Egg, whole|Weet-?Bix)/i }).count()) === 3); await shot('08b-meal-open');
+check('it is also in My meals', (await page.evaluate(() => new Promise((res) => { const o = indexedDB.open('macros-2'); o.onsuccess = () => { const q = o.result.transaction('meals').objectStore('meals').getAll(); q.onsuccess = () => res(q.result.map((m) => m.name)); }; }))).includes('Big breakfast'));
 
 // --- Edit and delete, with undo
 await btn(/Banana, raw/).click(); await btn('Delete', true).click(); await btn('Undo').click();
@@ -125,7 +128,8 @@ check('photo foods matched to database', /Using: Chicken breast/i.test(txt) && /
 check('unknown food falls back to AI estimate', /AI estimate, tap/.test(txt));
 check('key is sent in a header, not the address', sent?.key && !sent.url.includes('key='));
 check('nothing saved before review', (await page.evaluate(() => new Promise((res) => { const o = indexedDB.open('macros-2'); o.onsuccess = () => { const q = o.result.transaction('entries').objectStore('entries').getAll(); q.onsuccess = () => res(q.result.filter((e) => /Chicken/.test(e.name)).length); }; }))) === 0);
-await addIt(); await page.getByText('Cooking oil, butter or dressing').waitFor(); check('meal saved after review', true);
+await addIt(); await page.getByText(/Cooking oil$/).first().waitFor(); check('meal saved after review', true);
+check('a photo of a plate is saved as one meal', await page.evaluate(() => new Promise((res) => { const o = indexedDB.open('macros-2'); o.onsuccess = () => { const q = o.result.transaction('entries').objectStore('entries').getAll(); q.onsuccess = () => { const oil = q.result.find((e) => e.name.startsWith('Cooking oil')), g = q.result.filter((e) => oil?.group && e.group?.id === oil.group.id); res(g.length >= 4 && g.some((e) => e.photoId)); }; }; })));
 
 // --- Six weeks of history: eats 2300, really burns 2900, formula guessed less
 await page.evaluate(() => new Promise((res, rej) => {

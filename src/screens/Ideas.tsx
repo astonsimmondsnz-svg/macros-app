@@ -1,3 +1,4 @@
+import { mealEntries } from '../lib/meals';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useState } from 'react';
 import { dateKey, niceDate } from '../lib/dates';
@@ -32,7 +33,7 @@ export default function IdeasScreen({ q, profile }: { q: URLSearchParams; profil
     if (i.c.food) return setPick(i);
     const m = await db.meals.get(i.c.meal!), slot = guessSlot();
     if (!m) return;
-    const ids = await db.entries.bulkAdd(m.items.map((x, n) => ({ ...x, date, slot, ts: Date.now() + n })), { allKeys: true });
+    const ids = await db.entries.bulkAdd(mealEntries(m, date, slot), { allKeys: true });
     toast(`Added to ${slot}`, () => void db.entries.bulkDelete(ids as number[]));
   };
   return (

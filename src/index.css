@@ -12,6 +12,7 @@
   --protein: #0284c7; --protein-2: #5cc4f5; --protein-soft: #d3ebf8;
   --carbs: #c2700a; --carbs-2: #f7b84b; --carbs-soft: #fae6c4;
   --fat: #9333ea; --fat-2: #c993fa; --fat-soft: #ebdcfb;
+  --water: #0891b2; --water-2: #5fd6ee; --water-soft: #cdf1f8;
   --burn: #e0560c; --burn-2: #fba463; --grid: #dfe5ee; --axis: #52607a; --dot: #8492ab; --goal: #0f172a;
   --low: #c9640a; --mid: #b88a00; --full: #059669; --over: #c62828; --unsure: #5b6f95; --unsure-2: #93a4c4;
   --hero: linear-gradient(140deg, #ffffff 30%, #e6f7f0);
@@ -26,6 +27,7 @@
   --protein: #1f9ad6; --protein-2: #7dd0f9; --protein-soft: #17405c;
   --carbs: #cf8a10; --carbs-2: #fbcb6b; --carbs-soft: #4d3a17;
   --fat: #a35cf0; --fat-2: #d3adfb; --fat-soft: #402a61;
+  --water: #22afd0; --water-2: #86e3f6; --water-soft: #143f4b;
   --burn: #e8702a; --burn-2: #ffb785; --grid: #2b354c; --axis: #a0adc4; --dot: #7d8cab; --goal: #edf1f8;
   --low: #e08a2c; --mid: #d6b02a; --full: #10a674; --over: #e35d5d; --unsure: #8fa3cc; --unsure-2: #5f7199;
   --hero: linear-gradient(140deg, #161d2e 30%, #14342f);

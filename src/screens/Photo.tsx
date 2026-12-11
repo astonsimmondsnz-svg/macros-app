@@ -1,3 +1,4 @@
+import { newGroup, suggestName } from '../lib/meals';
 import { useEffect, useRef, useState } from 'react';
 import { correctionKey, readMeal, shrink, type Guess, type Reading } from '../lib/ai';
 import { dateKey } from '../lib/dates';
@@ -67,6 +68,8 @@ export default function PhotoScreen({ q, profile }: { q: URLSearchParams; profil
       const rows: Entry[] = live.map((i, n) => ({ date, slot, ts: ts + n, foodId: i.food.id, name: i.food.name, brand: i.food.brand, grams: i.grams, per100: i.food.per100, micro: i.food.micro, portions: i.food.portions, source: i.food.source, photoId: n === 0 ? photoId : undefined }));
       const oil = live.reduce((s, i) => s + i.oil, 0);
       if (oil) rows.push({ date, slot, ts: ts + 99, foodId: 'oil', name: 'Cooking oil, butter or dressing', grams: oil, per100: OIL, source: 'ai' });
+      // A plate of several foods shows as one meal you can open, rather than a long list.
+      if (rows.length > 1) { const group = newGroup(suggestName(live.map((i) => i.food))); for (const r of rows) r.group = group; }
       await db.corrections.bulkAdd(live.map((i) => ({ key: correctionKey(i.name), ai: i.raw, final: i.grams })));
       return (await db.entries.bulkAdd(rows, { allKeys: true })) as number[];
     });

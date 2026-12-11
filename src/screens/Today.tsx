@@ -10,6 +10,8 @@ import { cx, g1, go, n0, Note, Num, Sheet, toast } from '../ui/kit';
 import { isTeen } from '../lib/plan';
 import MacroRings from '../ui/MacroRings';
 import Nudges from '../ui/Nudges';
+import WaterCard from '../ui/Water';
+import { linesOf, namesOf, newGroup, suggestName, toItems, type Line } from '../lib/meals';
 
 const EMOJI: Record<MealSlot, string> = { breakfast: '🥣', lunch: '🥗', dinner: '🍽️', snack: '🍎' };
 
@@ -28,6 +30,7 @@ export default function Today({ profile, q }: { profile: Profile; q: URLSearchPa
   const [copy, setCopy] = useState(false);
   const [weigh, setWeigh] = useState(false);
   const [save, setSave] = useState<{ slot: MealSlot; items: Entry[] } | null>(null);
+  const [group, setGroup] = useState<Extract<Line, { kind: 'group' }> | null>(null);
   useEffect(() => localStorage.setItem('left', left ? '1' : '0'), [left]);
   if (!a || !entries) return null;
 
@@ -79,6 +82,8 @@ export default function Today({ profile, q }: { profile: Profile; q: URLSearchPa
         </button>
       </div>
 
+      <WaterCard date={date} sex={profile.sex} trainedMin={trained.reduce((t, w) => t + ((w.end ?? w.start) - w.start) / 6e4, 0)} />
+
       {date === today && gym?.active ? <LinkCard label="Workout in progress" name={gym.active.name} to="/workout" /> : trained.length ? <LinkCard label="Workout done" name={trained.map((w) => w.name).join(', ')} to={trained.length > 1 ? '/train' : `/workout?id=${trained[0].id}`} /> : up && <LinkCard label="Next workout" name={up.name} to="/train" />}
 
       {(entries.length > 0 || short) && <LinkCard label={short?.length ? 'Vitamins and minerals: low this week' : 'Vitamins and minerals'} name={!short ? 'See what is in your food' : short.length ? short.slice(0, 2).join(', ') : 'Looking good this week'} to={`/nutrients?d=${date}`} />}
@@ -99,12 +104,12 @@ export default function Today({ profile, q }: { profile: Profile; q: URLSearchPa
               <div className="flex items-center gap-2 pl-4 pr-2 py-2">
                 <span aria-hidden>{EMOJI[slot]}</span>
                 <h2 className="flex-1 font-semibold capitalize">{slot}</h2>
-                {items.length > 0 && <button onClick={() => setSave({ slot, items })} className="h-11 px-2 text-xs text-ink-muted">Save meal</button>}
+                {items.length > 0 && <button onClick={() => setSave({ slot, items })} className="h-11 px-2 text-xs font-medium text-brand-700">Save as meal</button>}
                 {items.length > 0 && <span className="text-sm tabular-nums text-ink-muted">{n0(t.kcal)}</span>}
                 <button aria-label={`Add to ${slot}`} onClick={() => add(slot)} className="h-11 w-11 text-2xl text-brand-700">+</button>
               </div>
-              {items.map((e) => <Row key={e.id} e={e} onClick={() => setEdit(e)} />)}
-              {last.length > 0 && <button onClick={() => void copyTo(last, date)} className="flex min-h-11 w-full items-center gap-2 border-t border-surface-border px-4 py-2 text-left text-xs text-ink-muted active:bg-surface-alt"><Icon small d="M9 9h10v11H9zM5 15V4h10" /><span className="min-w-0 flex-1 truncate">Same as {date === today ? 'yesterday' : 'the day before'}: {last.map((e) => e.name).join(', ')}</span><span className="tabular-nums">{n0(sum(last).kcal)}</span></button>}
+              {linesOf(items).map((l) => (l.kind === 'one' ? <Row key={l.e.id} e={l.e} onClick={() => setEdit(l.e)} /> : <GroupRow key={l.id} line={l} onEdit={setEdit} onMore={() => setGroup(l)} />))}
+              {last.length > 0 && <button onClick={() => void copyTo(last, date)} className="flex min-h-11 w-full items-center gap-2 border-t border-surface-border px-4 py-2 text-left text-xs text-ink-muted active:bg-surface-alt"><Icon small d="M9 9h10v11H9zM5 15V4h10" /><span className="min-w-0 flex-1 truncate">Same as {date === today ? 'yesterday' : 'the day before'}: {namesOf(last)}</span><span className="tabular-nums">{n0(sum(last).kcal)}</span></button>}
             </section>
           );
         })}
@@ -125,7 +130,7 @@ export default function Today({ profile, q }: { profile: Profile; q: URLSearchPa
       {menu && (
         <Sheet title="Log food" onClose={() => setMenu(false)}>
           <div className="grid grid-cols-2 gap-3">
-            {([['📷', 'Photo', 'AI finds the foods', `/photo?d=${date}`], ['🔍', 'Search', '90,000 foods, works offline', `/add?d=${date}`], ['🎯', 'Barcode', 'Scan a packet', `/scan?d=${date}`], ['⭐', 'Meals and recipes', 'Ones you saved or made', `/add?d=${date}&tab=mine`], ['💬', 'Describe it', 'Type what you had, AI finds it', `/photo?d=${date}&say=1`], ['💡', 'Ideas', 'What fits what is left', `/ideas?d=${date}`]] as const).map(([i, t, d, h]) => (
+            {([['📷', 'Photo', 'AI finds the foods', `/photo?d=${date}`], ['🔍', 'Search', '90,000 foods, works offline', `/add?d=${date}`], ['🎯', 'Barcode', 'Scan a packet', `/scan?d=${date}`], ['⭐', 'My meals', 'Meals and recipes you saved', `/add?d=${date}&tab=mine`], ['💬', 'Describe it', 'Type what you had, AI finds it', `/photo?d=${date}&say=1`], ['💡', 'Ideas', 'What fits what is left', `/ideas?d=${date}`]] as const).map(([i, t, d, h]) => (
               <button key={t} onClick={() => go(h)} className="flex flex-col items-start gap-1 rounded-2xl border border-surface-border p-3 text-left active:bg-surface-alt"><span className="text-2xl" aria-hidden>{i}</span><span className="font-medium">{t}</span><span className="text-xs text-ink-muted">{d}</span></button>
             ))}
           </div>
@@ -137,6 +142,7 @@ export default function Today({ profile, q }: { profile: Profile; q: URLSearchPa
       {copy && <CopyMeals date={date} onClose={() => setCopy(false)} />}
       {weigh && <Weigh date={date} kg={weight?.kg ?? null} last={a.now?.trendKg ?? profile.startKg} onClose={() => setWeigh(false)} />}
       {save && <SaveMeal {...save} onClose={() => setSave(null)} />}
+      {group && <GroupSheet line={group} onClose={() => setGroup(null)} />}
     </>
   );
 }
@@ -144,13 +150,19 @@ const Icon = ({ d, small }: { d: string; small?: boolean }) => <svg viewBox="0 0
 const LinkCard = ({ label, name, to }: { label: string; name: string; to: string }) => (
   <button onClick={() => go(to)} className="card mt-3 flex w-full items-center !p-3 text-left"><span className="min-w-0 flex-1"><span className="block text-xs text-ink-muted">{label}</span><span className="block truncate font-semibold">{name}</span></span><span aria-hidden className="text-ink-muted">›</span></button>
 );
-function Row({ e, onClick }: { e: Entry; onClick: () => void }) {
+function Thumb({ id }: { id?: number }) {
+  const photo = useLiveQuery(() => (id ? db.photos.get(id) : undefined), [id]);
+  const [url, setUrl] = useState('');
+  useEffect(() => { if (!photo) return; const u = URL.createObjectURL(photo.blob); setUrl(u); return () => URL.revokeObjectURL(u); }, [photo]);
+  return url ? <img src={url} alt="" className="h-10 w-10 shrink-0 rounded-lg object-cover" /> : null;
+}
+function Row({ e, onClick, inner }: { e: Entry; onClick: () => void; inner?: boolean }) {
   const m = macrosOf(e.per100, e.grams);
   const photo = useLiveQuery(() => (e.photoId ? db.photos.get(e.photoId) : undefined), [e.photoId]);
   const [url, setUrl] = useState('');
   useEffect(() => { if (!photo) return; const u = URL.createObjectURL(photo.blob); setUrl(u); return () => URL.revokeObjectURL(u); }, [photo]);
   return (
-    <button onClick={onClick} className="flex w-full items-center gap-3 border-t border-surface-border px-4 py-2.5 text-left active:bg-surface-alt">
+    <button onClick={onClick} className={cx('flex w-full items-center gap-3 border-t border-surface-border py-2.5 pr-4 text-left active:bg-surface-alt', inner ? 'pl-12' : 'pl-4')}>
       {url && <img src={url} alt="" className="h-10 w-10 rounded-lg object-cover" />}
       <div className="min-w-0 flex-1">
         <div className="truncate text-sm font-medium text-ink">{e.name}</div>
@@ -183,11 +195,83 @@ function Weigh({ date, kg, last, onClose }: { date: string; kg: number | null; l
     </Sheet>
   );
 }
-function SaveMeal({ slot, items, onClose }: { slot: MealSlot; items: Entry[]; onClose: () => void }) {
-  const [name, set] = useState(`Usual ${slot}`);
+/** A meal made of several foods, shown as one line. Tap to see what's in it. */
+function GroupRow({ line, onEdit, onMore }: { line: Extract<Line, { kind: 'group' }>; onEdit: (e: Entry) => void; onMore: () => void }) {
+  const [open, setOpen] = useState(false);
+  const m = sum(line.items);
   return (
-    <Sheet title="Save as a meal" onClose={onClose} action={<button className={cx('btn w-full')} disabled={!name.trim()} onClick={async () => { await db.meals.add({ name: name.trim(), items: items.map(({ id, date, slot, ts, photoId, ...i }) => i) }); toast('Saved to My meals'); onClose(); }}>Save {items.length} {items.length === 1 ? 'food' : 'foods'}</button>}>
-      <label className="text-xs font-medium text-ink-muted">Name<input className="field mt-1 text-ink" value={name} onChange={(e) => set(e.target.value)} /></label>
+    <div className="border-t border-surface-border">
+      <div className="flex items-center">
+        <button aria-expanded={open} onClick={() => setOpen(!open)} className="flex min-w-0 flex-1 items-center gap-2 py-2.5 pl-3 text-left active:bg-surface-alt">
+          <Thumb id={line.items.find((e) => e.photoId)?.photoId} />
+          <svg viewBox="0 0 24 24" className={cx('h-5 w-5 shrink-0 text-ink-muted transition-transform', open && 'rotate-90')} fill="none" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="m9 6 6 6-6 6" /></svg>
+          <div className="min-w-0 flex-1">
+            <div className="truncate text-sm font-medium text-ink">{line.name}</div>
+            <div className="truncate text-xs text-ink-muted">{line.items.length} {line.items.length === 1 ? 'food' : 'foods'} · {line.items.map((e) => e.name.split(',')[0]).join(', ')}</div>
+          </div>
+          <div className="text-right"><div className="text-sm font-semibold tabular-nums">{n0(m.kcal)}</div><div className="text-[11px] tabular-nums text-ink-muted">P {g1(m.protein)} · C {g1(m.carbs)} · F {g1(m.fat)}</div></div>
+        </button>
+        <button aria-label={`Options for ${line.name}`} onClick={onMore} className="h-11 w-10 shrink-0 text-xl text-ink-muted">⋯</button>
+      </div>
+      {open && <div className="bg-surface-alt">{line.items.map((e) => <Row key={e.id} inner e={e} onClick={() => onEdit(e)} />)}</div>}
+    </div>
+  );
+}
+const regroup = async (list: Entry[], group: Entry['group']) => db.transaction('rw', db.entries, () => Promise.all(list.map((e) => db.entries.update(e.id!, { group }))));
+const restore = (list: Entry[]) => void db.transaction('rw', db.entries, () => Promise.all(list.map((e) => db.entries.put(e))));
+
+/** Pick foods from a meal and name them, so they show as one line. They can also go into My meals to add again later. */
+function SaveMeal({ slot, items, onClose }: { slot: MealSlot; items: Entry[]; onClose: () => void }) {
+  const lines = linesOf(items), key = (l: Line) => (l.kind === 'one' ? `e${l.e.id}` : l.id);
+  const loose = lines.filter((l) => l.kind === 'one');
+  const [on, setOn] = useState<Set<string>>(() => new Set((loose.length ? loose : lines).map(key)));
+  const [typed, setTyped] = useState<string | null>(null), [keep, setKeep] = useState(true);
+  const chosen = lines.filter((l) => on.has(key(l))).flatMap((l) => (l.kind === 'one' ? [l.e] : l.items));
+  const only = lines.length === 1 && lines[0].kind === 'group' ? lines[0].name : null;
+  const name = typed ?? only ?? (chosen.length ? suggestName(chosen) : '');
+  const save = async () => {
+    const n = name.trim();
+    if (chosen.length > 1) { await regroup(chosen, newGroup(n)); }
+    if (keep) await db.meals.add({ name: n, items: toItems(chosen) });
+    toast(chosen.length > 1 ? (keep ? 'Saved as one meal, and in My meals' : 'Saved as one meal') : 'Saved to My meals', chosen.length > 1 ? () => restore(chosen) : undefined);
+    onClose();
+  };
+  return (
+    <Sheet title={`Save ${slot} as a meal`} onClose={onClose} action={<button className="btn w-full" disabled={!name.trim() || !chosen.length || (chosen.length < 2 && !keep)} onClick={save}>{chosen.length > 1 ? `Save ${chosen.length} foods as one meal` : 'Save to My meals'}</button>}>
+      <label className="block text-xs font-medium text-ink-muted">Name<input className="field mt-1 text-ink" value={name} placeholder="e.g. Banana smoothie" onChange={(e) => setTyped(e.target.value)} /></label>
+      <h3 className="eyebrow mt-4 mb-1">What's in it</h3>
+      {lines.map((l) => { const k = key(l), list = l.kind === 'one' ? [l.e] : l.items; return (
+        <label key={k} className="flex min-h-12 cursor-pointer items-center gap-3 border-b border-surface-border py-2">
+          <input type="checkbox" className="h-5 w-5 accent-brand-600" checked={on.has(k)} onChange={() => { const x = new Set(on); if (x.has(k)) x.delete(k); else x.add(k); setOn(x); }} />
+          <span className="min-w-0 flex-1"><span className="block truncate text-sm font-medium">{l.kind === 'one' ? l.e.name : l.name}</span>{l.kind === 'group' && <span className="block truncate text-xs text-ink-muted">{l.items.map((e) => e.name).join(', ')}</span>}</span>
+          <span className="text-sm tabular-nums text-ink-muted">{n0(sum(list).kcal)}</span>
+        </label>); })}
+      <label className="mt-3 flex min-h-12 cursor-pointer items-center gap-3"><input type="checkbox" className="h-5 w-5 accent-brand-600" checked={keep} onChange={() => setKeep(!keep)} /><span className="text-sm">Keep it in My meals, so you can add it again in one tap</span></label>
+      <p className="mt-2 text-xs text-ink-muted">{chosen.length > 1 ? `On Today it shows as one line. Tap it to see the ${chosen.length} foods, or change one.` : 'Tick two or more foods to show them as one line.'}</p>
+    </Sheet>
+  );
+}
+
+/** Rename a meal, change how much you had of all of it at once, split it up, or delete it. */
+function GroupSheet({ line, onClose }: { line: Extract<Line, { kind: 'group' }>; onClose: () => void }) {
+  const [name, setName] = useState(line.name), [times, setTimes] = useState<number | null>(1);
+  const k = times ?? 0, m = sum(line.items.map((e) => ({ ...e, grams: e.grams * k })));
+  const save = async () => {
+    await db.transaction('rw', db.entries, () => Promise.all(line.items.map((e) => db.entries.update(e.id!, { grams: Math.round(e.grams * k * 10) / 10, group: { id: line.id, name: name.trim() } }))));
+    toast('Meal changed', () => restore(line.items)); onClose();
+  };
+  return (
+    <Sheet title={line.name} onClose={onClose} action={<button className="btn w-full" disabled={!name.trim() || !k} onClick={save}>Save · {n0(m.kcal)} kcal</button>}>
+      <label className="block text-xs font-medium text-ink-muted">Name<input className="field mt-1 text-ink" value={name} onChange={(e) => setName(e.target.value)} /></label>
+      <h3 className="eyebrow mt-4 mb-2">How much did you have?</h3>
+      <div className="flex flex-wrap gap-2">{[0.5, 0.75, 1, 1.5, 2].map((x) => <button key={x} aria-pressed={times === x} onClick={() => setTimes(x)} className={cx('min-h-11 rounded-full border px-4 text-sm', times === x ? 'border-brand-600 bg-brand-50 font-semibold text-brand-700' : 'border-surface-border')}>{x === 0.5 ? 'Half' : x === 1 ? 'All of it' : `${x}×`}</button>)}</div>
+      <Num label="Or any amount, as times the usual" className="mt-3" value={times} onChange={setTimes} step="0.05" />
+      <p className="mt-1 text-xs text-ink-muted">Every food in it changes by the same amount. To change just one, open the meal on Today and tap that food.</p>
+      <div className="mt-5 space-y-2">
+        <button className="btn2 w-full" onClick={async () => { await db.meals.add({ name: name.trim() || line.name, items: toItems(line.items) }); toast('Saved to My meals'); onClose(); }}>Keep in My meals</button>
+        <button className="btn2 w-full" onClick={async () => { await regroup(line.items, undefined); toast('Split into separate foods', () => restore(line.items)); onClose(); }}>Split into separate foods</button>
+        <button className="btn2 w-full text-bad" onClick={async () => { await db.entries.bulkDelete(line.items.map((e) => e.id!)); toast(`${line.name} removed`, () => restore(line.items)); onClose(); }}>Delete the whole meal</button>
+      </div>
     </Sheet>
   );
 }

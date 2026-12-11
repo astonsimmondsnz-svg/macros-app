@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode, type TouchEvent as TouchEv } from 'react';
 
 /** Defined in index.css, once for light and once for dark. `from` is the pale end of the gradient. */
 const color = (k: string) => ({ stroke: `var(--${k})`, from: `var(--${k}-2)`, track: `var(--${k}-soft)`, fill: `linear-gradient(90deg, var(--${k}-2), var(--${k}))` });
@@ -64,10 +64,36 @@ export function Header({ title, back, right }: { title: string; back?: boolean; 
     </header>
   );
 }
+/** Pop-ups slide up from the bottom. Close one by swiping it down, tapping outside it, the ✕, or the phone's back button. */
 export function Sheet({ title, onClose, children, action }: { title: string; onClose: () => void; children: ReactNode; action?: ReactNode }) {
-  const ref = useRef<HTMLDivElement>(null);
+  const ref = useRef<HTMLDivElement>(null), body = useRef<HTMLDivElement>(null);
   const close = useRef(onClose);
   close.current = onClose;
+  // Dragging down from the top bar, or from the content when it's scrolled to the top, pulls the pop-up down.
+  const drag = useRef<{ x: number; y: number; t: number; on: boolean; dy: number; head: boolean } | null>(null);
+  const [dy, setDy] = useState(0);
+  const start = (e: TouchEv) => {
+    const at = e.target as HTMLElement, head = !body.current?.contains(at);
+    if (e.touches.length > 1 || at.closest('input,textarea,select,[data-nodrag]') || (!head && (body.current?.scrollTop ?? 0) > 0)) return;
+    drag.current = { x: e.touches[0].clientX, y: e.touches[0].clientY, t: Date.now(), on: false, dy: 0, head };
+  };
+  const move = (e: TouchEv) => {
+    const d = drag.current;
+    if (!d) return;
+    const y = e.touches[0].clientY - d.y, x = e.touches[0].clientX - d.x;
+    if (!d.on) {
+      if (Math.abs(x) > Math.abs(y) || y < -4) { drag.current = null; return; }
+      if (y < 10 || (!d.head && (body.current?.scrollTop ?? 0) > 0)) return;
+      d.on = true; d.t = Date.now(); d.y += 10;
+    }
+    d.dy = Math.max(0, y - 10); setDy(d.dy);
+  };
+  const end = () => {
+    const d = drag.current;
+    drag.current = null;
+    if (!d?.on) return;
+    if (d.dy > 120 || (d.dy > 40 && d.dy / (Date.now() - d.t) > 0.5)) close.current(); else setDy(0);
+  };
   useEffect(() => {
     const before = document.activeElement as HTMLElement | null;
     ref.current?.focus();
@@ -88,15 +114,16 @@ export function Sheet({ title, onClose, children, action }: { title: string; onC
   }, []);
   return (
     <div className="fixed inset-0 z-40 flex items-end justify-center bg-black/40" onClick={onClose}>
-      <div ref={ref} tabIndex={-1} role="dialog" aria-modal="true" aria-label={title} className="sheet w-full max-w-md rounded-t-3xl bg-surface max-h-[92dvh] flex flex-col outline-none" onClick={(e) => e.stopPropagation()}>
-        <div className="px-4 pt-3 pb-2">
-          <div className="mx-auto mb-2 h-1.5 w-10 rounded-full bg-surface-border" />
+      <div ref={ref} tabIndex={-1} role="dialog" aria-modal="true" aria-label={title} className="sheet w-full max-w-md rounded-t-3xl bg-surface max-h-[92dvh] flex flex-col outline-none" onClick={(e) => e.stopPropagation()}
+        onTouchStart={start} onTouchMove={move} onTouchEnd={end} onTouchCancel={end} style={dy ? { transform: `translateY(${dy}px)`, transition: drag.current?.on ? 'none' : undefined } : { transition: 'transform 0.2s ease-out' }}>
+        <div className="px-4 pt-2 pb-2">
+          <div className="mx-auto mb-1.5 h-1.5 w-10 rounded-full bg-surface-track" aria-hidden />
           <div className="flex items-center justify-between gap-2">
             <h2 className="text-base font-semibold text-ink min-w-0 truncate">{title}</h2>
-            <button onClick={onClose} className="h-11 px-3 -mr-2 text-sm font-medium text-ink-muted">Close</button>
+            <button onClick={onClose} aria-label="Close" className="-mr-2 flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-ink-muted active:bg-surface-alt"><svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round" aria-hidden><path d="M6 6l12 12M18 6 6 18" /></svg></button>
           </div>
         </div>
-        <div className="overflow-y-auto px-4 pb-4 flex-1">{children}</div>
+        <div ref={body} className="overflow-y-auto overscroll-contain px-4 pb-4 flex-1">{children}</div>
         {action && <div className="border-t border-surface-border px-4 pt-3 pb-safe">{action}</div>}
       </div>
     </div>

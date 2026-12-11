@@ -50,7 +50,7 @@ export default function Trends({ profile }: { profile: Profile }) {
         <Chart label="Scale weight and weight trend" dates={dates} fmt={(n) => n.toFixed(1)} series={[{ name: 'Scale', kind: 'dots', color: 'var(--dot)', values: dates.map((d) => w.get(d) ?? null) }, { name: 'Trend', kind: 'line', color: 'var(--protein)', area: true, values: trend }]} />
         <p className="mt-1 text-xs text-ink-muted">Dots are weigh-ins. The line ignores day-to-day water swings.</p>
         {goalLine && <div className="mt-3 rounded-2xl bg-brand-50 p-3 text-sm text-good">{goalLine}</div>}
-        {!isTeen(profile) && <button onClick={() => go('/measure')} className="btn2 mt-3 flex w-full items-center text-left"><span className="flex-1">Waist and other measurements</span><span aria-hidden className="text-ink-muted">›</span></button>}
+        {!isTeen(profile) && <div className="mt-3 grid grid-cols-2 gap-2"><button onClick={() => go('/measure')} className="btn2 flex items-center text-left"><span className="flex-1">Measurements</span><span aria-hidden className="text-ink-muted">›</span></button><button onClick={() => go('/progress')} className="btn2 flex items-center text-left"><span className="flex-1">Progress photos</span><span aria-hidden className="text-ink-muted">›</span></button></div>}
       </section>
       <section className="card mt-4">
         <h2 className="eyebrow">Calories eaten</h2>

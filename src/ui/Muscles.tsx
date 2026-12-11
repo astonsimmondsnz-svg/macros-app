@@ -29,6 +29,8 @@ export default function Muscles({ gym }: { gym: Gym }) {
           ? <BodyMap sex={gym.sex} colors={HEAT} shadeOf={(p) => shade(tired[p].loss)} picked={part} onPick={setPart} label={still.length ? `Still tired: ${still.map((p) => PART_NAME[p]).join(', ')}` : 'Every muscle is ready'} />
           : <BodyMap sex={gym.sex} colors={COOL} shadeOf={(p) => setShade(sets[p])} picked={part} onPick={setPart} label="Sets for each muscle this week. The list below has the numbers." />}
         {view === 'tired' ? <Scale colors={HEAT} from="Ready" to="Very tired" /> : <Scale colors={COOL} from="No sets" to={`${VOLUME.at(-1)!.from} or more`} />}
+        <p className="mt-3 text-center text-xs text-ink-muted">Tap a muscle on the body, or pick one here</p>
+        <div className="-mx-4 mt-1.5 flex gap-2 overflow-x-auto px-4 pb-1" aria-label="Pick a muscle">{PARTS.map((p) => <button key={p} onClick={() => setPart(p)} className="flex min-h-11 shrink-0 items-center gap-1.5 rounded-full border border-surface-border px-3 text-sm"><span aria-hidden className="h-2.5 w-2.5 rounded-sm" style={{ background: view === 'tired' ? HEAT[shade(tired[p].loss)] : COOL[setShade(sets[p])] }} />{PART_NAME[p]}</button>)}</div>
       </div>
       {view === 'tired' ? (
         <>

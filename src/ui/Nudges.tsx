@@ -5,15 +5,13 @@ import type { Gym } from '../lib/gym';
 import { go, Sheet } from './kit';
 
 /** Bump this and change the list when there is something worth telling people about. Newcomers never see it. */
-const VERSION = 5;
+const VERSION = 6;
 const NEWS: [string, string, string?][] = [
-  ['Real body shapes', 'The muscle map is now drawn from a real body scan and measurements of thousands of people.', '/train'],
-  ['Ideas for what to eat', 'See foods that fit the calories, protein and vitamins you still need today.', '/ideas'],
-  ['Recipes', 'Add the ingredients once, then log your dish by the serving.', '/add?tab=mine'],
-  ['Copy yesterday', 'Empty meals offer the same as the day before. The + button can copy any day.'],
-  ['Your week, your forecast', 'Trends shows how each week went and when you should reach your target.', '/trends'],
-  ['Body measurements', 'Track your waist and more with a tape measure.', '/measure'],
-  ['Dark mode', 'It follows your phone, or you can choose in Settings.', '/settings'],
+  ['Meals as one line', 'Tap "Save as meal" to group foods, like toast and toppings or a smoothie, into one line you can open. Saved meals and recipes now live together in My meals.', '/add?tab=mine'],
+  ['Water', 'Log drinks with one tap on Today. The goal is from European guidelines, plus extra on training days.'],
+  ['Progress photos', 'Take photos every few weeks and compare them with a slider. They never leave your phone.', '/progress'],
+  ['Easier pop-ups', 'Swipe a pop-up down or tap outside it to close it.'],
+  ['Easier muscle map', 'Tap near a muscle, or pick one from the list under the body.', '/train'],
 ];
 export const markSeen = () => localStorage.setItem('news', String(VERSION));
 const DAY = 864e5, ago = (key: string) => (Date.now() - Number(localStorage.getItem(key) ?? 0)) / DAY;
@@ -22,17 +20,20 @@ const DAY = 864e5, ago = (key: string) => (Date.now() - Number(localStorage.getI
 export default function Nudges({ show, gym, teen }: { show: boolean; gym?: Gym; teen: boolean }) {
   const [tick, setTick] = useState(0), [news, setNews] = useState(false);
   const days = useLiveQuery(async () => (await db.entries.orderBy('date').uniqueKeys()).length, []);
+  const lastPic = useLiveQuery(async () => (await db.bodyPics.orderBy('date').last())?.date ?? '', []);
   void tick;
   if (!show || days === undefined) return null;
   const again = () => setTick((t) => t + 1), seen = Number(localStorage.getItem('news') ?? 0) >= VERSION;
+  const photoDue = !teen && !!lastPic && (Date.now() - new Date(lastPic + 'T12:00').getTime()) / DAY >= 28 && ago('picLater') > 7;
   const backup = (days >= 14 || (gym?.done.length ?? 0) >= 8) && ago('backup') > 30 && ago('backupLater') > 7;
   if (!seen && days === 0) markSeen();
   return (
     <>
       {!seen && days > 0 ? <Card title="The app has been updated" text="See what's new in about a minute." yes="Show me" onYes={() => setNews(true)} onNo={() => { markSeen(); again(); }} />
-        : backup && <Card title="Save a backup?" text="Everything you've logged is only on this phone. If it's lost or wiped, a backup file brings it back." yes="Save backup" onYes={() => void saveBackup().then(again)} onNo={() => { localStorage.setItem('backupLater', String(Date.now())); again(); }} />}
+        : backup ? <Card title="Save a backup?" text="Everything you've logged is only on this phone. If it's lost or wiped, a backup file brings it back." yes="Save backup" onYes={() => void saveBackup().then(again)} onNo={() => { localStorage.setItem('backupLater', String(Date.now())); again(); }} />
+        : photoDue && <Card title="Time for progress photos?" text="It's been 4 weeks since your last ones. Same place, same light, and you can compare them." yes="Take photos" onYes={() => go('/progress')} onNo={() => { localStorage.setItem('picLater', String(Date.now())); again(); }} />}
       {news && <Sheet title="What's new" onClose={() => { markSeen(); setNews(false); }} action={<button className="btn w-full" onClick={() => { markSeen(); setNews(false); }}>Got it</button>}>
-        {NEWS.filter(([, , to]) => !teen || to !== '/measure').map(([t, d, to]) => { const body = <><span className="block font-medium">{t}</span><span className="block text-sm text-ink-muted">{d}</span></>; return to ? <button key={t} onClick={() => { markSeen(); go(to); }} className="flex w-full items-center gap-3 border-b border-surface-border py-3 text-left"><span className="flex-1">{body}</span><span aria-hidden className="text-ink-muted">›</span></button> : <div key={t} className="border-b border-surface-border py-3">{body}</div>; })}
+        {NEWS.filter(([, , to]) => !teen || to !== '/progress').map(([t, d, to]) => { const body = <><span className="block font-medium">{t}</span><span className="block text-sm text-ink-muted">{d}</span></>; return to ? <button key={t} onClick={() => { markSeen(); go(to); }} className="flex w-full items-center gap-3 border-b border-surface-border py-3 text-left"><span className="flex-1">{body}</span><span aria-hidden className="text-ink-muted">›</span></button> : <div key={t} className="border-b border-surface-border py-3">{body}</div>; })}
       </Sheet>}
     </>
   );

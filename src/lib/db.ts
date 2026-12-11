@@ -27,12 +27,14 @@ export interface Entry {
   portions?: Portion[];
   source: Source;
   photoId?: number;
+  /** Foods eaten together, such as a smoothie or toast with toppings, show as one line you can open. */
+  group?: { id: string; name: string };
 }
 export interface Weight { date: string; kg: number }
 /** complete = you confirmed it, partial = leave it out of the maths, fasted = really ate nothing. */
 export interface DayMark { date: string; status: 'complete' | 'partial' | 'fasted' }
 export interface CustomFood { id: string; name: string; brand?: string; per100: Per100; portions: Portion[]; barcode?: string; micro?: Micro; /** Set when you built it from other foods. */ recipe?: Recipe }
-export type Item = Omit<Entry, 'id' | 'date' | 'slot' | 'ts' | 'photoId'>;
+export type Item = Omit<Entry, 'id' | 'date' | 'slot' | 'ts' | 'photoId' | 'group'>;
 export interface Recipe { items: Item[]; /** What the finished dish weighs, if you weighed it. */ cooked?: number | null; servings: number }
 export interface SavedMeal { id?: number; name: string; items: Item[] }
 export interface Photo { id?: number; blob: Blob }
@@ -61,6 +63,12 @@ export interface ExPref { id: string; step?: number; bar?: number; note?: string
 export const SITES = ['waist', 'hips', 'chest', 'arm', 'thigh', 'calf', 'neck'] as const;
 export type Site = (typeof SITES)[number];
 export type Measure = { date: string } & Partial<Record<Site, number>>;
+/** Millilitres drunk on a day. */
+export interface Water { date: string; ml: number }
+export const POSES = ['front', 'side', 'back'] as const;
+export type Pose = (typeof POSES)[number];
+/** A progress photo. These stay on the phone and are never in backups. */
+export interface BodyPic { id?: number; date: string; pose: Pose; blob: Blob; thumb: Blob; ts: number }
 
 class Db extends Dexie {
   entries!: Table<Entry, number>;
@@ -77,6 +85,8 @@ class Db extends Dexie {
   exercises!: Table<Exercise, string>;
   exprefs!: Table<ExPref, string>;
   measures!: Table<Measure, string>;
+  water!: Table<Water, string>;
+  bodyPics!: Table<BodyPic, number>;
   constructor() {
     // Both builds can live on the same web address, so each keeps its own data.
     super(FAMILY ? 'macros-family' : 'macros-2');
@@ -86,6 +96,7 @@ class Db extends Dexie {
     });
     this.version(2).stores({ routines: '++id, order', workouts: '++id, start, date', exercises: 'id', exprefs: 'id' });
     this.version(3).stores({ measures: 'date' });
+    this.version(4).stores({ water: 'date', bodyPics: '++id, date' });
   }
 }
 export const db = new Db();
@@ -195,10 +206,10 @@ export function newProfile(b: Body, goal: Goal, program: Program, name?: string)
 // Backup ------------------------------------------------------------------
 const FOOD_TABLES = ['entries', 'weights', 'marks', 'foods', 'meals', 'plans', 'corrections', 'kv'] as const;
 const GYM_TABLES = ['routines', 'workouts', 'exercises', 'exprefs'] as const;
-const TABLES = [...FOOD_TABLES, ...GYM_TABLES, 'measures'] as const;
+const TABLES = [...FOOD_TABLES, ...GYM_TABLES, 'measures', 'water'] as const;
 /** The AI key is deliberately left out of backups. Photos are too, to keep the file small. */
 export async function exportBackup(): Promise<Blob> {
-  const data: Record<string, any> = { app: 'macros', version: 4, exported: new Date().toISOString() };
+  const data: Record<string, any> = { app: 'macros', version: 5, exported: new Date().toISOString() };
   for (const t of TABLES) data[t] = await db.table(t).toArray();
   data.kv = data.kv.map((r: any) => (r.key === 'profile' ? { ...r, value: { ...r.value, aiKey: undefined } } : r));
   return new Blob([JSON.stringify(data)], { type: 'application/json' });
@@ -216,19 +227,20 @@ export async function saveBackup() {
 const num = (v: unknown) => typeof v === 'number' && Number.isFinite(v), text = (v: unknown) => typeof v === 'string', day = (v: unknown) => text(v) && /^\d{4}-\d\d-\d\d$/.test(v as string);
 const food = (v: any) => !!v && num(v.kcal) && num(v.protein) && num(v.carbs) && num(v.fat);
 const item = (v: any) => !!v && text(v.name) && num(v.grams) && food(v.per100) && (v.micro == null || Array.isArray(v.micro));
+const grouped = (v: any) => v == null || (typeof v === 'object' && text(v.id) && text(v.name));
 const maybe = (v: unknown) => v == null || num(v), planned = (v: any, named: unknown = true) => !!v && (named === false || text(v.ex)) && num(v.sets) && num(v.min) && num(v.max) && num(v.rir) && num(v.rest);
 const CHECK: Record<(typeof TABLES)[number], (r: any) => boolean> = {
-  entries: (r) => item(r) && day(r.date) && SLOTS.includes(r.slot), weights: (r) => day(r.date) && num(r.kg), marks: (r) => day(r.date) && ['complete', 'partial', 'fasted'].includes(r.status),
+  entries: (r) => item(r) && day(r.date) && SLOTS.includes(r.slot) && grouped(r.group), weights: (r) => day(r.date) && num(r.kg), marks: (r) => day(r.date) && ['complete', 'partial', 'fasted'].includes(r.status),
   foods: (r) => text(r.id) && text(r.name) && food(r.per100) && Array.isArray(r.portions) && (!r.recipe || (Array.isArray(r.recipe.items) && r.recipe.items.every(item))), meals: (r) => text(r.name) && Array.isArray(r.items) && r.items.every(item),
   plans: (r) => day(r.from) && num(r.burn) && Array.isArray(r.days) && r.days.length === 7 && r.days.every(food), corrections: (r) => text(r.key) && num(r.ai) && num(r.final), kv: (r) => text(r.key),
   routines: (r) => text(r.name) && Array.isArray(r.items) && r.items.every(planned), workouts: (r) => day(r.date) && num(r.start) && maybe(r.end) && Array.isArray(r.items) && r.items.every((i: any) => i && text(i.ex) && (i.name == null || text(i.name)) && planned(i.scheme, false) && i.target && Array.isArray(i.target.reps) && Array.isArray(i.sets) && i.sets.every((s: any) => s && maybe(s.kg) && maybe(s.reps))),
-  exercises: (r) => text(r.id) && text(r.name) && Object.hasOwn(KIND, r.kind) && [r.main, r.also].every((l) => Array.isArray(l) && l.every((m) => MUSCLES.includes(m))), exprefs: (r) => text(r.id) && maybe(r.step) && maybe(r.bar) && (r.note == null || text(r.note)), measures: (r) => day(r.date) && SITES.every((s) => maybe(r[s])),
+  exercises: (r) => text(r.id) && text(r.name) && Object.hasOwn(KIND, r.kind) && [r.main, r.also].every((l) => Array.isArray(l) && l.every((m) => MUSCLES.includes(m))), exprefs: (r) => text(r.id) && maybe(r.step) && maybe(r.bar) && (r.note == null || text(r.note)), measures: (r) => day(r.date) && SITES.every((s) => maybe(r[s])), water: (r) => day(r.date) && num(r.ml) && r.ml >= 0,
 };
 export async function importBackup(text: string): Promise<{ leftOut: number }> {
   let data: any;
   try { data = JSON.parse(text); } catch { data = null; }
-  const needs = data?.version === 2 ? FOOD_TABLES : data?.version === 3 ? [...FOOD_TABLES, ...GYM_TABLES] : TABLES;
-  if (data?.app !== 'macros' || ![2, 3, 4].includes(data.version) || !needs.every((t) => Array.isArray(data[t]))) throw new Error(data?.app === 'macros' && data.version > 4 ? 'This backup is from a newer version of the app. Update the app first.' : 'This is not a Macros backup file.');
+  const needs = data?.version === 2 ? FOOD_TABLES : data?.version === 3 ? [...FOOD_TABLES, ...GYM_TABLES] : data?.version === 4 ? TABLES.filter((t) => t !== 'water') : TABLES;
+  if (data?.app !== 'macros' || ![2, 3, 4, 5].includes(data.version) || !needs.every((t) => Array.isArray(data[t]))) throw new Error(data?.app === 'macros' && data.version > 5 ? 'This backup is from a newer version of the app. Update the app first.' : 'This is not a Macros backup file.');
   // Older backups leave whatever they don't know about alone, such as workouts.
   const tables = TABLES.filter((t) => Array.isArray(data[t]));
   const fine = Object.fromEntries(tables.map((t) => [t, data[t].filter((r: any) => r && typeof r === 'object' && CHECK[t](r))])), count = (d: any) => tables.reduce((s, t) => s + d[t].length, 0), leftOut = count(data) - count(fine);
