@@ -146,6 +146,8 @@ export const Spinner = () => (
   <svg className="h-5 w-5 animate-spin text-brand-700" viewBox="0 0 24 24" fill="none" aria-hidden><circle cx="12" cy="12" r="10" stroke="currentColor" strokeOpacity="0.25" strokeWidth="3" /><path d="M22 12a10 10 0 0 1-10 10" stroke="currentColor" strokeWidth="3" strokeLinecap="round" /></svg>
 );
 let showToast: (t: string, undo?: () => void) => void = () => {};
+/** "+0.3", "−0.3" or "0.0", so a change that rounds to nothing doesn't get a sign. */
+export const signed = (n: number, places = 1) => { const t = Math.abs(n).toFixed(places); return `${Number(t) ? (n > 0 ? '+' : '−') : ''}${t}`; };
 export const toast = (t: string, undo?: () => void) => showToast(t, undo);
 export function Toaster() {
   const [m, set] = useState<{ t: string; undo?: () => void } | null>(null);

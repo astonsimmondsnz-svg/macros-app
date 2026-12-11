@@ -7,6 +7,7 @@ import { useShort } from './Nutrients';
 import CopyMeals, { copyTo } from '../ui/CopyMeals';
 import FoodSheet, { entryFood } from '../ui/FoodSheet';
 import { cx, g1, go, n0, Note, Num, Sheet, toast } from '../ui/kit';
+import { isTeen } from '../lib/plan';
 import MacroRings from '../ui/MacroRings';
 import Nudges from '../ui/Nudges';
 
@@ -58,7 +59,7 @@ export default function Today({ profile, q }: { profile: Profile; q: URLSearchPa
           <div className="text-sm text-white/90">See what changed and update your targets →</div>
         </button>
       )}
-      <Nudges show={date === today} gym={gym} />
+      <Nudges show={date === today} gym={gym} teen={isTeen(profile)} />
       <MacroRings totals={sum(entries)} goals={goals} left={left} onToggle={() => setLeft(!left)} />
 
       <div className="mt-3 flex items-center gap-1 rounded-2xl border border-surface-border bg-surface pl-4 pr-1 shadow-sm">

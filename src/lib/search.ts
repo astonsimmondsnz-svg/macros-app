@@ -20,17 +20,18 @@ const ALIASES: Record<string, string[]> = {
   flatwhite: ['latte'], spud: ['potato'], steak: ['steak'], oats: ['oatmeal', 'oats'], omelette: ['omelet'],
   hummus: ['hummus'], houmous: ['hummus'], burger: ['hamburger', 'cheeseburger'], pasta: ['pasta'], chook: ['chicken'],
   sultana: ['raisins'], sultanas: ['raisins'], mayo: ['mayonnaise'], coke: ['cola'], toast: ['bread toasted'],
-  fries: ['french fries'], oj: ['orange juice'], pb: ['peanut butter'], tuna: ['tuna'], weetbix: ['weet-bix', 'weet bix'],
+  fries: ['french fries'], oj: ['orange juice'], pb: ['peanut butter'], tuna: ['tuna'], weetbix: ['weet-bix', 'weet bix'], tinned: ['canned', 'from canned'], cooked: ['baked', 'boiled'],
 };
 /** Whole phrases that mean something different from their words. */
 const PHRASES: [RegExp, string][] = [
   [/\bflat whites?\b/, 'latte'], [/\bspag(hetti)? bol(ognese)?\b/, 'spaghetti meat sauce'], [/\bbolognese\b/, 'spaghetti meat sauce'],
   [/^(hot )?(fries|chips)$/, 'potato french fries'], [/^(beef )?mince$/, 'beef ground'], [/^salmon( fillet)?$/, 'fish salmon'], [/^tuna$/, 'fish tuna'], [/^(tinned|canned) tuna$/, 'fish tuna canned'], [/\bfish (and|n|&) chips\b/, 'fish battered fried'], [/\bsweet chilli\b/, 'sweet chili'],
-  [/\bmashed? (potatoe?s?)?\b/, 'potato mashed'], [/\bhash browns?\b/, 'hash brown'], [/\blong black\b/, 'coffee brewed'],
+  [/^(black )?tea$/, 'tea hot leaf black'], [/\btea with milk\b/, 'tea hot with milk'], [/^(plain |white |all purpose )?flour$/, 'wheat flour white all purpose'], [/^(cooked lentils|lentils cooked|boiled lentils|lentils boiled)$/, 'lentils from dried no added fat'], [/^(cooked chick ?peas|chick ?peas cooked)$/, 'chickpeas from dried no added fat'],
+  [/\b(2|two|instant) ?min(ute)? noodles?\b/, 'soup ramen noodles'], [/\binstant noodles?\b/, 'soup ramen noodles'], [/\bmashed? (potatoe?s?)?\b/, 'potato mashed'], [/\bhash browns?\b/, 'hash brown'], [/\blong black\b/, 'coffee brewed'],
 ];
 const STOP = new Set(['a', 'an', 'the', 'of', 'with', 'and', 'in', 'some', 'my', 'g', 'grams', 'x', '&']);
 /** Forms people rarely mean unless they say so. */
-const UNUSUAL = /groundhog|meatless|lomi|cured|smoked|coated|rotisserie|nonalcoholic|dehydrated|powder|dried|babyfood|canned|frozen|substitute|imitation|reduced sodium|low sodium|unprepared|dry mix|condensed|fast food|restaurant|school|pudding|for use on|raw yolk|overripe|uncooked|unenriched|separable|variety meats|by-products/i;
+const UNUSUAL = /groundhog|meatless|lomi|cured|smoked|coated|rotisserie|nonalcoholic|dehydrated|powder|dried|babyfood|canned|frozen|substitute|imitation|sprouted|reduced sodium|low sodium|unprepared|dry mix|condensed|fast food|restaurant|school|pudding|for use on|raw yolk|overripe|uncooked|unenriched|separable|variety meats|by-products/i;
 
 export const fold = (s: string) =>
   s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/['’]/g, '').replace(/[^a-z0-9%]+/g, ' ').trim();
@@ -60,7 +61,8 @@ export class FoodIndex {
   add(foods: Food[]) {
     for (const food of foods) {
       const n = this.docs.length;
-      const ws = words(`${food.name} ${food.brand ?? ''}`);
+      // "Baked, from raw" is cooked food, so typing "raw" shouldn't find it.
+      const ws = words(`${food.name.replace(/, from (raw|pre-cooked)/g, '')} ${food.brand ?? ''}`);
       this.docs.push({ food, words: ws, head: words(food.name.split(',')[0]), generic: food.source === 'usda' });
       for (const key of new Set(ws.map((w) => w.slice(0, 2)))) {
         const list = this.byPrefix.get(key);

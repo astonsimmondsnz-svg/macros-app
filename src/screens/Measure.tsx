@@ -4,7 +4,7 @@ import { dateKey, niceDate } from '../lib/dates';
 import { db, saveBody, SITES, type Measure, type Profile, type Site } from '../lib/db';
 import { isTeen, waistFat } from '../lib/plan';
 import Chart from '../ui/Chart';
-import { cx, Header, Note, Num, Sheet, toast } from '../ui/kit';
+import { cx, Header, Note, Num, Sheet, signed, toast } from '../ui/kit';
 
 const NAME: Record<Site, string> = { waist: 'Waist', hips: 'Hips', chest: 'Chest', arm: 'Upper arm', thigh: 'Thigh', calf: 'Calf', neck: 'Neck' };
 const HOW: Record<Site, string> = {
@@ -29,7 +29,7 @@ export default function MeasureScreen({ profile }: { profile: Profile }) {
           <p className="mt-3 text-sm">Your waist is <b>{Math.round(ratio * 100)}%</b> of your height. {ratio < 0.5 ? 'Health guides suggest keeping it under 50%, and you are.' : 'Health guides suggest keeping it under 50%.'}</p></section>}
         <section className="card mt-4">
           <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1" role="radiogroup" aria-label="Measurement">{SITES.filter((s) => last(s) || s === 'waist').map((s) => <button key={s} role="radio" aria-checked={site === s} onClick={() => setSite(s)} className={cx('min-h-11 shrink-0 rounded-full border px-4 text-sm', site === s ? 'border-brand-600 bg-brand-50 font-semibold text-brand-700' : 'border-surface-border')}>{NAME[s]}</button>)}</div>
-          {series.length ? <><div className="mt-3 text-3xl font-semibold tabular-nums">{series.at(-1)![site]} <span className="text-base font-normal text-ink-muted">cm{series.length > 1 && `, ${(series.at(-1)![site]! - series[0][site]!).toFixed(1).replace(/^(?=\d)/, '+')} since ${niceDate(series[0].date).toLowerCase().replace(/^\w+, /, '')}`}</span></div>
+          {series.length ? <><div className="mt-3 text-3xl font-semibold tabular-nums">{series.at(-1)![site]} <span className="text-base font-normal text-ink-muted">cm{series.length > 1 && `, ${signed(series.at(-1)![site]! - series[0][site]!)} since ${niceDate(series[0].date).replace(/^\w+, /, '')}`}</span></div>
             {series.length > 1 && <Chart label={`${NAME[site]} over time`} dates={series.map((r) => r.date)} fmt={(n) => String(Math.round(n * 10) / 10)} series={[{ name: NAME[site], kind: 'line', area: true, color: 'var(--protein)', values: series.map((r) => r[site]!) }, { name: '', kind: 'dots', color: 'var(--protein)', values: series.map((r) => r[site]!) }]} />}</> : <p className="mt-3 text-sm text-ink-muted">Nothing for this one yet.</p>}
         </section>
         <section className="mt-4 overflow-hidden rounded-3xl border border-surface-border bg-surface shadow-sm"><h2 className="eyebrow px-4 pt-4 pb-2">History</h2>{[...rows].reverse().slice(0, 40).map((r) => <button key={r.date} onClick={() => open(r.date)} className="flex min-h-12 w-full gap-3 border-t border-surface-border px-4 py-3 text-left text-sm active:bg-surface-alt"><span className="w-24 shrink-0 text-ink-muted">{niceDate(r.date)}</span><span className="tabular-nums">{SITES.filter((s) => r[s]).map((s) => `${NAME[s]} ${r[s]}`).join(', ')}</span></button>)}</section>

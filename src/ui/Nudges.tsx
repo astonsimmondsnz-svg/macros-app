@@ -19,7 +19,7 @@ export const markSeen = () => localStorage.setItem('news', String(VERSION));
 const DAY = 864e5, ago = (key: string) => (Date.now() - Number(localStorage.getItem(key) ?? 0)) / DAY;
 
 /** Small prompts at the top of Today. At most one shows, and each can be put off. */
-export default function Nudges({ show, gym }: { show: boolean; gym?: Gym }) {
+export default function Nudges({ show, gym, teen }: { show: boolean; gym?: Gym; teen: boolean }) {
   const [tick, setTick] = useState(0), [news, setNews] = useState(false);
   const days = useLiveQuery(async () => (await db.entries.orderBy('date').uniqueKeys()).length, []);
   void tick;
@@ -32,7 +32,7 @@ export default function Nudges({ show, gym }: { show: boolean; gym?: Gym }) {
       {!seen && days > 0 ? <Card title="The app has been updated" text="See what's new in about a minute." yes="Show me" onYes={() => setNews(true)} onNo={() => { markSeen(); again(); }} />
         : backup && <Card title="Save a backup?" text="Everything you've logged is only on this phone. If it's lost or wiped, a backup file brings it back." yes="Save backup" onYes={() => void saveBackup().then(again)} onNo={() => { localStorage.setItem('backupLater', String(Date.now())); again(); }} />}
       {news && <Sheet title="What's new" onClose={() => { markSeen(); setNews(false); }} action={<button className="btn w-full" onClick={() => { markSeen(); setNews(false); }}>Got it</button>}>
-        {NEWS.map(([t, d, to]) => { const body = <><span className="block font-medium">{t}</span><span className="block text-sm text-ink-muted">{d}</span></>; return to ? <button key={t} onClick={() => { markSeen(); go(to); }} className="flex w-full items-center gap-3 border-b border-surface-border py-3 text-left"><span className="flex-1">{body}</span><span aria-hidden className="text-ink-muted">›</span></button> : <div key={t} className="border-b border-surface-border py-3">{body}</div>; })}
+        {NEWS.filter(([, , to]) => !teen || to !== '/measure').map(([t, d, to]) => { const body = <><span className="block font-medium">{t}</span><span className="block text-sm text-ink-muted">{d}</span></>; return to ? <button key={t} onClick={() => { markSeen(); go(to); }} className="flex w-full items-center gap-3 border-b border-surface-border py-3 text-left"><span className="flex-1">{body}</span><span aria-hidden className="text-ink-muted">›</span></button> : <div key={t} className="border-b border-surface-border py-3">{body}</div>; })}
       </Sheet>}
     </>
   );

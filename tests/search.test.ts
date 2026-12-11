@@ -22,6 +22,7 @@ const CASES: [string, RegExp, number, number][] = [
   ['coffee', /coffee/i, 0, 60], ['flat white', /flat white|latte/i, 25, 90], ['beer', /beer/i, 25, 60], ['chocolate', /chocolate/i, 350, 620], ['ice cream', /ice cream/i, 120, 300],
   ['honey', /^honey/i, 280, 340], ['bacon', /bacon/i, 200, 600], ['sushi', /sushi/i, 80, 220], ['lentils', /lentil/i, 80, 360], ['tofu', /tofu/i, 50, 280],
   ['bananna', /banana/i, 80, 105], ['brocoli', /broccoli/i, 25, 80], ['avacado', /avocado/i, 130, 220], ['kiwifruit', /kiwi/i, 45, 80],
+  ['lentils cooked', /^lentils(?!.*sprout)/i, 110, 170], ['raw chicken breast', /breast.*, raw$/i, 100, 130], ['raw chicken thigh', /thigh.*, raw$/i, 110, 230], ['cooked chicken thigh', /thigh.*(baked|cooked)/i, 150, 290], ['tinned chickpeas', /chickpeas/i, 90, 200], ['two minute noodles', /noodle/i, 50, 480], ['tea', /^tea, hot/i, 0, 5], ['flour', /flour/i, 340, 370],
 ];
 describe('common foods: right answer in the top 3', () => {
   for (const [q, re, lo, hi] of CASES)

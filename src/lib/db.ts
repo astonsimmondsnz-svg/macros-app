@@ -212,7 +212,7 @@ export async function saveBackup() {
   setTimeout(() => URL.revokeObjectURL(a.href), 10000);
   localStorage.setItem('backup', String(Date.now()));
 }
-/** Looks at every row before anything is replaced, so a damaged or tampered file can't break the app or wipe good data. */
+/** Looks at every row before anything is replaced, so a damaged or tampered file can't break the app or wipe good data. A few bad rows are left out rather than losing the rest. */
 const num = (v: unknown) => typeof v === 'number' && Number.isFinite(v), text = (v: unknown) => typeof v === 'string', day = (v: unknown) => text(v) && /^\d{4}-\d\d-\d\d$/.test(v as string);
 const food = (v: any) => !!v && num(v.kcal) && num(v.protein) && num(v.carbs) && num(v.fat);
 const item = (v: any) => !!v && text(v.name) && num(v.grams) && food(v.per100) && (v.micro == null || Array.isArray(v.micro));
@@ -223,24 +223,26 @@ const CHECK: Record<(typeof TABLES)[number], (r: any) => boolean> = {
   routines: (r) => text(r.name) && Array.isArray(r.items), workouts: (r) => day(r.date) && num(r.start) && Array.isArray(r.items) && r.items.every((i: any) => text(i.ex) && Array.isArray(i.sets) && i.scheme && i.target),
   exercises: (r) => text(r.id) && text(r.name) && Array.isArray(r.main) && Array.isArray(r.also), exprefs: (r) => text(r.id), measures: (r) => day(r.date),
 };
-export async function importBackup(text: string) {
+export async function importBackup(text: string): Promise<{ leftOut: number }> {
   let data: any;
   try { data = JSON.parse(text); } catch { data = null; }
   const needs = data?.version === 2 ? FOOD_TABLES : data?.version === 3 ? [...FOOD_TABLES, ...GYM_TABLES] : TABLES;
   if (data?.app !== 'macros' || ![2, 3, 4].includes(data.version) || !needs.every((t) => Array.isArray(data[t]))) throw new Error(data?.app === 'macros' && data.version > 4 ? 'This backup is from a newer version of the app. Update the app first.' : 'This is not a Macros backup file.');
   // Older backups leave whatever they don't know about alone, such as workouts.
   const tables = TABLES.filter((t) => Array.isArray(data[t]));
-  for (const t of tables) if (!data[t].every((r: any) => r && typeof r === 'object' && CHECK[t](r))) throw new Error('This backup file is damaged, so nothing was changed.');
-  const me = data.kv.find((r: any) => r.key === 'profile')?.value;
+  const fine = Object.fromEntries(tables.map((t) => [t, data[t].filter((r: any) => r && typeof r === 'object' && CHECK[t](r))])), count = (d: any) => tables.reduce((s, t) => s + d[t].length, 0), leftOut = count(data) - count(fine);
+  if (leftOut > count(data) * 0.1) throw new Error('This backup file is damaged, so nothing was changed.');
+  const me = fine.kv.find((r: any) => r.key === 'profile')?.value;
   if (!me || !num(me.age) || !num(me.heightCm) || !num(me.startKg) || !['male', 'female'].includes(me.sex) || !me.goal || !me.program || !day(me.startDate) || !day(me.lastCheckIn)) throw new Error('This backup file is damaged, so nothing was changed.');
   const key = (await getProfile())?.aiKey;
   delete me.aiKey;
   await db.transaction('rw', tables.map((t) => db.table(t)), async () => {
     for (const t of tables) {
       await db.table(t).clear();
-      await db.table(t).bulkAdd(data[t]);
+      await db.table(t).bulkAdd(fine[t]);
     }
   });
   const p = await getProfile();
   if (p && key && keyAllowed(key, isTeen(p))) await saveProfile({ ...p, aiKey: key });
+  return { leftOut };
 }

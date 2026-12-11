@@ -7,7 +7,7 @@ export interface Series { color: string; kind: 'line' | 'dots' | 'bars' | 'band'
 export function ticksFor(lo: number, hi: number, want = 3): number[] {
   const raw = (hi - lo || 1) / want, unit = 10 ** Math.floor(Math.log10(raw)), step = [1, 2, 2.5, 5, 10].map((m) => m * unit).find((s) => s >= raw * 0.999) ?? raw;
   const out: number[] = [];
-  for (let t = Math.ceil(lo / step - 1e-9) * step; t <= hi + step * 1e-6; t += step) out.push(Math.round(t * 1e6) / 1e6);
+  for (let t = Math.ceil(lo / step - 1e-9) * step; t <= hi + step * 1e-6; t += step) out.push(Math.round(t * 1e6) / 1e6 || 0);
   return out;
 }
 export default function Chart({ dates, series, fmt, zero, height = 170, label, hint = 'Tap the chart for details', when = niceDate }: { dates: string[]; series: Series[]; fmt: (n: number) => string; zero?: boolean; height?: number; label: string; hint?: string; when?: (d: string) => string }) {

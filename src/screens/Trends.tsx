@@ -7,7 +7,7 @@ import { forecast } from '../lib/insights';
 import { setsIn, useGym, weekStart } from '../lib/gym';
 import { isTeen } from '../lib/plan';
 import Chart from '../ui/Chart';
-import { COLORS, cx, go, Header, n0, Tabs } from '../ui/kit';
+import { COLORS, cx, go, Header, n0, Tabs, signed } from '../ui/kit';
 
 export default function Trends({ profile }: { profile: Profile }) {
   const [range, setRange] = useState(30);
@@ -46,7 +46,7 @@ export default function Trends({ profile }: { profile: Profile }) {
       </section>
       <section className="card mt-4">
         <h2 className="eyebrow">Weight</h2>
-        <div className="text-3xl font-semibold tabular-nums">{(now?.trendKg ?? profile.startKg).toFixed(1)} <span className="text-base font-normal text-ink-muted">kg trend{perWeek !== null && `, ${perWeek > 0 ? '+' : ''}${perWeek.toFixed(2)} kg a week`}</span></div>
+        <div className="text-3xl font-semibold tabular-nums">{(now?.trendKg ?? profile.startKg).toFixed(1)} <span className="text-base font-normal text-ink-muted">kg trend{perWeek !== null && `, ${signed(perWeek, 2)} kg a week`}</span></div>
         <Chart label="Scale weight and weight trend" dates={dates} fmt={(n) => n.toFixed(1)} series={[{ name: 'Scale', kind: 'dots', color: 'var(--dot)', values: dates.map((d) => w.get(d) ?? null) }, { name: 'Trend', kind: 'line', color: 'var(--protein)', area: true, values: trend }]} />
         <p className="mt-1 text-xs text-ink-muted">Dots are weigh-ins. The line ignores day-to-day water swings.</p>
         {goalLine && <div className="mt-3 rounded-2xl bg-brand-50 p-3 text-sm text-good">{goalLine}</div>}
@@ -77,13 +77,13 @@ function Week({ a, profile }: { a: Analysis; profile: Profile }) {
   const cells: [string, string, string][] = [
     ['Calories a day', now.kcal === null ? '–' : n0(now.kcal), now.target ? `target ${n0(now.target)}` : was.kcal ? `last week ${n0(was.kcal)}` : ''],
     ['Protein reached', now.logged ? `${now.protein} of ${now.logged}` : '–', 'days'],
-    ['Weight trend', now.kg === null ? '–' : `${now.kg > 0 ? '+' : now.kg < 0 ? '−' : ''}${Math.abs(now.kg).toFixed(1)} kg`, was.kg === null ? '' : `week before ${was.kg > 0 ? '+' : was.kg < 0 ? '−' : ''}${Math.abs(was.kg).toFixed(1)}`],
+    ['Weight trend', now.kg === null ? '–' : `${signed(now.kg)} kg`, was.kg === null ? '' : `week before ${signed(was.kg)}`],
     ['Workouts', String(now.workouts), now.sets ? `${now.sets} sets` : `week before ${was.workouts}`],
   ];
   return (
     <section className="card" aria-label="Your week">
       <div className="flex items-center"><h2 className="eyebrow flex-1">{back === 0 ? 'This week' : back === 1 ? 'Last week' : `Week of ${niceDate(from).replace(/^\w+,? (?=\d)/, '')}`}</h2><button aria-label="Week before" className="h-11 w-11 text-2xl text-ink-muted" onClick={() => setBack(back + 1)}>‹</button><button aria-label="Week after" disabled={!back} className="h-11 w-11 text-2xl text-ink-muted disabled:opacity-20" onClick={() => setBack(back - 1)}>›</button></div>
-      <div className="grid grid-cols-2 gap-2">{cells.map(([t, v, d]) => <div key={t} className="rounded-2xl bg-surface-alt p-3"><div className="text-xs text-ink-muted">{t}</div><div className="text-xl font-semibold tabular-nums">{v}</div><div className="min-h-4 text-xs tabular-nums text-ink-muted">{d}</div></div>)}</div>
+      <div className="grid grid-cols-2 gap-2">{cells.map(([t, v, d]) => <div key={t} className="rounded-2xl bg-surface-sunk p-3"><div className="text-xs text-ink-muted">{t}</div><div className="text-xl font-semibold tabular-nums">{v}</div><div className="min-h-4 text-xs tabular-nums text-ink-muted">{d}</div></div>)}</div>
       <h3 className="eyebrow mt-4 mb-2">Last five weeks</h3>
       <div className="grid grid-cols-7 gap-1.5 text-center text-xs">
         {['M', 'T', 'W', 'T', 'F', 'S', 'S'].map((d, i) => <span key={i} className="text-ink-muted" aria-hidden>{d}</span>)}

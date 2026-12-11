@@ -47,7 +47,7 @@ export function rank(choices: Choice[], left: Macros, goal: Macros, low: Low[], 
     const why: string[] = [];
     if (c.protein >= 10 && left.protein > goal.protein * 0.1) why.push(`${Math.round(c.protein)} g protein`);
     for (const h of helps.slice(0, 2)) why.push(`${Math.min(999, Math.round(h.part * 100))}% of your ${h.l.name.toLowerCase().replace(/vitamin (\w)/, (_, x) => `vitamin ${x.toUpperCase()}`)}`);
-    if (!why.length) why.push(`${Math.round(c.kcal)} kcal`);
+    if (!why.length) why.push(c.carbs * 4 >= c.fat * 9 ? `${Math.round(c.carbs)} g carbs` : `${Math.round(c.fat)} g fat`);
     // Judged by how much good it does for its calories, or the biggest helping would always win.
     const size = Math.max(0.06, c.kcal / Math.max(goal.kcal, 1)) ** 0.75;
     return [{ c, score: (closer + extra * 0.35) / size + (c.mine ? 0.1 : 0), why, fills: extra / size }];
@@ -57,9 +57,9 @@ export function rank(choices: Choice[], left: Macros, goal: Macros, low: Low[], 
     return all.findIndex((x) => kind(x) === kind(i)) === n;
   });
 }
-/** A list of `n` with some variety: while you're low in something, every third idea is the best food for that, or protein foods would fill the whole list. */
+/** A list of `n` with some variety, or protein foods would fill it. Every third idea is the best food for what you've been low in, or else the best one that isn't mostly protein. */
 export function vary(ideas: Idea[], n: number): Idea[] {
-  const out: Idea[] = [], rest = [...ideas], fillers = ideas.filter((i) => i.fills > 0).sort((a, b) => b.fills - a.fills);
+  const out: Idea[] = [], rest = [...ideas], low = ideas.filter((i) => i.fills > 0).sort((a, b) => b.fills - a.fills), fillers = low.length ? low : ideas.filter((i) => i.c.protein * 4 < i.c.kcal * 0.25);
   while (out.length < n && rest.length) {
     const next = (out.length % 3 === 2 && fillers.find((f) => rest.includes(f))) || rest[0];
     out.push(next); rest.splice(rest.indexOf(next), 1);
