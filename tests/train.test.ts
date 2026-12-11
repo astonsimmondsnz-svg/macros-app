@@ -152,6 +152,11 @@ describe('plan builder', () => {
       }
     }
   });
+  it('keeps the extra exercises out of plans when there is an ordinary one', () => {
+    for (const a of AIMS) for (const days of [3, 6]) expect(of({ days, aims: [a.v], minutes: 75 }).flatMap((d) => d.items).filter((i) => by(i.ex).more).map((i) => i.ex)).toEqual([]);
+    expect(of({ gear: ['ezbar'], minutes: 75 }).flatMap((d) => d.items.map((i) => i.ex))).toContain('ez-bar-curl');
+    expect(fits(ex('Reverse-grip EZ bar curl'), ['barbell'])).toBe(false);
+  });
   it('never asks for a rack, bench or barbell you did not tick', () => {
     const ids = (gear: Gear[]) => of({ days: 6, minutes: 75, gear }).flatMap((d) => d.items.map((i) => i.ex));
     expect(ids(['barbell'])).not.toContain('back-squat'); expect(ids(['barbell'])).not.toContain('bench-press'); expect(ids(['barbell'])).toContain('romanian-deadlift');

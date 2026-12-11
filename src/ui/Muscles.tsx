@@ -1,13 +1,13 @@
 import { useState } from 'react';
 import { addDays, dateKey } from '../lib/dates';
-import { NOT_SETS, PART_NAME, PARTS, partSets, partsOf, readyText, recovery, setShade, shade, TIRED, type Part, type Tired } from '../lib/body';
+import { NOT_SETS, PART_NAME, PARTS, partSets, partsOf, readyText, recovery, setShade, shade, TIRED, type Feeling, type Part, type Tired } from '../lib/body';
 import { MUSCLES } from '../lib/exercises';
-import { paceOf, tiredNow, weekStart, weekVolume, workIn, type Gym } from '../lib/gym';
+import { paceOf, saidNow, sayFeel, sinceWork, tiredNow, weekStart, weekVolume, workIn, type Gym } from '../lib/gym';
 import type { Workout } from '../lib/db';
 import BodyMap, { COOL, HEAT, Scale } from './BodyMap';
 import Chart from './Chart';
 import { cap } from './ExercisePicker';
-import { go, g1, Sheet, Tabs } from './kit';
+import { cx, go, g1, Sheet, Tabs, toast } from './kit';
 
 /** ACSM's 2026 guidance is around 10 sets a muscle each week. */
 const GOOD = 10;
@@ -16,10 +16,12 @@ const GOOD = 10;
 export default function Muscles({ gym }: { gym: Gym }) {
   const [view, setView] = useState<'tired' | 'sets'>('tired');
   const [part, setPart] = useState<Part | null>(null);
+  const [asking, setAsking] = useState(false);
   const all = gym.active ? [...gym.done, gym.active] : gym.done, from = weekStart();
   const now = new Date(), tired = tiredNow(gym, all, now.getTime());
   const sets = partSets(workIn(gym, all.filter((w) => w.date >= from)));
   const still = PARTS.filter((p) => shade(tired[p].loss) > 0).sort((a, b) => tired[b].hours - tired[a].hours);
+  const since = sinceWork(gym), canSay = PARTS.filter((p) => { const h = since.get(p); return h !== undefined && h >= 12 && h <= 24 * 7; });
   const thisWeek = gym.done.filter((w) => w.date >= from).length;
   return (
     <section className="card mt-4" aria-label="Your muscles">
@@ -35,21 +37,31 @@ export default function Muscles({ gym }: { gym: Gym }) {
         <>
           {still.length ? <ul className="mt-3 divide-y divide-surface-border">{still.map((p) => <li key={p}><button onClick={() => setPart(p)} className="flex min-h-11 w-full items-center gap-3 text-left text-sm"><span aria-hidden className="h-3 w-3 rounded-sm" style={{ background: HEAT[shade(tired[p].loss)] }} /><span className="flex-1 font-medium">{PART_NAME[p]}</span><span className="text-ink-muted">{readyText(tired[p], now)}</span></button></li>)}</ul>
             : <p className="mt-3 text-center text-sm">{all.length ? 'Everything should be recovered.' : 'This fills in after your first workout.'}</p>}
+          {canSay.length > 0 && <button className="btn2 mt-3 w-full" onClick={() => setAsking(true)}>How do your muscles feel?</button>}
           <HowItWorks gym={gym} />
         </>
       ) : <Volume gym={gym} from={from} />}
-      {part && <PartSheet gym={gym} part={part} tired={tired[part]} now={now} sets={sets[part]} onClose={() => setPart(null)} />}
+      {part && <PartSheet gym={gym} part={part} tired={tired[part]} now={now} sets={sets[part]} since={since.get(part)} onClose={() => setPart(null)} />}
+      {asking && <Sheet title="How do your muscles feel?" onClose={() => setAsking(false)} action={<button className="btn w-full" onClick={() => { setAsking(false); if (canSay.some((p) => saidNow(gym, p))) toast('Thanks, the map is updated'); }}>Done</button>}>
+        <p className="text-sm text-ink-muted">Answer for any you like. It fixes the map now, and teaches the app how fast you recover.</p>
+        {canSay.map((p) => <div key={p} className="mt-4"><div className="mb-1.5 text-sm font-medium">{PART_NAME[p]}</div><Feels gym={gym} part={p} /></div>)}
+      </Sheet>}
     </section>
   );
 }
+const FEELS: { v: Feeling; t: string }[] = [{ v: 'fresh', t: 'Feels fresh' }, { v: 'bit', t: 'A bit tired' }, { v: 'sore', t: 'Still sore' }];
+function Feels({ gym, part }: { gym: Gym; part: Part }) {
+  const said = saidNow(gym, part);
+  return <div role="group" aria-label={`How ${PART_NAME[part].toLowerCase()} feels`} className="grid grid-cols-3 gap-2">{FEELS.map((f) => <button key={f.v} aria-pressed={said === f.v} onClick={() => void sayFeel(part, f.v)} className={cx('min-h-11 rounded-xl border px-1 text-sm', said === f.v ? 'border-brand-600 bg-brand-50 font-semibold text-brand-700' : 'border-surface-border bg-white')}>{f.t}</button>)}</div>;
+}
 function HowItWorks({ gym }: { gym: Gym }) {
-  const p = paceOf(gym), by = Math.round(Math.abs(p.pace - 1) * 100);
+  const p = paceOf(gym), from = [p.lifts && `${p.lifts} of your lifts`, p.feels && `${p.feels} ${p.feels === 1 ? 'answer' : 'answers'} about how you felt`].filter(Boolean).join(' and '), by = Math.round(Math.abs(p.pace - 1) * 100);
   return (
     <>
-      <p className="mt-2 text-sm">{p.own ? `Going by ${p.lifts} of your own lifts, you recover about ${by}% ${p.pace > 1 ? 'slower' : 'faster'} than people in the studies, so your times are adjusted.` : p.lifts ? 'These times use the average from studies. Your own lifts don\'t show a clear difference yet, and the app keeps checking.' : 'These times use the average from studies. After a couple of months of lifting, the app checks whether you recover faster or slower than that.'}</p>
+      <p className="mt-2 text-sm">{p.own ? `Going by ${from}, you recover about ${by}% ${p.pace > 1 ? 'slower' : 'faster'} than people in the studies, so your times are adjusted.` : from ? `These times are mostly the average from studies. The app has ${from} to go on so far, which isn't a clear difference yet.` : 'These times use the average from studies. Say how your muscles feel the day after a workout or later, and the app learns if you recover faster or slower.'}</p>
       <details className="mt-1 text-xs text-ink-muted"><summary className="flex min-h-11 cursor-pointer items-center underline">How this works</summary>
         <p>Researchers tested people's strength before a workout and again hours and days after. Most of the drop goes within hours. The rest takes days, and lasts longer after more sets, sets closer to your limit, and leg work. A muscle shows as ready once about 3% or less is probably missing.</p>
-        <p className="mt-2">The studies were small, mostly men, and only tested legs, chest and arms, so other muscles borrow the upper body figures. Sleep and food matter too. If a muscle is still sore or weak, trust that over the colours.</p>
+        <p className="mt-2">The studies were small, mostly men, and only tested legs, chest and arms, so other muscles borrow the upper body figures. Sleep and food matter too. If a muscle is still sore or weak, say so and the map follows you, not the studies.</p>
         <p className="mt-2 pb-1">Based on {SOURCES.map(([n, u], i) => <span key={u}>{i > 0 && ', '}<a className="underline" href={u} target="_blank" rel="noreferrer">{n}</a></span>)}.</p>
       </details>
     </>
@@ -73,7 +85,7 @@ function Volume({ gym, from }: { gym: Gym; from: string }) {
     </>
   );
 }
-function PartSheet({ gym, part, tired, now, sets, onClose }: { gym: Gym; part: Part; tired: Tired; now: Date; sets: number; onClose: () => void }) {
+function PartSheet({ gym, part, tired, now, sets, since, onClose }: { gym: Gym; part: Part; tired: Tired; now: Date; sets: number; since?: number; onClose: () => void }) {
   const weeks = Array.from({ length: 10 }, (_, i) => addDays(weekStart(), (i - 9) * 7));
   const perWeek = weeks.map((from) => partSets(workIn(gym, gym.done.filter((w) => w.date >= from && w.date < addDays(from, 7))))[part]);
   const recent = [...new Map([...gym.done].reverse().flatMap((w) => workIn(gym, [w])).filter((x) => partsOf(x.e)[part]).map((x) => [x.e.id, x.e])).values()].slice(0, 6);
@@ -84,6 +96,7 @@ function PartSheet({ gym, part, tired, now, sets, onClose }: { gym: Gym; part: P
         <div className="rounded-2xl bg-surface-alt p-3"><div className="flex items-center justify-center gap-2 font-semibold"><span aria-hidden className="h-3 w-3 rounded-sm" style={{ background: HEAT[s] }} />{TIRED[s]}</div><div className="text-xs text-ink-muted">{s ? `${readyText(tired, now)}, about ${Math.round(tired.loss)}% of its strength still missing` : 'Train it whenever you like'}</div></div>
         <div className="rounded-2xl bg-surface-alt p-3"><div className="font-semibold tabular-nums">{g1(sets)} sets</div><div className="text-xs text-ink-muted">this week</div></div>
       </div>
+      {since !== undefined && <><h3 className="eyebrow mt-4">How does it feel now?</h3>{since < 12 ? <p className="mt-1 text-sm text-ink-muted">You trained it in the last few hours. Ask yourself tomorrow, once the workout itself has worn off.</p> : <div className="mt-2"><Feels gym={gym} part={part} /></div>}</>}
       <h3 className="eyebrow mt-4">Sets each week</h3>
       {perWeek.some(Boolean) ? <Chart zero label={`Sets a week for ${PART_NAME[part]}`} dates={weeks} fmt={g1} height={150} series={[{ name: 'Week of, sets', kind: 'bars', color: '#1d4ed8', values: perWeek }]} /> : <p className="mt-1 text-sm text-ink-muted">Nothing in the last 10 weeks.</p>}
       {recent.length > 0 && <><h3 className="eyebrow mt-4">What you did for it</h3>{recent.map((e) => <button key={e.id} onClick={() => go(`/exercise?id=${encodeURIComponent(e.id)}`)} className="flex min-h-11 w-full items-center border-b border-surface-border text-left text-sm"><span className="flex-1 font-medium">{e.name}</span><span className="text-xs text-ink-muted">{NOT_SETS.has(e.pattern ?? '') ? 'cardio or speed' : partsOf(e)[part] === 1 ? 'main muscle' : 'helps'}</span></button>)}</>}

@@ -1,12 +1,12 @@
 import { useEffect, useState } from 'react';
 import { db, type Profile, type Workout, type WorkoutItem } from '../lib/db';
-import { niceDate } from '../lib/dates';
+import { dateKey, niceDate } from '../lib/dates';
 import { KIND, type Exercise } from '../lib/exercises';
-import { change, exOf, finishWorkout, makeItem, pastOf, records, setsIn, stepOf, useGym, type Gym } from '../lib/gym';
+import { change, setTimes, lengthOf, type When, exOf, finishWorkout, makeItem, pastOf, records, setsIn, stepOf, useGym, type Gym } from '../lib/gym';
 import { isTeen } from '../lib/plan';
 import { adjustReps, noReps, plates, retune, warmUp } from '../lib/train';
 import ExercisePicker from '../ui/ExercisePicker';
-import { cx, go, Header, n0, Num, Sheet, toast } from '../ui/kit';
+import { Choice, cx, go, Header, n0, Num, Sheet, toast } from '../ui/kit';
 import { WorkoutMap } from '../ui/Muscles';
 import { setText } from './Exercise';
 
@@ -33,6 +33,7 @@ export default function WorkoutScreen({ q, profile }: { q: URLSearchParams; prof
   const [menu, setMenu] = useState<number | null>(null);
   const [pick, setPick] = useState<'add' | number | null>(null);
   const [ending, setEnding] = useState(false);
+  const [moving, setMoving] = useState(false);
   const id = Number(q.get('id'));
   const w = gym && (id ? [...gym.done, gym.active].find((x) => x?.id === id) : gym.active);
   const live = !!w && !w.end;
@@ -72,14 +73,14 @@ export default function WorkoutScreen({ q, profile }: { q: URLSearchParams; prof
     });
   };
   const planned = w.items.reduce((n, i) => n + i.sets.length, 0), done = setsIn(w);
-  const finish = async () => { setEnding(false); startRest(null); await finishWorkout(w.id!); go(`/workout?id=${w.id}`, true); scrollTo(0, 0); };
+  const finish = async (when?: When) => { setEnding(false); startRest(null); await finishWorkout(w.id!, when); go(`/workout?id=${w.id}`, true); scrollTo(0, 0); };
   const discard = async () => { if (confirm(live ? 'Throw away this workout? Nothing from it will be saved.' : 'Delete this workout? This cannot be undone.')) { startRest(null); await db.workouts.delete(w.id!); go('/train', true); } };
   const m = menu === null ? undefined : w.items[menu];
 
   return (
     <div className={live ? 'pb-28' : ''}>
       <Header back title={w.name} right={live ? <button className={cx(done ? 'btn' : 'btn2', '!py-2.5')} onClick={() => (done ? setEnding(true) : discard())}>{done ? 'Finish' : 'Cancel'}</button> : <span className="text-sm text-ink-muted">{niceDate(w.date)}</span>} />
-      {!live && <Summary gym={gym} w={w} />}
+      {!live && <Summary gym={gym} w={w} onWhen={() => setMoving(true)} />}
       {live && <div className="mb-3 flex items-center gap-3 text-sm text-ink-muted"><span className="h-1.5 flex-1 overflow-hidden rounded-full bg-slate-200"><span className="block h-full bg-brand-600" style={{ width: `${planned ? (done / planned) * 100 : 0}%` }} /></span><span className="tabular-nums">{done} of {planned} sets</span></div>}
 
       <div className="space-y-4">
@@ -90,7 +91,8 @@ export default function WorkoutScreen({ q, profile }: { q: URLSearchParams; prof
       <button className="mt-3 min-h-11 w-full text-sm text-red-700" onClick={discard}>{live ? 'Throw away this workout' : 'Delete this workout'}</button>
 
       {live && rest && <RestBar rest={rest} set={startRest} />}
-      {ending && <Sheet title="Finish workout?" onClose={() => setEnding(false)} action={<button className="btn w-full" onClick={finish}>Save workout</button>}><p>{done} sets done.{planned > done && ` The ${planned - done} you didn't tick won't be saved.`}</p></Sheet>}
+      {ending && <WhenSheet w={w} note={`${done} ${done === 1 ? 'set' : 'sets'} done.${planned > done ? ` The ${planned - done} you didn't tick won't be saved.` : ''}`} onClose={() => setEnding(false)} onSave={(when) => void finish(when)} />}
+      {moving && <WhenSheet w={w} onClose={() => setMoving(false)} onSave={(when) => { setMoving(false); if (when) void save((x) => setTimes(x, when)); }} />}
       {m && pick === null && (
         <Sheet title={m.name} onClose={() => setMenu(null)}>
           <div className="grid grid-cols-2 gap-2">
@@ -150,6 +152,27 @@ function Item({ gym, w, item, n, live, asking, tick, ask, save, onMenu }: { gym:
   );
 }
 
+const timeText = (t: number) => new Date(t).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+const forInput = (t: number) => { const d = new Date(t); return `${dateKey(d)}T${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
+/** Asks when a workout was done. With no `note` it only changes the time of one already saved. */
+function WhenSheet({ w, note, onClose, onSave }: { w: Workout; note?: string; onClose: () => void; onSave: (when?: When) => void }) {
+  const [which, setWhich] = useState<'now' | 'then'>(note === undefined ? 'then' : 'now');
+  const [text, setText] = useState(() => forInput(w.end ?? Date.now() - 3600000)), [minutes, setMinutes] = useState<number | null>(() => lengthOf(w));
+  const end = new Date(text).getTime(), late = end > Date.now() + 60000, ok = which === 'now' || (Number.isFinite(end) && !late && !!minutes && minutes >= 1 && minutes <= 600);
+  return (
+    <Sheet title={note === undefined ? 'When did you do this?' : 'Finish workout?'} onClose={onClose} action={<button className="btn w-full" disabled={!ok} onClick={() => onSave(which === 'now' ? undefined : { end: Math.min(end, Date.now()), minutes: Math.round(minutes!) })}>{note === undefined ? 'Save time' : 'Save workout'}</button>}>
+      {note !== undefined && <><p>{note}</p><h3 className="mt-4 mb-2 font-semibold">When did you finish?</h3>
+        <Choice label="When did you finish?" value={which} onChange={setWhich} options={[{ v: 'now', t: 'Just now', d: 'Uses the time you ticked each set' }, { v: 'then', t: 'Earlier', d: 'You trained first and are logging it after' }]} /></>}
+      {which === 'then' && <div className="mt-4 space-y-3">
+        <div className="grid grid-cols-4 gap-2">{[1, 2, 3, 5].map((h) => <button key={h} className="min-h-11 rounded-xl border border-surface-border bg-white text-sm" onClick={() => setText(forInput(Date.now() - h * 3600000))}>{h} h ago</button>)}</div>
+        <label className="block text-xs font-medium text-ink-muted">Finished at<input type="datetime-local" className="field mt-1 text-ink" value={text} max={forInput(Date.now())} onChange={(e) => setText(e.target.value)} /></label>
+        {late && <p role="alert" className="text-sm text-red-700">That time hasn't happened yet.</p>}
+        <Num label="How long it took" unit="min" value={minutes} onChange={setMinutes} />
+        <p className="text-xs text-ink-muted">Your muscle recovery counts from this time.</p>
+      </div>}
+    </Sheet>
+  );
+}
 function RestBar({ rest, set }: { rest: Rest; set: (r: Rest | null) => void }) {
   const [now, setNow] = useState(Date.now);
   const left = Math.ceil((rest.until - now) / 1000);
@@ -167,11 +190,12 @@ function RestBar({ rest, set }: { rest: Rest; set: (r: Rest | null) => void }) {
     </div>
   );
 }
-function Summary({ gym, w }: { gym: Gym; w: Workout }) {
+function Summary({ gym, w, onWhen }: { gym: Gym; w: Workout; onWhen: () => void }) {
   const best = records(gym, w), mins = Math.round((w.end! - w.start) / 60000);
   return (
     <section className="card mb-4">
-      <div className="grid grid-cols-2 gap-2 text-center"><div><div className="text-2xl font-semibold tabular-nums">{setsIn(w)}</div><div className="text-xs text-ink-muted">sets</div></div><div><div className="text-2xl font-semibold tabular-nums">{mins}</div><div className="text-xs text-ink-muted">{mins === 1 ? 'minute' : 'minutes'}</div></div></div>
+      <div className="grid grid-cols-2 gap-2 text-center"><div><div className="text-2xl font-semibold tabular-nums">{setsIn(w)}</div><div className="text-xs text-ink-muted">{setsIn(w) === 1 ? 'set' : 'sets'}</div></div><div><div className="text-2xl font-semibold tabular-nums">{mins}</div><div className="text-xs text-ink-muted">{mins === 1 ? 'minute' : 'minutes'}</div></div></div>
+      <button onClick={onWhen} className="mt-2 flex min-h-11 w-full items-center justify-center gap-2 text-sm text-ink-muted">Finished {niceDate(dateKey(new Date(w.end!)))}, {timeText(w.end!)} <span className="font-medium text-brand-700">Change</span></button>
       <WorkoutMap gym={gym} w={w} />
       {best.length > 0 && <div className="mt-3 rounded-2xl bg-amber-50 p-3 text-sm text-amber-900"><b>Stronger than ever</b>{best.map((b) => <div key={b.name}>{b.name}: about {n0(b.best)} kg, up {((b.best / b.was - 1) * 100).toFixed(1)}%</div>)}</div>}
     </section>

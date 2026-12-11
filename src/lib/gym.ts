@@ -2,16 +2,19 @@
 import { useLiveQuery } from 'dexie-react-hooks';
 import { addDays, dateKey, dayNum, weekday } from './dates';
 import { analyse, db, type Profile, type Routine, type Workout, type WorkoutItem } from './db';
-import { EXERCISES, KIND, type Exercise } from './exercises';
-import { learnPace, recovery, type Pace, type Work } from './body';
+import { ALL_GEAR, EXERCISES, KIND, type Exercise } from './exercises';
+import { learnPace, partsOf, recovery, type Feel, type Feeling, type Pace, type Part, type Work } from './body';
 import { isTeen } from './plan';
-import { bestOf, fitScheme, nextTarget, noReps, schemeFor, type Setup, volume, type Past, type PlanItem } from './train';
+import { bestOf, fitScheme, minutesOf, nextTarget, noReps, schemeFor, type Setup, volume, type Past, type PlanItem } from './train';
 
-export interface Gym { routines: Routine[]; done: Workout[]; active: Workout | null; all: Exercise[]; by: Map<string, Exercise>; steps: Map<string, number>; /** Your last answers in Build my plan. */ setup?: Setup }
+export interface Gym { routines: Routine[]; done: Workout[]; active: Workout | null; all: Exercise[]; by: Map<string, Exercise>; steps: Map<string, number>; /** Your last answers in Build my plan. */ setup?: Setup; feels: Feel[] }
 export async function loadGym(): Promise<Gym> {
-  const [routines, workouts, own, prefs, setup] = await Promise.all([db.routines.orderBy('order').toArray(), db.workouts.orderBy('start').toArray(), db.exercises.toArray(), db.exprefs.toArray(), db.kv.get('setup')]);
+  const [routines, workouts, own, prefs, setup, feels] = await Promise.all([db.routines.orderBy('order').toArray(), db.workouts.orderBy('start').toArray(), db.exercises.toArray(), db.exprefs.toArray(), db.kv.get('setup'), db.kv.get('feels')]);
+  const was: Setup | undefined = setup?.value;
+  // Someone who said they had everything has the things added to the list since, too.
+  const all1 = was && !was.asked && ALL_GEAR.every((g) => g === 'ezbar' || was.gear.includes(g));
   const all = [...own, ...EXERCISES];
-  return { routines, done: workouts.filter((w) => w.end), active: workouts.find((w) => !w.end) ?? null, all, by: new Map(all.map((e) => [e.id, e])), steps: new Map(prefs.map((p) => [p.id, p.step])), setup: setup?.value };
+  return { routines, done: workouts.filter((w) => w.end), active: workouts.find((w) => !w.end) ?? null, all, by: new Map(all.map((e) => [e.id, e])), steps: new Map(prefs.map((p) => [p.id, p.step])), setup: all1 ? { ...was, gear: ALL_GEAR } : was, feels: feels?.value ?? [] };
 }
 export const useGym = () => useLiveQuery(loadGym, []);
 export const stepOf = (g: Gym, e: Exercise) => g.steps.get(e.id) ?? KIND[e.kind].step;
@@ -39,9 +42,25 @@ export async function startWorkout(p: Profile, r?: Routine) {
 export const change = (id: number, f: (w: Workout) => void) => db.workouts.where(':id').equals(id).modify(f);
 
 export const tidyWorkout = (w: Workout) => { w.items = w.items.map((i) => ({ ...i, sets: i.sets.filter((s) => s.done) })).filter((i) => i.sets.length); };
-export async function finishWorkout(id: number) {
+/** For a workout you logged later: when it really ended and how long it took. Sets are spread evenly through it. */
+export interface When { end: number; minutes: number }
+export function setTimes(w: Workout, { end, minutes }: When) {
+  const sets = w.items.flatMap((i) => i.sets.filter((s) => s.done)), length = minutes * 60000;
+  w.end = end;
+  w.start = end - length;
+  w.date = dateKey(new Date(w.start));
+  sets.forEach((s, i) => { s.at = Math.round(w.start + (length * (i + 1)) / sets.length); });
+}
+/** How long it took, or a fair guess if the sets were all ticked in one go. */
+export function lengthOf(w: Workout) {
+  const guess = minutesOf(w.items.map((i) => ({ ...i.scheme, sets: i.sets.filter((s) => s.done).length }))), at = w.items.flatMap((i) => i.sets.flatMap((s) => (s.done && s.at ? [s.at] : [])));
+  const real = Math.round(((w.end ?? Math.max(w.start, ...at)) - w.start) / 60000);
+  return real >= guess / 2 && real <= 240 ? Math.max(5, real) : Math.max(5, Math.round(guess / 5) * 5);
+}
+export async function finishWorkout(id: number, when?: When) {
   await change(id, (w) => {
     tidyWorkout(w);
+    if (when) return setTimes(w, when);
     w.end = Math.max(w.start + 60000, ...w.items.flatMap((i) => i.sets.map((s) => s.at ?? 0)));
   });
   localStorage.removeItem('rest');
@@ -74,15 +93,27 @@ export const workIn = (g: Gym, ws: Workout[]): Work[] => ws.flatMap((w) => w.ite
 let known: { key: string; pace: Pace } | undefined;
 /** How fast you recover next to the studies, from the last six months of lifts. Only worked out again after a new workout. */
 export function paceOf(g: Gym): Pace {
-  const done = g.done.filter((w) => w.date >= addDays(dateKey(), -180)), key = `${done.length}:${done.reduce((t, w) => t + (w.end ?? 0) + setsIn(w), 0)}`;
+  const done = g.done.filter((w) => w.date >= addDays(dateKey(), -180)), key = `${done.length}:${done.reduce((t, w) => t + (w.end ?? 0) + setsIn(w), 0)}:${g.feels.length}:${g.feels.at(-1)?.at}`;
   if (known?.key !== key) {
     const lifts = done.flatMap((w) => w.items.flatMap((i) => {
       const e = exOf(g, i), best = noReps(e) ? null : bestOf(e, { day: 0, bodyKg: w.bodyKg, sets: i.sets, rir: i.scheme.rir });
       return best ? [{ e, at: w.start, best }] : [];
     }));
-    known = { key, pace: learnPace(lifts, workIn(g, done)) };
+    known = { key, pace: learnPace(lifts, workIn(g, done), g.feels) };
   }
   return known.pace;
 }
 /** How tired each muscle is, at your own pace. */
-export const tiredNow = (g: Gym, ws: Workout[], now: number) => recovery(workIn(g, ws.filter((w) => w.date >= addDays(dateKey(), -15))), now, paceOf(g).pace);
+export const tiredNow = (g: Gym, ws: Workout[], now: number) => recovery(workIn(g, ws.filter((w) => w.date >= addDays(dateKey(), -15))), now, paceOf(g).pace, g.feels);
+/** Saves how a muscle feels. Changing your mind within a few hours replaces the last answer. */
+export const sayFeel = (part: Part, feel: Feeling) => db.transaction('rw', db.kv, async () => {
+  const at = Date.now(), old: Feel[] = (await db.kv.get('feels'))?.value ?? [];
+  await db.kv.put({ key: 'feels', value: [...old.filter((f) => f.part !== part || at - f.at > 6 * 3600000), { part, at, feel }].slice(-400) });
+});
+export const saidNow = (g: Gym, part: Part) => g.feels.find((f) => f.part === part && Date.now() - f.at < 6 * 3600000)?.feel;
+/** Hours since each muscle was last trained. */
+export function sinceWork(g: Gym, now = Date.now()): Map<Part, number> {
+  const out = new Map<Part, number>();
+  for (const w of g.active ? [...g.done, g.active] : g.done) if (now - w.start < 10 * 864e5) for (const i of workIn(g, [w])) for (const s of i.sets) if (s.done) for (const p of Object.keys(partsOf(i.e)) as Part[]) { const h = (now - (s.at ?? i.at)) / 3600000; out.set(p, Math.min(out.get(p) ?? Infinity, h)); }
+  return out;
+}

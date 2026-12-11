@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { db, type Profile } from '../lib/db';
 import { niceDate } from '../lib/dates';
 import { KIND } from '../lib/exercises';
@@ -5,12 +6,12 @@ import { pastOf, stepOf, useGym } from '../lib/gym';
 import { isTeen } from '../lib/plan';
 import { bestOf, noReps } from '../lib/train';
 import Chart from '../ui/Chart';
-import { about } from '../ui/ExercisePicker';
+import { about, NewExercise } from '../ui/ExercisePicker';
 import { go, Header, n0 } from '../ui/kit';
 
 export const setText = (kg: number | null, reps: number | null, timed?: boolean, kind?: string) => (timed ? `${reps} s` : kind === 'body' && !kg ? `${reps}` : `${kind === 'body' ? '+' : kind === 'band' ? 'band ' : ''}${kg ?? 0} × ${reps}`);
 export default function ExerciseScreen({ q, profile }: { q: URLSearchParams; profile: Profile }) {
-  const gym = useGym();
+  const gym = useGym(), [edit, setEdit] = useState(false);
   if (!gym) return null;
   const e = gym.by.get(q.get('id') ?? '');
   if (!e) return <Header back title="Exercise not found" />;
@@ -19,10 +20,12 @@ export default function ExerciseScreen({ q, profile }: { q: URLSearchParams; pro
   return (
     <>
       <Header back title={e.name} />
+      {edit && <NewExercise name={e.name} old={e} onClose={() => setEdit(false)} onDone={() => setEdit(false)} />}
       <section className="card">
         <div className="text-sm text-ink-muted">{about(e)}</div>
         {e.cue && <p className="mt-2">{e.cue}</p>}
         <a className="btn2 mt-3 block text-center" target="_blank" rel="noreferrer" href={`https://www.youtube.com/results?search_query=${encodeURIComponent(`${e.name} exercise how to proper form`)}`}>Find a video on YouTube</a>
+        {e.id.startsWith('my:') && <button className="btn2 mt-2 w-full" onClick={() => setEdit(true)}>Change name or muscles</button>}
       </section>
       {!noReps(e) && e.kind !== 'band' && <section className="card mt-4">
         <h2 className="eyebrow">Estimated one-rep max</h2>

@@ -1,13 +1,14 @@
 /** The built-in exercise list, written for this app. Earlier entries in a pattern are picked first by the plan builder. */
-export const MUSCLES = ['chest', 'back', 'shoulders', 'biceps', 'triceps', 'quads', 'hamstrings', 'glutes', 'calves', 'core'] as const;
+export const MUSCLES = ['chest', 'back', 'shoulders', 'biceps', 'triceps', 'forearms', 'quads', 'hamstrings', 'glutes', 'calves', 'core'] as const;
 export type Muscle = (typeof MUSCLES)[number];
 /** body = your weight plus anything you add. assist = a machine that takes weight off you. */
-export type Kind = 'barbell' | 'dumbbell' | 'kettlebell' | 'smith' | 'machine' | 'cable' | 'band' | 'body' | 'assist';
-export type Pattern = 'squat' | 'lunge' | 'hinge' | 'hpush' | 'vpush' | 'hpull' | 'vpull' | 'chest' | 'sidedelt' | 'reardelt' | 'biceps' | 'triceps' | 'quad' | 'ham' | 'glute' | 'calves' | 'core' | 'power' | 'cardio';
+export type Kind = 'barbell' | 'ez' | 'dumbbell' | 'kettlebell' | 'smith' | 'machine' | 'cable' | 'band' | 'body' | 'assist';
+export type Pattern = 'squat' | 'lunge' | 'hinge' | 'hpush' | 'vpush' | 'hpull' | 'vpull' | 'chest' | 'sidedelt' | 'reardelt' | 'biceps' | 'triceps' | 'quad' | 'ham' | 'glute' | 'calves' | 'core' | 'power' | 'cardio' | 'forearms' | 'shrug' | 'frontraise';
 /** Things you can own or have at your gym. Any mix works. */
 export const GEAR = [
   { id: 'dumbbells', name: 'Dumbbells' },
   { id: 'barbell', name: 'Barbell and plates' },
+  { id: 'ezbar', name: 'EZ bar' },
   { id: 'kettlebells', name: 'Kettlebells' },
   { id: 'bench', name: 'Bench' },
   { id: 'rack', name: 'Squat rack' },
@@ -41,6 +42,8 @@ export interface Exercise {
   need?: string;
   /** Left out if you have one of these, because there is something better. */
   unless?: string;
+  /** There to pick yourself. Plans only use it if nothing else fits. */
+  more?: boolean;
   /** Simple to learn, so preferred for beginners. */
   easy?: boolean;
   /** Held for time rather than counted in reps. */
@@ -51,6 +54,7 @@ export interface Exercise {
 }
 export const KIND: Record<Kind, { label: string; unit: string; step: number; need: string }> = {
   barbell: { label: 'Barbell', unit: 'kg', step: 2.5, need: 'barbell' },
+  ez: { label: 'EZ bar', unit: 'kg', step: 2.5, need: 'ezbar' },
   dumbbell: { label: 'Dumbbell', unit: 'kg each', step: 2.5, need: 'dumbbells' },
   kettlebell: { label: 'Kettlebell', unit: 'kg', step: 4, need: 'kettlebells' },
   smith: { label: 'Smith machine', unit: 'kg', step: 2.5, need: 'smith' },
@@ -63,8 +67,8 @@ export const KIND: Record<Kind, { label: string; unit: string; step: number; nee
 const COMPOUND: Pattern[] = ['squat', 'lunge', 'hinge', 'hpush', 'vpush', 'hpull', 'vpull'];
 export const isCompound = (e: Exercise) => !!e.pattern && COMPOUND.includes(e.pattern);
 
-type Extra = Pick<Exercise, 'need' | 'unless' | 'easy' | 'timed' | 'share'>;
-const M: Record<string, Muscle> = { ch: 'chest', ba: 'back', sh: 'shoulders', bi: 'biceps', tr: 'triceps', qu: 'quads', ha: 'hamstrings', gl: 'glutes', ca: 'calves', co: 'core' };
+type Extra = Pick<Exercise, 'need' | 'unless' | 'more' | 'easy' | 'timed' | 'share'>;
+const M: Record<string, Muscle> = { ch: 'chest', ba: 'back', sh: 'shoulders', bi: 'biceps', tr: 'triceps', fo: 'forearms', qu: 'quads', ha: 'hamstrings', gl: 'glutes', ca: 'calves', co: 'core' };
 const list = (s: string) => s.split(' ').filter(Boolean).map((k) => M[k]);
 const x = (pattern: Pattern, name: string, kind: Kind, main: string, also: string, cue: string, extra: Extra = {}): Exercise =>
   ({ id: name.toLowerCase().replace(/[^a-z0-9]+/g, '-'), name, kind, main: list(main), also: list(also), pattern, cue, ...extra });
@@ -131,7 +135,7 @@ export const EXERCISES: Exercise[] = [
   x('biceps', 'Cable curl', 'cable', 'bi', '', 'Keep your elbows at your sides and lower slowly.', { easy: true }),
   x('biceps', 'Barbell curl', 'barbell', 'bi', '', 'Stand tall and do not swing.'),
   x('biceps', 'Incline dumbbell curl', 'dumbbell', 'bi', '', 'Sit back on an incline bench and let your arms hang behind you.', { need: 'dumbbells+bench' }),
-  x('biceps', 'Hammer curl', 'dumbbell', 'bi', '', 'Palms facing each other the whole way.', { easy: true }),
+  x('biceps', 'Hammer curl', 'dumbbell', 'bi', 'fo', 'Palms facing each other the whole way.', { easy: true }),
   x('biceps', 'Preacher curl', 'machine', 'bi', '', 'Upper arms flat on the pad. Do not drop into the bottom.', { easy: true }),
   x('triceps', 'Triceps pushdown', 'cable', 'tr', '', 'Pin your elbows to your sides and push to straight arms.', { easy: true }),
   x('triceps', 'Overhead cable extension', 'cable', 'tr', '', 'Elbows up by your head. Stretch, then straighten.', { easy: true }),
@@ -207,6 +211,159 @@ export const EXERCISES: Exercise[] = [
   x('cardio', 'Run or fast walk intervals', 'body', '', 'qu ca', 'Hard enough that you can only say a few words. Walk in the rests.', { timed: true, easy: true }),
   x('cardio', 'Mountain climbers', 'body', '', 'co qu', 'Hands under your shoulders, hips level, drive your knees quickly.', { timed: true, easy: true }),
   x('cardio', 'High knees', 'body', '', 'qu ca', 'Run on the spot with your knees up to hip height.', { timed: true, easy: true }),
+  // EZ bar
+  x('biceps', 'EZ bar curl', 'ez', 'bi', '', 'Hands on the angled part of the bar. Keep your elbows still and lower slowly.', { easy: true }),
+  x('biceps', 'Reverse-grip EZ bar curl', 'ez', 'fo bi', '', 'Palms facing down. Keep your wrists straight and your elbows still. Go lighter than a normal curl.', { more: true }),
+  x('biceps', 'EZ bar preacher curl', 'ez', 'bi', '', 'Upper arms flat on the pad. Do not drop into the bottom.', { more: true, need: 'ezbar+machines' }),
+  x('biceps', 'EZ bar spider curl', 'ez', 'bi', '', 'Lie face down on an incline bench and curl with your arms hanging straight.', { more: true, need: 'ezbar+bench' }),
+  x('triceps', 'EZ bar skull crusher', 'ez', 'tr', '', 'Lower the bar just behind your head with your upper arms still.'),
+  x('triceps', 'EZ bar overhead extension', 'ez', 'tr', '', 'Lower the bar behind your head, elbows pointing up, then straighten.', { more: true }),
+  x('triceps', 'Close-grip EZ bar press', 'ez', 'tr ch', 'sh', 'Lie on a bench, hands close, elbows tucked in.', { more: true, need: 'ezbar+bench' }),
+  x('sidedelt', 'EZ bar upright row', 'ez', 'sh', 'ba bi', 'Pull to mid chest with your elbows leading. Stop if your shoulders pinch.', { more: true }),
+  x('hpull', 'EZ bar row', 'ez', 'ba', 'bi', 'Hinge forward with a flat back and pull the bar to your lower ribs.', { more: true }),
+  // Forearms and grip
+  x('biceps', 'Reverse-grip barbell curl', 'barbell', 'fo bi', '', 'Palms facing down, wrists straight, elbows still. Go lighter than a normal curl.', { more: true }),
+  x('biceps', 'Reverse-grip dumbbell curl', 'dumbbell', 'fo bi', '', 'Palms facing down the whole way. Keep your wrists straight.', { more: true }),
+  x('biceps', 'Reverse-grip cable curl', 'cable', 'fo bi', '', 'Palms facing down, elbows at your sides.', { more: true }),
+  x('forearms', 'Barbell wrist curl', 'barbell', 'fo', '', 'Forearms on your thighs or a bench, palms up. Curl only your wrists.'),
+  x('forearms', 'Barbell reverse wrist curl', 'barbell', 'fo', '', 'Forearms on your thighs, palms down. Lift the backs of your hands.'),
+  x('forearms', 'EZ bar wrist curl', 'ez', 'fo', '', 'Forearms on your thighs, palms up. Curl only your wrists.'),
+  x('forearms', 'EZ bar reverse wrist curl', 'ez', 'fo', '', 'Forearms on your thighs, palms down. Lift the backs of your hands.'),
+  x('forearms', 'Dumbbell wrist curl', 'dumbbell', 'fo', '', 'Forearm on your thigh, palm up. Curl only your wrist.', { easy: true }),
+  x('forearms', 'Dumbbell reverse wrist curl', 'dumbbell', 'fo', '', 'Forearm on your thigh, palm down. Lift the back of your hand.', { easy: true }),
+  x('forearms', 'Cable wrist curl', 'cable', 'fo', '', 'Kneel with your forearms on a bench and curl only your wrists.'),
+  x('forearms', 'Farmer\'s carry', 'dumbbell', 'fo ba', 'co', 'Heavy weights at your sides. Walk tall with small, quick steps.', { timed: true }),
+  x('forearms', 'Dead hang', 'body', 'fo', 'ba', 'Hang from a bar with straight arms for as long as you can.', { timed: true, need: 'pullup' }),
+  x('forearms', 'Plate pinch hold', 'dumbbell', 'fo', '', 'Pinch a plate between your fingers and thumb and hold it at your side.', { timed: true, need: 'barbell' }),
+  x('forearms', 'Wrist roller', 'dumbbell', 'fo', '', 'Roll the weight up, then lower it slowly under control.', { timed: true, need: 'machines' }),
+  // Biceps
+  x('biceps', 'Concentration curl', 'dumbbell', 'bi', '', 'Elbow against your inner thigh. Curl and squeeze at the top.', { more: true }),
+  x('biceps', 'Zottman curl', 'dumbbell', 'bi fo', '', 'Curl up with palms up, turn your hands over, and lower slowly with palms down.', { more: true }),
+  x('biceps', 'Cross-body hammer curl', 'dumbbell', 'bi', 'fo', 'Thumb up, curl across toward the other shoulder.', { more: true }),
+  x('biceps', 'Dumbbell preacher curl', 'dumbbell', 'bi', '', 'One arm at a time, upper arm flat on the pad.', { more: true, need: 'dumbbells+machines|dumbbells+bench' }),
+  x('biceps', 'Spider curl', 'dumbbell', 'bi', '', 'Lie face down on an incline bench and curl with your arms hanging straight.', { more: true, need: 'dumbbells+bench' }),
+  x('biceps', 'Drag curl', 'barbell', 'bi', '', 'Drag the bar up your body with your elbows moving back.', { more: true }),
+  x('biceps', 'Rope hammer curl', 'cable', 'bi', 'fo', 'Thumbs up on the rope, elbows at your sides.', { more: true }),
+  x('biceps', 'Behind-the-back cable curl', 'cable', 'bi', '', 'Face away from a low pulley with your arm behind you, then curl.', { more: true }),
+  x('biceps', 'High cable curl', 'cable', 'bi', '', 'Arms out to the sides at shoulder height. Curl toward your ears.', { more: true }),
+  x('biceps', 'Biceps curl machine', 'machine', 'bi', '', 'Line your elbows up with the pivot and lower slowly.', { more: true }),
+  // Triceps
+  x('triceps', 'Close-grip bench press', 'barbell', 'tr ch', 'sh', 'Hands about shoulder width, elbows tucked in.', { more: true, need: 'barbell+bench+rack' }),
+  x('triceps', 'Dumbbell skull crusher', 'dumbbell', 'tr', '', 'Upper arms still, lower the dumbbells beside your head.', { more: true }),
+  x('triceps', 'Triceps kickback', 'dumbbell', 'tr', '', 'Hinge forward, upper arm level with your body, and straighten your elbow.', { more: true }),
+  x('triceps', 'Close-grip dumbbell press', 'dumbbell', 'tr ch', 'sh', 'Press with the dumbbells touching and your elbows tucked in.', { more: true, need: 'dumbbells+bench' }),
+  x('triceps', 'Rope pushdown', 'cable', 'tr', '', 'Pull the rope apart at the bottom.', { more: true }),
+  x('triceps', 'One-arm cable pushdown', 'cable', 'tr', '', 'Elbow pinned to your side. Straighten fully.', { more: true }),
+  x('triceps', 'Reverse-grip pushdown', 'cable', 'tr', 'fo', 'Palms facing up, elbows at your sides.', { more: true }),
+  x('triceps', 'Triceps extension machine', 'machine', 'tr', '', 'Line your elbows up with the pivot and straighten fully.', { more: true }),
+  x('triceps', 'Seated dip machine', 'machine', 'tr', 'ch sh', 'Elbows tucked in, push down to straight arms.', { more: true }),
+  x('triceps', 'Triceps dip', 'body', 'tr ch', 'sh', 'Stay upright and stop when your upper arms are level with the floor.', { more: true, share: 1, need: 'dips' }),
+  x('triceps', 'Assisted dip', 'assist', 'tr ch', 'sh', 'Use less help as you get stronger.', { more: true, share: 1 }),
+  x('triceps', 'Diamond push-up', 'body', 'tr ch', 'sh co', 'Thumbs and first fingers touching, elbows tucked in.', { more: true, share: 0.65 }),
+  // Chest
+  x('hpush', 'Decline bench press', 'barbell', 'ch', 'tr sh', 'Feet hooked in, bar to your lower chest.', { more: true, need: 'barbell+bench+rack' }),
+  x('hpush', 'Decline dumbbell press', 'dumbbell', 'ch', 'tr sh', 'Feet hooked in, press up and slightly in.', { more: true, need: 'dumbbells+bench' }),
+  x('hpush', 'Barbell floor press', 'barbell', 'ch tr', 'sh', 'Lie on the floor. Pause when your upper arms touch down, then press.', { more: true, need: 'barbell+rack' }),
+  x('hpush', 'Incline chest press machine', 'machine', 'ch', 'sh tr', 'Set the seat so the handles start at your upper chest.', { more: true }),
+  x('hpush', 'Cable chest press', 'cable', 'ch', 'tr sh', 'One foot forward. Press forward and slightly in.', { more: true }),
+  x('hpush', 'Incline push-up', 'body', 'ch', 'tr sh co', 'Hands on a bench or step. The higher it is, the easier.', { more: true, share: 0.5 }),
+  x('hpush', 'Decline push-up', 'body', 'ch', 'sh tr co', 'Feet up on a bench or step.', { more: true, share: 0.75 }),
+  x('chest', 'Incline dumbbell fly', 'dumbbell', 'ch', '', 'Low incline. Go light and stop at a comfortable stretch.', { more: true, need: 'dumbbells+bench' }),
+  x('chest', 'Low-to-high cable fly', 'cable', 'ch', 'sh', 'Start with the pulleys low and bring your hands up to chest height.', { more: true }),
+  x('chest', 'High-to-low cable fly', 'cable', 'ch', '', 'Start with the pulleys high and bring your hands down to your hips.', { more: true }),
+  // Shoulders and traps
+  x('vpush', 'Push press', 'barbell', 'sh', 'tr qu', 'Small dip of the knees, then drive the bar overhead.', { more: true }),
+  x('vpush', 'Seated barbell press', 'barbell', 'sh', 'tr', 'Back supported, bar from your chin to straight arms.', { more: true, need: 'barbell+bench+rack' }),
+  x('vpush', 'Standing dumbbell press', 'dumbbell', 'sh', 'tr co', 'Squeeze your glutes and press without leaning back.', { more: true }),
+  x('vpush', 'Landmine press', 'barbell', 'sh ch', 'tr', 'Bar end fixed in a corner. Press up and forward from your shoulder.', { more: true }),
+  x('vpush', 'Handstand push-up', 'body', 'sh', 'tr', 'Feet on a wall. Lower slowly and press back up.', { more: true, share: 0.95 }),
+  x('frontraise', 'Dumbbell front raise', 'dumbbell', 'sh', '', 'Raise to shoulder height without swinging.'),
+  x('frontraise', 'Cable front raise', 'cable', 'sh', '', 'Face away from a low pulley and raise to shoulder height.'),
+  x('frontraise', 'Plate front raise', 'dumbbell', 'sh', '', 'Hold a plate at the sides and raise it to shoulder height.', { need: 'barbell' }),
+  x('sidedelt', 'Upright row', 'barbell', 'sh', 'ba bi', 'Pull to mid chest with your elbows leading. Stop if your shoulders pinch.', { more: true }),
+  x('sidedelt', 'Cable upright row', 'cable', 'sh', 'ba bi', 'Pull to mid chest with your elbows leading.', { more: true }),
+  x('sidedelt', 'Seated lateral raise', 'dumbbell', 'sh', '', 'Sitting stops you swinging. Raise to shoulder height.', { more: true }),
+  x('reardelt', 'Cable rear delt fly', 'cable', 'sh', 'ba', 'Cross the cables and pull your arms out wide.', { more: true }),
+  x('reardelt', 'Chest-supported rear delt raise', 'dumbbell', 'sh', 'ba', 'Lie face down on an incline bench and raise out to the sides.', { more: true, need: 'dumbbells+bench' }),
+  x('shrug', 'Barbell shrug', 'barbell', 'ba', 'fo', 'Lift your shoulders straight up toward your ears and pause.'),
+  x('shrug', 'Dumbbell shrug', 'dumbbell', 'ba', 'fo', 'Lift your shoulders straight up toward your ears and pause.', { easy: true }),
+  x('shrug', 'Smith machine shrug', 'smith', 'ba', 'fo', 'Lift your shoulders straight up and pause.', { easy: true }),
+  x('shrug', 'Cable shrug', 'cable', 'ba', 'fo', 'Arms straight. Lift your shoulders straight up and pause.'),
+  // Back
+  x('hpull', 'Pendlay row', 'barbell', 'ba', 'bi', 'Back level with the floor. Pull from a dead stop each rep.', { more: true }),
+  x('hpull', 'Underhand barbell row', 'barbell', 'ba', 'bi', 'Palms facing up, pull to your lower stomach.', { more: true }),
+  x('hpull', 'Two-arm dumbbell row', 'dumbbell', 'ba', 'bi', 'Hinge forward with a flat back and row both together.', { more: true }),
+  x('hpull', 'One-arm cable row', 'cable', 'ba', 'bi', 'Let your shoulder reach forward, then pull your elbow to your hip.', { more: true }),
+  x('hpull', 'Wide-grip cable row', 'cable', 'ba', 'bi sh', 'Pull to your chest with your elbows out.', { more: true }),
+  x('hpull', 'Landmine row', 'barbell', 'ba', 'bi', 'Stand over the bar and pull the end to your chest.', { more: true }),
+  x('vpull', 'Wide-grip pulldown', 'cable', 'ba', 'bi', 'Hands wide, pull to your upper chest.', { more: true }),
+  x('vpull', 'Reverse-grip pulldown', 'cable', 'ba', 'bi', 'Palms facing you, elbows close to your body.', { more: true }),
+  x('vpull', 'One-arm pulldown', 'cable', 'ba', 'bi', 'Pull your elbow down to your side.', { more: true }),
+  x('vpull', 'Straight-arm pulldown', 'cable', 'ba', 'tr', 'Arms nearly straight. Sweep the bar down to your thighs.', { more: true }),
+  x('vpull', 'Pulldown machine', 'machine', 'ba', 'bi', 'Pull your elbows down to your sides.', { more: true }),
+  x('vpull', 'Neutral-grip pull-up', 'body', 'ba', 'bi', 'Palms facing each other. Full hang at the bottom.', { more: true, share: 1, need: 'pullup' }),
+  x('vpull', 'Wide-grip pull-up', 'body', 'ba', 'bi', 'Hands wide, chest to the bar.', { more: true, share: 1, need: 'pullup' }),
+  x('vpull', 'Muscle-up', 'body', 'ba ch tr', 'bi', 'Pull high and fast, then turn over the bar and press up.', { more: true, share: 1, need: 'pullup' }),
+  // Legs
+  x('squat', 'Pause squat', 'barbell', 'qu gl', 'ha co', 'Stop for two seconds at the bottom, staying tight.', { more: true, need: 'barbell+rack' }),
+  x('squat', 'Box squat', 'barbell', 'qu gl', 'ha', 'Sit back onto a box, stay tight, then stand.', { more: true, need: 'barbell+rack' }),
+  x('squat', 'Low-bar squat', 'barbell', 'qu gl', 'ha ba', 'Bar across your rear shoulders. Sit back a little more.', { more: true, need: 'barbell+rack' }),
+  x('squat', 'Zercher squat', 'barbell', 'qu gl', 'co ba', 'Hold the bar in the crooks of your elbows.', { more: true, need: 'barbell+rack' }),
+  x('squat', 'Single-leg press', 'machine', 'qu gl', 'ha', 'One foot in the middle of the plate. Keep your hips flat.', { more: true }),
+  x('squat', 'Pendulum squat', 'machine', 'qu', 'gl', 'Back flat on the pad and lower deep under control.', { more: true }),
+  x('squat', 'Belt squat', 'machine', 'qu gl', 'ha', 'Weight hangs from your hips. Stay upright.', { more: true }),
+  x('squat', 'Dumbbell squat', 'dumbbell', 'qu gl', 'ha', 'Dumbbells at your sides, chest up.', { more: true }),
+  x('squat', 'Sumo squat', 'dumbbell', 'gl qu', 'ha', 'Wide stance, toes out, one dumbbell between your legs.', { more: true }),
+  x('squat', 'Pistol squat', 'body', 'qu gl', 'co', 'One leg out in front. Hold something if you need to.', { more: true, share: 0.9 }),
+  x('lunge', 'Barbell lunge', 'barbell', 'qu gl', 'ha', 'Bar on your back. Step, drop straight down, drive up.', { more: true, need: 'barbell+rack' }),
+  x('lunge', 'Barbell split squat', 'barbell', 'qu gl', 'ha', 'Feet stay where they are. Drop straight down.', { more: true, need: 'barbell+rack' }),
+  x('lunge', 'Lateral lunge', 'dumbbell', 'qu gl', 'ha', 'Step out to the side and sit into that hip.', { more: true }),
+  x('lunge', 'Body weight walking lunge', 'body', 'qu gl', 'ha', 'Long, steady steps with your chest up.', { more: true, share: 0.75 }),
+  x('hinge', 'Sumo deadlift', 'barbell', 'gl ha qu', 'ba', 'Wide stance, hands inside your knees, chest up.', { more: true }),
+  x('hinge', 'Stiff-leg deadlift', 'barbell', 'ha gl', 'ba', 'Knees nearly straight, bar close, flat back.', { more: true }),
+  x('hinge', 'Rack pull', 'barbell', 'ba gl', 'ha fo', 'Bar starts at knee height. Stand tall with a flat back.', { more: true, need: 'barbell+rack' }),
+  x('hinge', 'Good morning', 'barbell', 'ha gl', 'ba', 'Bar on your back, hips back, flat back. Go light.', { more: true, need: 'barbell+rack' }),
+  x('hinge', 'Cable pull-through', 'cable', 'gl ha', '', 'Face away from a low pulley, hips back, then squeeze through.', { more: true }),
+  x('hinge', 'Back extension machine', 'machine', 'ba', 'gl', 'Push back against the pad slowly.', { more: true }),
+  x('hinge', 'Superman', 'body', 'ba gl', '', 'Lie face down and lift your arms and legs together.', { more: true, share: 0.3 }),
+  x('quad', 'One-leg extension', 'machine', 'qu', '', 'One leg at a time. Pause at the top.', { more: true }),
+  x('ham', 'Standing leg curl', 'machine', 'ha', '', 'One leg at a time, hips still.', { more: true }),
+  x('ham', 'Glute-ham raise', 'body', 'ha gl', 'ba', 'Lower slowly with your body in a straight line.', { more: true, share: 0.7, need: 'machines' }),
+  x('glute', 'Barbell glute bridge', 'barbell', 'gl', 'ha', 'Lie on the floor with the bar on your hips and push up.', { more: true }),
+  x('glute', 'Dumbbell hip thrust', 'dumbbell', 'gl', 'ha', 'Upper back on a bench, dumbbell on your hips.', { more: true, need: 'dumbbells+bench' }),
+  x('glute', 'Hip thrust machine', 'machine', 'gl', 'ha', 'Push to flat hips and squeeze.', { more: true }),
+  x('glute', 'Glute kickback machine', 'machine', 'gl', 'ha', 'Push back through your heel without arching.', { more: true }),
+  x('glute', 'Donkey kick', 'body', 'gl', '', 'On hands and knees, push one heel to the ceiling.', { more: true, share: 0.2 }),
+  x('glute', 'Hip adduction machine', 'machine', '', 'gl', 'Works the inner thighs. Squeeze your knees together slowly.', { more: true }),
+  x('calves', 'Leg press calf raise', 'machine', 'ca', '', 'Push with the balls of your feet. Full stretch each rep.', { more: true }),
+  x('calves', 'Barbell calf raise', 'barbell', 'ca', '', 'Bar on your back, toes on a plate.', { more: true, need: 'barbell+rack' }),
+  x('calves', 'Seated dumbbell calf raise', 'dumbbell', 'ca', '', 'Dumbbells on your knees, toes on a step.', { more: true }),
+  x('calves', 'Donkey calf raise', 'machine', 'ca', '', 'Hinge forward and let your heels drop fully.', { more: true }),
+  // Core
+  x('core', 'Sit-up', 'body', 'co', '', 'Curl all the way up and lower slowly.', { more: true, share: 0.4 }),
+  x('core', 'Decline sit-up', 'body', 'co', '', 'Feet hooked on a decline bench. Lower slowly.', { more: true, share: 0.5, need: 'bench' }),
+  x('core', 'Ab crunch machine', 'machine', 'co', '', 'Curl your ribs toward your hips. Don\'t pull with your arms.', { more: true }),
+  x('core', 'Hanging leg raise', 'body', 'co', '', 'Legs straight. Curl your hips up and don\'t swing.', { more: true, share: 0.4, need: 'pullup' }),
+  x('core', 'Lying leg raise', 'body', 'co', '', 'Keep your lower back pressed into the floor.', { more: true, share: 0.35 }),
+  x('core', 'Reverse crunch', 'body', 'co', '', 'Curl your hips off the floor toward your ribs.', { more: true, share: 0.35 }),
+  x('core', 'Bicycle crunch', 'body', 'co', '', 'Elbow toward the opposite knee, slow and controlled.', { more: true, share: 0.3 }),
+  x('core', 'Russian twist', 'dumbbell', 'co', '', 'Lean back and turn your shoulders side to side.', { more: true }),
+  x('core', 'Cable woodchop', 'cable', 'co', 'sh', 'Turn through your middle, arms nearly straight.', { more: true }),
+  x('core', 'Pallof press', 'cable', 'co', '', 'Press the handle straight out and don\'t let it turn you.', { more: true }),
+  x('core', 'Dumbbell side bend', 'dumbbell', 'co', '', 'One dumbbell. Bend to that side and stand back up.', { more: true }),
+  x('core', 'Hollow hold', 'body', 'co', '', 'Lower back flat, arms and legs just off the floor.', { more: true, timed: true }),
+  x('core', 'Bird dog', 'body', 'co', 'ba', 'Opposite arm and leg out straight, hips level.', { more: true, share: 0.2 }),
+  x('core', 'V-up', 'body', 'co', '', 'Lift your arms and legs to meet in the middle.', { more: true, share: 0.5 }),
+  x('core', 'Toes to bar', 'body', 'co', 'ba fo', 'Hang and bring your toes to the bar without swinging.', { more: true, share: 0.5, need: 'pullup' }),
+  // Whole body and more cardio
+  x('power', 'Box jump', 'body', 'qu gl', 'ca', 'Jump up onto a solid box, stand tall, and step back down.', { more: true, need: 'machines' }),
+  x('hinge', 'Clean', 'barbell', 'ha gl', 'ba qu sh', 'Pull the bar fast and catch it on your shoulders. Learn it from a coach.', { more: true }),
+  x('cardio', 'Burpees', 'body', '', 'qu ch sh', 'Chest to the floor, then jump up. Keep a steady pace.', { more: true, timed: true }),
+  x('cardio', 'Jumping jacks', 'body', '', 'ca sh', 'Quick and light on your feet.', { more: true, timed: true }),
+  x('cardio', 'Stair climber intervals', 'body', '', 'qu gl', 'Stand tall and don\'t lean on the rails.', { more: true, timed: true, need: 'cardio' }),
+  x('cardio', 'Elliptical intervals', 'body', '', 'qu gl', 'Push hard, then ease right off in the rests.', { more: true, timed: true, need: 'cardio' }),
+  x('cardio', 'Battle ropes', 'body', '', 'sh ba', 'Fast, hard waves from your shoulders.', { more: true, timed: true, need: 'machines' }),
+  x('cardio', 'Sled push', 'body', '', 'qu gl ca', 'Lean in, arms straight, and drive with short steps.', { more: true, timed: true, need: 'machines' }),
 ];
 const has = (rule: string, gear: readonly Gear[]) => rule.split('|').some((all) => all.split('+').every((g) => !g || gear.includes(g as Gear)));
 /** Can you do this with what you have? */

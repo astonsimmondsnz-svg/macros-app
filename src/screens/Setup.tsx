@@ -23,7 +23,7 @@ function Form({ gym, profile }: { gym: Gym; profile: Profile }) {
   const same = (g: Gear[]) => g.length === s.gear.length && g.every((x) => s.gear.includes(x));
   const save = async () => {
     if (gym.routines.length && !confirm('Replace your current workouts with this plan? Your past workouts are kept.')) return;
-    await db.transaction('rw', db.routines, db.kv, async () => { await db.kv.put({ key: 'setup', value: s }); await db.routines.clear(); await db.routines.bulkAdd(plan.map((d, order) => ({ ...d, order }))); });
+    await db.transaction('rw', db.routines, db.kv, async () => { await db.kv.put({ key: 'setup', value: { ...s, asked: GEAR.length } }); await db.routines.clear(); await db.routines.bulkAdd(plan.map((d, order) => ({ ...d, order }))); });
     toast('Your plan is ready');
     go('/train', true);
   };

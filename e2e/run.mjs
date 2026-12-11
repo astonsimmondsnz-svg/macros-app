@@ -272,7 +272,29 @@ const mus = page.getByRole('region', { name: 'Your muscles' }), tone = (p) => mu
 check('muscle map lights up what was trained', (await tone('quads')) >= 1 && (await tone('biceps')) === 0, `quads ${await tone('quads')}`);
 await mus.screenshot({ path: `${out}/31b-muscles.png` });
 await mus.getByRole('radio', { name: 'Sets this week' }).click(); check('map switches to weekly sets', (await tone('quads')) === 1 && (await tone('chest')) === 0); await mus.screenshot({ path: `${out}/31c-sets.png` });
-await mus.getByRole('radio', { name: 'Recovery' }).click(); await page.clock.setFixedTime(Date.now() + 5 * 864e5); await page.reload(); await mus.waitFor(); check('muscles recover as days pass', (await tone('quads')) === 0); await page.clock.setFixedTime(Date.now() - 5 * 864e5);
+await mus.getByRole('radio', { name: 'Recovery' }).click(); await page.clock.setFixedTime(Date.now() + 5 * 864e5); await page.reload(); await mus.waitFor(); check('muscles recover as days pass', (await tone('quads')) === 0); await page.clock.setSystemTime(Date.now());
+// Logged afterwards: move the workout back, then say how a muscle feels.
+const setWhen = async (ago) => { const t = new Date(Date.now() - ago * 36e5), n = (x) => String(x).padStart(2, '0'); const v = await page.evaluate((ms) => { const d = new Date(ms), n = (x) => String(x).padStart(2, '0'); return `${d.getFullYear()}-${n(d.getMonth() + 1)}-${n(d.getDate())}T${n(d.getHours())}:${n(d.getMinutes())}`; }, +t); await page.getByLabel('Finished at').fill(v); };
+await page.goto(base + `#/workout?id=${ws[0].id}`); await page.getByRole('button', { name: /^Finished .*Change/ }).click(); await page.getByLabel('Finished at').fill('2099-01-01T10:00');
+check('refuses a finish time in the future', await btn('Save time').isDisabled());
+await setWhen(30); await page.getByLabel('How long it took').fill('45'); await shot('34b-when'); await btn('Save time').click(); await page.waitForTimeout(500);
+const moved = (await dump('workouts'))[0]; check('a saved workout can be moved, sets and all', Math.abs(Date.now() - moved.end - 30 * 36e5) < 2 * 6e4 && moved.end - moved.start === 45 * 6e4 && moved.items[0].sets.every((x) => x.at > moved.start && x.at <= moved.end));
+await page.goto(base + '#/train'); await mus.waitFor(); const was30 = await tone('quads'); await btn('How do your muscles feel?').click(); await shot('31d-feel');
+await page.getByRole('group', { name: 'How quads feels' }).getByRole('button', { name: 'Feels fresh' }).click(); await btn('Done', true).click(); await page.waitForTimeout(400);
+check('saying a muscle feels fresh updates the map', was30 >= 1 && (await tone('quads')) === 0 && (await tone('glutes')) >= 1, `${was30}`);
+// The curl that started this, logged three hours after doing it.
+await btn('Start an empty workout').click(); await btn('Add an exercise').click(); await page.getByLabel('Search exercises').fill('reverse ez bar curls'); await page.getByRole('dialog').getByText('Reverse-grip EZ bar curl').click();
+const ez = card('Reverse-grip EZ bar curl'); await ez.getByLabel('Set 1 weight').fill('20'); await ez.getByRole('button', { name: 'Set 1 done' }).click(); await ez.getByRole('button', { name: '1', exact: true }).click();
+await btn('Finish', true).click(); await page.getByRole('radio', { name: /^Earlier/ }).click(); await btn('3 h ago').click(); await shot('34c-finish-earlier'); await btn('Save workout').click(); await btn('Delete this workout').waitFor(); await shot('34d-ez', true);
+const late = (await dump('workouts')).at(-1); check('can finish a workout as done 3 hours ago', Math.abs(Date.now() - late.end - 3 * 36e5) < 2 * 6e4);
+check('reverse curls light up biceps and the back of the forearms', /Biceps/.test(await page.getByRole('img', { name: /^Worked:/ }).getAttribute('aria-label')) && /Back of forearms/.test(await page.getByRole('img', { name: /^Worked:/ }).getAttribute('aria-label')));
+// Make your own with forearms, then change it.
+await page.goto(base + '#/train'); await btn('Start an empty workout').click(); await btn('Add an exercise').click(); await page.getByLabel('Search exercises').fill('zzz grip thing'); await btn('Make your own exercise').click();
+await page.getByRole('group', { name: 'Muscles it works most' }).getByRole('button', { name: 'Forearms' }).click(); await shot('39b-own'); await btn('Save exercise').click();
+const mine = (await dump('exercises')).find((x) => /grip thing/i.test(x.name)); page.once('dialog', (d) => d.accept()); await btn('Cancel', true).click(); await page.getByRole('heading', { name: 'Train' }).waitFor(); await page.goto(base + `#/exercise?id=${mine.id}`); await btn('Change name or muscles').click();
+await page.getByRole('group', { name: /Muscles that help/ }).getByRole('button', { name: 'Biceps' }).click(); await btn('Save exercise').click(); await page.waitForTimeout(300);
+const now2 = (await dump('exercises')).find((x) => x.id === mine.id); check('your own exercise can use forearms and be changed later', now2.main[0] === 'forearms' && now2.also[0] === 'biceps');
+await page.goto(base + '#/train'); await mus.waitFor();
 // Ten weeks of steady progress, to check the advice, records and charts.
 await page.evaluate((w) => new Promise((res) => { const o = indexedDB.open('macros-2'); o.onsuccess = () => { const tx = o.result.transaction('workouts', 'readwrite'), st = tx.objectStore('workouts'); st.clear();
   for (let i = 0; i < 20; i++) { const d = new Date(Date.now() - (20 - i) * 3.5 * 864e5), date = d.toLocaleDateString('en-CA'); const { id, ...c } = structuredClone(w); st.add({ ...c, date, start: +d, end: +d + 3e6, items: [{ ...c.items[0], sets: [0, 1, 2].map(() => ({ kg: 60 + 2.5 * Math.floor(i / 2), reps: i % 2 ? 10 : 8, rir: 2, done: true, at: +d + 3e6 })) }] }); }
@@ -292,7 +314,7 @@ await page.goto(base + '#/'); await page.getByText('Workout done').waitFor(); aw
 check('Today shows the workout', true);
 // Edit a day, then put a backup back.
 await page.goto(base + '#/train'); await btn(/^Full body B/).first().click(); await btn('Add an exercise').click(); await page.getByLabel('Search exercises').fill('farmers carry'); await btn('Make your own exercise').click();
-await btn('Core', true).click(); await btn('Save exercise').click(); await btn(/^Farmers carry/).click(); await shot('39-edit'); await btn('Done', true).click();
+await btn('Core', true).first().click(); await btn('Save exercise').click(); await btn(/^Farmers carry/).click(); await shot('39-edit'); await btn('Done', true).click();
 check('own exercise added to a workout', (await dump('routines')).some((r) => r.items.some((i) => i.ex.startsWith('my:'))));
 await page.goto(base + '#/settings');
 const [file] = await Promise.all([page.waitForEvent('download'), btn('Save backup').click()]); await file.saveAs(`${out}/backup.json`);

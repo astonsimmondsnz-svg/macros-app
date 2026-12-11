@@ -144,7 +144,7 @@ export function retune(e: Exercise, s: Scheme, set: SetLog, step: number, bodyKg
 
 /** Light sets to do before the first heavy one. */
 export function warmUp(e: Exercise, kg: number | null): { kg: number; reps: number }[] {
-  if (!kg || !isCompound(e) || !['barbell', 'dumbbell', 'kettlebell', 'smith', 'machine', 'cable'].includes(e.kind) || kg < (e.kind === 'barbell' ? 30 : 14)) return [];
+  if (!kg || !isCompound(e) || !['barbell', 'ez', 'dumbbell', 'kettlebell', 'smith', 'machine', 'cable'].includes(e.kind) || kg < (e.kind === 'barbell' ? 30 : 14)) return [];
   const step = KIND[e.kind].step, floor = e.kind === 'barbell' ? 20 : step, seen = new Set<number>();
   return ([[0.4, 8], [0.6, 5], [0.8, 3]] as const).map(([f, reps]) => ({ kg: Math.max(floor, Math.round((kg * f) / step) * step), reps })).filter((w) => w.kg < kg && !seen.has(w.kg) && seen.add(w.kg));
 }
@@ -182,7 +182,7 @@ export const AIMS: { v: Aim; t: string; d: string }[] = [
 ];
 type Style = 'muscle' | 'strength' | 'general';
 export type Level = 'new' | 'some' | 'lots';
-export interface Setup { days: number; /** Most important first. */ aims: Aim[]; level: Level; gear: Gear[]; minutes: number }
+export interface Setup { days: number; /** Most important first. */ aims: Aim[]; level: Level; gear: Gear[]; /** How many kinds of equipment the list had when you answered. */ asked?: number; minutes: number }
 export interface PlanItem extends Scheme { ex: string }
 export interface PlanDay { name: string; items: PlanItem[] }
 
@@ -237,7 +237,7 @@ export function buildPlan(o: Setup, teen = false): PlanDay[] {
     const choose = (p: Pattern) => {
       const can = EXERCISES.filter((e) => e.pattern === p && fits(e, o.gear) && !today.has(e.id));
       // Beginners and under-18s get the simpler moves first. A new move beats repeating one from earlier in the week.
-      const score = (e: Exercise) => (used.has(e.id) ? 0 : 2) + ((o.level === 'new' || teen) && e.easy ? 4 : 0) + (p === 'power' && !!e.timed === rank('speed') < rank('athletic') ? 1 : 0);
+      const score = (e: Exercise) => (used.has(e.id) ? 0 : 2) + ((o.level === 'new' || teen) && e.easy ? 4 : 0) - (e.more ? 9 : 0) + (p === 'power' && !!e.timed === rank('speed') < rank('athletic') ? 1 : 0);
       return can.length ? can.reduce((a, b) => (score(b) > score(a) ? b : a)) : null;
     };
     const take = (e: Exercise) => { used.add(e.id); today.add(e.id); };

@@ -14,10 +14,10 @@
 import type { Exercise } from './exercises';
 import type { SetLog } from './train';
 
-export const PARTS = ['chest', 'frontdelt', 'sidedelt', 'reardelt', 'biceps', 'triceps', 'abs', 'obliques', 'upperback', 'lats', 'lowerback', 'glutes', 'quads', 'hamstrings', 'calves'] as const;
+export const PARTS = ['chest', 'frontdelt', 'sidedelt', 'reardelt', 'biceps', 'triceps', 'forearmfront', 'forearmback', 'abs', 'obliques', 'upperback', 'lats', 'lowerback', 'glutes', 'quads', 'hamstrings', 'calves'] as const;
 export type Part = (typeof PARTS)[number];
 export const PART_NAME: Record<Part, string> = {
-  chest: 'Chest', frontdelt: 'Front shoulders', sidedelt: 'Side shoulders', reardelt: 'Rear shoulders', biceps: 'Biceps', triceps: 'Triceps', abs: 'Abs', obliques: 'Side abs',
+  chest: 'Chest', frontdelt: 'Front shoulders', sidedelt: 'Side shoulders', reardelt: 'Rear shoulders', biceps: 'Biceps', triceps: 'Triceps', forearmfront: 'Front of forearms', forearmback: 'Back of forearms', abs: 'Abs', obliques: 'Side abs',
   upperback: 'Upper back', lats: 'Lats', lowerback: 'Lower back', glutes: 'Glutes', quads: 'Quads', hamstrings: 'Hamstrings', calves: 'Calves',
 };
 type Shares = Partial<Record<Part, number>>;
@@ -29,7 +29,7 @@ export function partsOf(e: Exercise): Shares {
   const back = (v: number) => {
     if (e.pattern === 'hinge') { add('lowerback', v); if (v === 1) add('upperback', 0.5); }
     else if (e.pattern === 'vpull') { add('lats', v); add('upperback', v / 2); }
-    else if (e.pattern === 'reardelt') add('upperback', v);
+    else if (['reardelt', 'sidedelt', 'shrug', 'forearms'].includes(e.pattern ?? '')) add('upperback', v);
     else if (e.pattern === 'core') add('lats', v);
     else { add('lats', v); add('upperback', v); if (e.pattern === 'hpull') add('reardelt', v / 2); }
   };
@@ -37,16 +37,23 @@ export function partsOf(e: Exercise): Shares {
     if (e.pattern === 'sidedelt') add('sidedelt', v);
     else if (e.pattern === 'reardelt') add('reardelt', v);
     else if (e.pattern === 'vpush') { add('frontdelt', v); add('sidedelt', v / 2); }
-    else if (['hpush', 'chest', 'triceps'].includes(e.pattern ?? '')) add('frontdelt', v);
+    else if (['hpush', 'chest', 'triceps', 'frontraise'].includes(e.pattern ?? '')) add('frontdelt', v);
     else { add('frontdelt', v); add('sidedelt', v); add('reardelt', v); }
   };
-  const side = /side plank|twist|oblique|woodchop/i.test(e.name);
+  // Palms down or thumbs up works the back of the forearm. Gripping and palms-up wrist curls work the front.
+  const forearms = (v: number) => {
+    const back = /reverse|hammer|zottman|palms down|wrist ext/i.test(e.name), front = /zottman|carry|hang|pinch|grip hold|shrug|pull|toes/i.test(e.name) || (!back && /wrist curl/i.test(e.name));
+    if (back || !front) add('forearmback', v);
+    if (front || !back) add('forearmfront', v);
+  };
+  const side = /side plank|side bend|pallof|bicycle|twist|oblique|woodchop/i.test(e.name);
   const core = (v: number) => { add('abs', side ? v / 2 : v); add('obliques', side ? v : v / 2); };
   for (const [list, v] of [[e.main, 1], [e.also, 0.5]] as const)
     for (const m of list) {
       if (m === 'back') back(v);
       else if (m === 'shoulders') shoulders(v);
       else if (m === 'core') core(v);
+      else if (m === 'forearms') forearms(v);
       else add(m, v);
     }
   return out;
@@ -89,9 +96,25 @@ const HOUR = 3600000, LONGEST = 24 * 14;
 export const READY = 3;
 
 export interface Tired { /** % of strength probably still missing. */ loss: number; /** Hours until it counts as ready. 0 means now. */ hours: number }
-/** pace stretches the timing: 1 is the study average, 1.2 takes 20% longer. */
-export function recovery(work: Work[], now: number, pace = 1): Record<Part, Tired> {
+export type Feeling = 'fresh' | 'bit' | 'sore';
+/** You said how a muscle felt. */
+export interface Feel { part: Part; at: number; feel: Feeling }
+/** The range each answer stands for, in % of strength missing, and where to put a muscle that was outside it. */
+const MEANS: Record<Feeling, [number, number, number]> = { fresh: [0, READY, 2.5], bit: [READY, 5.5, 4.3], sore: [5.5, 100, 7] };
+/**
+ * pace stretches the timing: 1 is the study average, 1.2 takes 20% longer.
+ * What you said about a muscle beats the estimate, and the countdown carries on from there.
+ */
+export function recovery(work: Work[], now: number, pace = 1, feels: Feel[] = []): Record<Part, Tired> {
   const m = MODEL, fast = {} as Record<Part, number>, slow = {} as Record<Part, number>;
+  const last = new Map<Part, Feel>();
+  for (const f of feels) if (f.at <= now && now - f.at < LONGEST * HOUR && f.at >= (last.get(f.part)?.at ?? 0)) last.set(f.part, f);
+  const then = new Map([...new Set([...last.values()].map((f) => f.at))].map((at) => [at, recovery(work.map((w) => ({ ...w, sets: w.sets.filter((s) => (s.at ?? w.at) <= at) })), at, pace)]));
+  for (const [p, f] of last) {
+    const was = then.get(f.at)![p].loss, [low, high, put] = MEANS[f.feel];
+    if (was >= low && was <= high) last.delete(p);
+    else slow[p] = 6 * (put / ((LEGS.has(p) ? 1 : m.upper) * m.slow)) ** (1 / m.power) * 0.5 ** ((now - f.at) / HOUR / (m.slowHalf * pace * m.power));
+  }
   // Work fades at the rate that makes the strength lost halve on time.
   const keep = (hours: number, half: number) => 0.5 ** (hours / (half * pace * m.power));
   for (const w of work) {
@@ -99,6 +122,7 @@ export function recovery(work: Work[], now: number, pace = 1): Record<Part, Tire
     for (const s of w.sets) {
       const c = cost(w.e, s, w.rir), hours = Math.max(0, (now - (s.at ?? w.at)) / HOUR);
       if (c && hours < LONGEST) for (const [p, v] of shares) {
+        if ((s.at ?? w.at) <= (last.get(p)?.at ?? 0)) continue;
         fast[p] = (fast[p] ?? 0) + c * v * keep(hours, m.fastHalf);
         slow[p] = (slow[p] ?? 0) + c * v * keep(hours, m.slowHalf);
       }
@@ -125,8 +149,13 @@ export function readyText(t: Tired, now: Date): string {
 
 /** One time you did an exercise: when you started, and the best estimated one-rep max from it. */
 export interface Lift { e: Exercise; at: number; best: number }
-export interface Pace { /** 1 is the study average, 1.2 is 20% slower. */ pace: number; lifts: number; /** Your own lifts have said something clear. */ own: boolean }
+export interface Pace { /** 1 is the study average, 1.2 is 20% slower. */ pace: number; lifts: number; /** Times you said how a muscle felt. */ feels: number; /** Your own lifts and answers have said something clear. */ own: boolean }
 const SPREAD = 0.2;
+/** How likely someone is to give this answer with this much strength missing. People are vague, so it is never near 0 or 1. */
+function chance(feel: Feeling, loss: number): number {
+  const over = (cut: number) => 1 / (1 + (cut / Math.max(0.05, loss)) ** 2.5), tired = over(MEANS.bit[0]), sore = over(MEANS.sore[0]);
+  return 0.05 + 0.85 * (feel === 'fresh' ? 1 - tired : feel === 'bit' ? tired - sore : sore);
+}
 /** Squared distance from the best fitting curve through the points. */
 function offTrend(at: number[], y: number[]): number {
   const mid = (at[0] + at.at(-1)!) / 2, half = (at.at(-1)! - at[0]) / 2 || 1;
@@ -147,21 +176,27 @@ function offTrend(at: number[], y: number[]): number {
 /**
  * Works out whether you recover faster or slower than the studies. If you do worse than your own trend whenever a
  * muscle has had little rest, you need longer; if short rests cost you nothing, you need less. Each pace is scored on
- * how well it explains your lifts, starting from a lean toward the study average that only real evidence moves.
+ * how well it explains your lifts and what you said about how muscles felt, starting from a lean toward the study average that only real evidence moves.
  * How much your lifts bounce around from day to day is measured from your own numbers, so erratic ones count for less.
  */
-export function learnPace(lifts: Lift[], work: Work[]): Pace {
+export function learnPace(lifts: Lift[], work: Work[], feels: Feel[] = []): Pace {
   const by = new Map<string, Lift[]>();
   for (const l of lifts) (by.get(l.e.id) ?? by.set(l.e.id, []).get(l.e.id)!).push(l);
   // The first weeks say more about learning the lift than about recovery, so they are left out.
   const begin = Math.min(...work.map((w) => w.at)) + 14 * 24 * HOUR;
   const groups = [...by.values()].map((g) => g.sort((a, b) => a.at - b.at).slice(3).filter((l) => l.at >= begin)).filter((g) => g.length >= 6 && g[0].e.main.length), n = groups.reduce((t, g) => t + g.length, 0);
-  if (!n) return { pace: 1, lifts: 0, own: false };
   const before = new Map<number, Work[]>();
-  for (const at of new Set(groups.flat().map((l) => l.at))) before.set(at, work.filter((w) => w.at < at && at - w.at < LONGEST * HOUR));
+  for (const at of new Set([...groups.flat(), ...feels].map((l) => l.at))) before.set(at, work.filter((w) => w.at < at && at - w.at < LONGEST * HOUR));
+  // An answer only says something about recovery if that muscle was trained in the last week or so, but not just now.
+  const said = feels.filter((f) => { const ago = before.get(f.at)!.filter((w) => partsOf(w.e)[f.part] && w.sets.some((s) => s.done)).map((w) => (f.at - w.at) / HOUR); return ago.length && Math.min(...ago) >= 12 && Math.min(...ago) <= 24 * 8; });
+  if (!n && !said.length) return { pace: 1, lifts: 0, feels: 0, own: false };
+  const sameTime = (f: Feel) => said.filter((x) => Math.abs(x.at - f.at) < 12 * HOUR).length;
   const grid = Array.from({ length: 25 }, (_, i) => (i - 12) * 0.05);
+  const heard: number[] = [];
   const strays = grid.map((g) => {
     const tired = new Map([...before].map(([at, w]) => [at, recovery(w, at, Math.exp(g))]));
+    // Several answers on one day are partly the same answer, so together they count for less.
+    heard.push(said.reduce((t, f) => t + Math.log(chance(f.feel, tired.get(f.at)![f.part].loss)) / Math.sqrt(sameTime(f)), 0));
     let bad = 0;
     for (const ls of groups) {
       const parts = (Object.entries(partsOf(ls[0].e)) as [Part, number][]).filter(([, v]) => v === 1).map(([p]) => p);
@@ -172,10 +207,10 @@ export function learnPace(lifts: Lift[], work: Work[]): Pace {
     return bad;
   });
   const wobble = Math.min(0.08, Math.max(0.02, Math.sqrt(Math.min(...strays) / Math.max(1, n - 3 * groups.length))));
-  const score = strays.map((bad, i) => -bad / (2 * wobble ** 2) - grid[i] ** 2 / (2 * SPREAD ** 2));
+  const score = strays.map((bad, i) => heard[i] - bad / (2 * wobble ** 2) - grid[i] ** 2 / (2 * SPREAD ** 2));
   const top = Math.max(...score), odds = score.map((s) => Math.exp(s - top)), total = odds.reduce((a, b) => a + b, 0);
   const mean = grid.reduce((t, g, i) => t + g * odds[i], 0) / total, sd = Math.sqrt(grid.reduce((t, g, i) => t + (g - mean) ** 2 * odds[i], 0) / total);
-  return { pace: Math.exp(mean), lifts: n, own: Math.abs(mean) > sd && Math.abs(mean) > 0.05 };
+  return { pace: Math.exp(mean), lifts: n, feels: said.length, own: Math.abs(mean) > sd && Math.abs(mean) > 0.05 };
 }
 
 /** Jumps, sprints and cardio are tiring but don't count toward muscle-building sets. */
