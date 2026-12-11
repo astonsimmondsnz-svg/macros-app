@@ -1,36 +1,49 @@
+import { useId } from 'react';
 import type { Part } from '../lib/body';
 import { PART_NAME } from '../lib/body';
 import type { Sex } from '../lib/plan';
-import { FIGURES, type Figure } from './figure';
+import body from './body/body.json';
+import manBack from './body/male-back.webp';
+import manFront from './body/male-front.webp';
+import womanBack from './body/female-back.webp';
+import womanFront from './body/female-front.webp';
+
+/**
+ * The figures come from a real scanned body: BodyParts3D, © The Database Center for Life Science, CC BY 4.0.
+ * `scripts/body` turns the scan into flat outlines for each muscle, plus a see-through picture of the light and shade on it.
+ */
+interface View { body: string; pieces: { part: Part | null; d: string }[] }
+interface Figure { front: View; back: View; share: Record<'head' | 'neck' | 'shoulders' | 'waist' | 'hips', number> }
+export const FIGURES = body as unknown as Record<Sex, Figure>;
+const LIGHT: Record<Sex, { front: string; back: string }> = { male: { front: manFront, back: manBack }, female: { front: womanFront, back: womanBack } };
 
 /** Grey for nothing, then one hue getting stronger. Red is tiredness, blue is how much you did. */
 export const HEAT = ['#9a9db0', '#eab9c1', '#f28c9b', '#f5566e', '#e3143a'];
 export const COOL = ['#9a9db0', '#a9c6f5', '#7aa8f7', '#4b8bfa', '#1f6bf2'];
-const SKIN = '#3a3e50', OTHER = '#686c80', HAIR = '#565b72';
+const SKIN = '#3a3e50', OTHER = '#686c80';
 
 /** Front and back view, as a man or a woman. `shadeOf` gives 0 to 4 for each part. */
 export default function BodyMap({ sex, shadeOf, colors, label, onPick, picked }: { sex: Sex; shadeOf: (p: Part) => number; colors: string[]; label: string; onPick?: (p: Part) => void; picked?: Part | null }) {
-  const half = (f: Figure) => (
-    <>
-      {f.fingers.map((x, i) => <path key={i} d={x.d} stroke={SKIN} strokeWidth={x.w} strokeLinecap="round" />)}
-      {f.body.map((d, i) => <path key={i} d={d} fill={SKIN} />)}
-      {f.pieces.map(({ part: p, d }, i) => p
-        ? <path key={i} d={d} data-part={p} data-shade={shadeOf(p)} fill={colors[shadeOf(p)]} stroke={picked === p ? '#fff' : SKIN} strokeWidth={picked === p ? 2 : 1.6} strokeLinejoin="round" onClick={onPick && (() => onPick(p))} className={onPick && 'cursor-pointer'}><title>{PART_NAME[p]}</title></path>
-        : <path key={i} d={d} fill={OTHER} stroke={SKIN} strokeWidth={1.6} strokeLinejoin="round" />)}
-    </>
-  );
-  const figure = (f: Figure, x: number) => (
-    <g transform={`translate(${x} 0)`}>
-      {f.behind && <path d={f.behind} fill={HAIR} />}
-      {half(f)}<g transform="scale(-1 1)">{half(f)}</g>
-      <path d={f.head} fill={SKIN} />{f.hair && <path d={f.hair} fill={HAIR} />}
-    </g>
-  );
+  const id = useId();
+  const figure = (side: 'front' | 'back', x: number) => {
+    const f = FIGURES[sex][side], flip = [undefined, 'scale(-1 1)'];
+    return (
+      <g transform={`translate(${x} 0)`}>
+        {flip.map((t, i) => <g key={i} transform={t}><path d={f.body} transform="translate(-2 0)" fill={SKIN} /></g>)}
+        {flip.map((t, i) => <g key={i} transform={t}>{f.pieces.map(({ part: p, d }, k) => p
+          ? <path key={k} d={d} data-part={p} data-shade={shadeOf(p)} fill={colors[shadeOf(p)]} stroke={picked === p ? '#fff' : undefined} strokeWidth={1.6} onClick={onPick && (() => onPick(p))} className={onPick && 'cursor-pointer'}><title>{PART_NAME[p]}</title></path>
+          : <path key={k} d={d} fill={OTHER} />)}</g>)}
+        {flip.map((t, i) => <image key={i} transform={t} href={LIGHT[sex][side]} width={88} height={440} preserveAspectRatio="none" pointerEvents="none" />)}
+      </g>
+    );
+  };
   return (
-    <div className="rounded-3xl p-3" style={{ background: '#1b1d2a' }}>
-      <svg viewBox="-104 -8 418 442" className="mx-auto w-full max-w-[24rem]" role="img" aria-label={label} data-sex={sex}>
-        {figure(FIGURES[sex].front, 0)}{figure(FIGURES[sex].back, 210)}
-        <text x={0} y={432} textAnchor="middle" fontSize={13} fill="#b4b8c8">Front</text><text x={210} y={432} textAnchor="middle" fontSize={13} fill="#b4b8c8">Back</text>
+    <div className="rounded-3xl p-3" style={{ background: 'radial-gradient(120% 90% at 50% 30%, #2b2f45, #171925)' }}>
+      <svg viewBox="-92 -2 368 458" className="mx-auto w-full max-w-[24rem]" role="img" aria-label={label} data-sex={sex}>
+        <defs><radialGradient id={id}><stop offset="0" stopColor="#000" stopOpacity={0.45} /><stop offset="1" stopColor="#000" stopOpacity={0} /></radialGradient></defs>
+        {[0, 184].map((x) => <ellipse key={x} cx={x} cy={431} rx={62} ry={7} fill={`url(#${id})`} />)}
+        {figure('front', 0)}{figure('back', 184)}
+        <text x={0} y={453} textAnchor="middle" fontSize={12} fill="#b4b8c8">Front</text><text x={184} y={453} textAnchor="middle" fontSize={12} fill="#b4b8c8">Back</text>
       </svg>
     </div>
   );

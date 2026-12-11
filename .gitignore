@@ -3,3 +3,6 @@ dist
 dist-family
 *.log
 .env*
+scripts/body/bp3d
+scripts/body/proj.pkl
+__pycache__
