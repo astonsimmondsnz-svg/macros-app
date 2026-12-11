@@ -1,7 +1,7 @@
 // Keeps a full copy of the app on the phone. Only this app's own files are stored.
 const APP = `macros ${registration.scope} `;
-const CACHE = APP + '00bd37f67422';
-const FILES = ['./', "./assets/esm-Ca9E5NFH.js","./assets/index-CjnatGCZ.js","./assets/index-CsTllBHQ.css","./assets/node.browser-ChCEQmfb.js","./assets/node.browser-Cs9dYit8.js","./assets/sdk-5WPmHGb3.js","./assets/search.worker-sP0KLZrT.js","./data/foods.json","./data/products.json","./icons/icon-192.png","./icons/icon-512.png","./icons/icon-maskable.svg","./icons/icon.svg","./icons/maskable-512.png","./index.html","./manifest.json"];
+const CACHE = APP + '018a7a0c7708';
+const FILES = ['./', "./assets/esm-Ca9E5NFH.js","./assets/index-BQjoIqRU.js","./assets/index-CsTllBHQ.css","./assets/node.browser-B2HmscFR.js","./assets/node.browser-BdR6Sp7J.js","./assets/sdk-DBHeJXcJ.js","./assets/search.worker-CIriZlMn.js","./data/foods.json","./data/products.json","./icons/icon-192.png","./icons/icon-512.png","./icons/icon-maskable.svg","./icons/icon.svg","./icons/maskable-512.png","./index.html","./manifest.json"];
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES.filter((f) => f !== './index.html'))).then(() => self.skipWaiting()));
 });
