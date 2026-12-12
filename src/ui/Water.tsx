@@ -28,7 +28,7 @@ const bump = (date: string, by: number) => db.transaction('rw', db.water, async 
 });
 async function addWater(date: string, by: number) {
   const { ml, moved } = await bump(date, by);
-  toast(by > 0 ? `${litres(ml)} so far` : 'Taken off', () => void bump(date, -moved));
+  toast(by > 0 ? `${litres(ml)} so far` : `Took off ${litres(-moved)} · ${litres(ml)} so far`, () => void bump(date, -moved));
 }
 
 /** Water on Today: drinks plus the water in your food, one quick button, and a bar that fills as you go. */
@@ -45,10 +45,11 @@ export default function WaterCard({ date, sex, trainedMin, food }: { date: strin
           <Drop />
           <span className="min-w-0"><span className="block font-semibold tabular-nums">{litres(ml)} <span className="font-normal text-ink-muted">of {litres(goal)} water{ml >= goal && ' ✓'}</span></span><span className="block truncate text-xs text-ink-muted">{litres(drunk)} drunk{food > 0 && ` · ${litres(food)} from food`}</span></span>
         </button>
+        {drunk > 0 && <button onClick={() => void addWater(date, -glass)} aria-label={`Take off a glass of water, ${glass} ml`} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-xl font-semibold leading-none active:opacity-80" style={{ background: 'var(--water-soft)', color: 'var(--water)' }}><span aria-hidden>−</span></button>}
         <button onClick={() => void addWater(date, glass)} aria-label={`Add a glass of water, ${glass} ml`} className="flex h-11 items-center gap-1 rounded-full px-4 text-sm font-semibold active:opacity-80" style={{ background: 'var(--water-soft)', color: 'var(--water)' }}><span aria-hidden className="text-lg leading-none">+</span>Glass</button>
       </div>
       <span className="mt-2 flex h-2.5 overflow-hidden rounded-full bg-surface-track" aria-hidden>
-        {drunk > 0 && <span className="grow block h-full" style={{ width: `${Math.min(100, (drunk / goal) * 100)}%`, background: 'linear-gradient(90deg, var(--water-2), var(--water))' }} />}
+        {drunk > 0 && <span className="block h-full" style={{ width: `${Math.min(100, (drunk / goal) * 100)}%`, background: 'linear-gradient(90deg, var(--water-2), var(--water))' }} />}
         {food > 0 && drunk < goal && <span className="block h-full opacity-45" style={{ width: `${Math.min(100 - (drunk / goal) * 100, (food / goal) * 100)}%`, background: 'var(--water)' }} />}
       </span>
       {open && <WaterSheet date={date} ml={drunk} food={food} goal={goal} sex={sex} trainedMin={trainedMin} onClose={() => setOpen(false)} />}
