@@ -24,7 +24,7 @@ export function WhatItWorks({ sex, e }: { sex: Sex; e: Pick<Exercise, 'main' | '
 }
 
 const READY = (h: number) => (h <= 12 ? 'later today' : h <= 36 ? 'about tomorrow' : `in about ${Math.round(h / 24)} days`);
-const RIR = [{ v: 0, t: 'To failure' }, { v: 1, t: '1 short' }, { v: 2, t: '2 short' }, { v: 3, t: '3 short' }, { v: 4, t: '4+ short' }];
+const RIR = [{ v: 0, t: 'All out' }, { v: 1, t: '1 left' }, { v: 2, t: '2 left' }, { v: 3, t: '3 left' }, { v: 4, t: '4+ left' }];
 
 /** Change reps, sets, effort and speed, and see what that way of doing it mostly builds. */
 export function WhatSetsDo({ e, start, teen }: { e: Exercise; start: Way; teen: boolean }) {

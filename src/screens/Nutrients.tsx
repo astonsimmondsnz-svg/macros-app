@@ -1,7 +1,7 @@
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useState } from 'react';
-import { addDays, dateKey, niceDate } from '../lib/dates';
-import { analyse, db, macrosOf, sum, targetOn, type Entry, type Profile } from '../lib/db';
+import { addDays, dateKey, dayFrom, niceDate } from '../lib/dates';
+import { analyse, db, macrosOf, sum, targetOn, type Analysis, type Entry, type Profile } from '../lib/db';
 import { withMicro } from '../lib/foods';
 import { indexOf, NUTRIENTS, shortOf, show, stateOf, targetFor, totals, type Eaten, type Group, type Nutrient, type State, type Total } from '../lib/nutrients';
 import Chart from '../ui/Chart';
@@ -19,24 +19,25 @@ const goalKcal = (plans: Awaited<ReturnType<typeof analyse>>['plans'], days: str
   return ts.length ? ts.reduce((a, b) => a + b, 0) / ts.length : list.reduce((s, i) => s + i.kcal, 0) / Math.max(1, days.length);
 };
 /** Full days only, so a half-logged day doesn't make everything look low. */
-async function load(profile: Profile) {
-  const a = await analyse(profile), today = dateKey(), from = addDays(today, -30);
+async function load(profile: Profile, done?: Analysis) {
+  const a = done ?? (await analyse(profile)), today = dateKey(), from = addDays(today, -30);
   const entries = await withMicro(await db.entries.where('date').between(from, today, true, true).toArray());
   const full = [...a.days.values()].filter((d) => d.status === 'complete' && d.date < today && d.date >= from).map((d) => d.date).sort();
   return { entries, full, today, plans: a.plans };
 }
 /** What has been low over the last week of full days, lowest first. Null until there are 3 full days to go on. */
-async function lowWeek(profile: Profile) {
-  const { entries, full, today, plans } = await load(profile), days = full.filter((d) => d >= addDays(today, -7));
+async function lowWeek(profile: Profile, done?: Analysis) {
+  const { entries, full, today, plans } = await load(profile, done), days = full.filter((d) => d >= addDays(today, -7));
   if (days.length < 3) return null;
   const list = entries.filter((e) => days.includes(e.date)).map(asEaten), ts = totals(list, days.length), kcal = goalKcal(plans, days, list);
   return shortOf(ts, (k) => targetFor(k, profile, kcal)).map((s) => ({ key: s.x.key, name: s.x.name, share: s.t.amount / s.target! }));
 }
 export const lowLately = async (profile: Profile) => (await lowWeek(profile)) ?? [];
-export const useShort = (profile: Profile) => useLiveQuery(async () => (await lowWeek(profile))?.map((l) => l.name) ?? null, [profile]);
+/** Takes the analysis Today already has, so the whole food log isn't read twice. */
+export const useShort = (profile: Profile, done?: Analysis) => useLiveQuery(async () => (done ? (await lowWeek(profile, done))?.map((l) => l.name) ?? null : null), [profile, done]);
 
 export default function NutrientsScreen({ q, profile }: { q: URLSearchParams; profile: Profile }) {
-  const day = q.get('d') ?? dateKey();
+  const day = dayFrom(q.get('d')) ?? dateKey();
   const [range, setRange] = useState<'day' | 'week' | 'month' | null>(null);
   const [open, setOpen] = useState<Nutrient | null>(null);
   const data = useLiveQuery(() => load(profile), [profile]);

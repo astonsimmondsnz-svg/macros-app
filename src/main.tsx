@@ -1,10 +1,11 @@
 import { useLiveQuery } from 'dexie-react-hooks';
-import { useEffect } from 'react';
+import { Component, useEffect, useState, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
 import './index.css';
 import './lib/theme';
 import './lib/install';
-import { getProfile } from './lib/db';
+import { getProfile, saveBackup, tidyPhotos, type Profile } from './lib/db';
+import { dateKey } from './lib/dates';
 import { warmUp } from './lib/foods';
 import AddScreen from './screens/Add';
 import ActivityScreen from './screens/Activity';
@@ -51,11 +52,37 @@ function Nav({ path }: { path: string }) {
     </nav>
   );
 }
+/** Shown in place of a blank screen if something breaks, with a way to get your data out first. */
+function Broken() {
+  return (
+    <main className="mx-auto max-w-md px-4 pt-safe"><div className="card mt-10 space-y-3"><h1 className="text-lg font-semibold">Something went wrong</h1>
+      <p className="text-sm text-ink-muted">Your food, weights and workouts are still saved on this phone. Reloading usually fixes it. If it keeps happening, save a backup first so nothing can be lost.</p>
+      <button className="btn w-full" onClick={() => location.reload()}>Reload</button><button className="btn2 w-full" onClick={() => void saveBackup().catch(() => {})}>Save backup</button>
+      <button className="btn2 w-full" onClick={() => { location.hash = '/'; location.reload(); }}>Go to Today</button></div></main>
+  );
+}
+class Guard extends Component<{ children: ReactNode }, { broken: boolean }> {
+  state = { broken: false };
+  static getDerivedStateFromError() { return { broken: true }; }
+  render() { return this.state.broken ? <Broken /> : this.props.children; }
+}
+/** Today's date, checked again each time the app comes back to the front, so a phone left on overnight logs to the right day. */
+function useDay() {
+  const [day, set] = useState(dateKey);
+  useEffect(() => {
+    const f = () => set(dateKey()), t = setInterval(f, 30000);
+    document.addEventListener('visibilitychange', f); addEventListener('focus', f);
+    return () => { clearInterval(t); document.removeEventListener('visibilitychange', f); removeEventListener('focus', f); };
+  }, []);
+  return day;
+}
 function App() {
+  useDay();
   const [path, q] = useRoute();
-  const profile = useLiveQuery(getProfile, [], undefined);
+  const profile = useLiveQuery<Profile | null | 'broken', undefined>(() => getProfile().catch(() => 'broken' as const), [], undefined);
   useEffect(() => warmUp(), []);
   if (profile === undefined) return null;
+  if (profile === 'broken') return <Broken />;
   if (profile === null) return <main className="mx-auto max-w-md px-4 pt-safe"><Onboarding /><Toaster /></main>;
   const screen = path === '/add' ? <AddScreen q={q} /> : path === '/scan' ? <ScanScreen q={q} profile={profile} /> : path === '/photo' ? <PhotoScreen q={q} profile={profile} />
     : path === '/train' ? <Train profile={profile} /> : path === '/workout' ? <WorkoutScreen q={q} profile={profile} /> : path === '/routine' ? <RoutineScreen q={q} profile={profile} /> : path === '/setup' ? <SetupScreen profile={profile} /> : path === '/exercise' ? <ExerciseScreen q={q} profile={profile} /> : path === '/activity' ? <ActivityScreen q={q} profile={profile} />
@@ -69,7 +96,17 @@ function App() {
     </>
   );
 }
-createRoot(document.getElementById('root')!).render(<App />);
-if (import.meta.env.PROD && 'serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(() => {});
+createRoot(document.getElementById('root')!).render(<Guard><App /></Guard>);
+if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+  // When a new version takes over, load it the next time the app is out of sight, so nothing typed is lost.
+  const had = !!navigator.serviceWorker.controller;
+  let stale = false;
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (had) stale = true; });
+  document.addEventListener('visibilitychange', () => { if (stale && document.hidden) location.reload(); });
+  navigator.serviceWorker.register('./sw.js').catch(() => {});
+}
+// A page still running the old version can ask for a file the new version no longer has.
+addEventListener('vite:preloadError', () => location.reload());
 // Ask Android not to clear this data when the phone is low on space.
 void navigator.storage?.persist?.();
+setTimeout(() => void tidyPhotos().catch(() => {}), 5000);

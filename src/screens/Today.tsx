@@ -1,12 +1,13 @@
+import { store } from '../lib/store';
 import { useLiveQuery } from 'dexie-react-hooks';
 import type React from 'react';
 import { useEffect, useState } from 'react';
-import { addDays, dateKey, niceDate } from '../lib/dates';
+import { addDays, dateKey, dayFrom, FIRST_DAY, niceDate } from '../lib/dates';
 import { nextRoutine, useGym } from '../lib/gym';
 import { analyse, checkIn, db, guessSlot, macrosOf, SLOTS, sum, targetOn, type Entry, type MealSlot, type Profile } from '../lib/db';
 import { useShort } from './Nutrients';
 import CopyMeals, { copyTo } from '../ui/CopyMeals';
-import FoodSheet, { entryFood } from '../ui/FoodSheet';
+import FoodSheet, { DayField, entryFood, SlotPicker } from '../ui/FoodSheet';
 import { cx, g1, go, n0, Note, Num, Sheet, toast } from '../ui/kit';
 import { isTeen } from '../lib/plan';
 import MacroRings from '../ui/MacroRings';
@@ -19,22 +20,22 @@ const EMOJI: Record<MealSlot, string> = { breakfast: '🥣', lunch: '🥗', dinn
 
 export default function Today({ profile, q }: { profile: Profile; q: URLSearchParams }) {
   const today = dateKey();
-  const date = q.get('d') ?? today;
-  const a = useLiveQuery(() => analyse(profile), [profile]);
+  const date = dayFrom(q.get('d'), today) ?? today;
+  const a = useLiveQuery(() => analyse(profile), [profile, dateKey()]);
   const entries = useLiveQuery(() => db.entries.where('date').equals(date).sortBy('ts'), [date]);
   const before = useLiveQuery(() => db.entries.where('date').equals(addDays(date, -1)).sortBy('ts'), [date]) ?? [];
   const gym = useGym();
-  const short = useShort(profile);
-  const [left, setLeft] = useState(() => localStorage.getItem('left') !== '0');
+  const short = useShort(profile, a);
+  const [left, setLeft] = useState(() => store.get('left') !== '0');
   const [edit, setEdit] = useState<Entry | null>(null);
   const [menu, setMenu] = useState(false);
-  const [quick, setQuick] = useState<MealSlot | null>(null);
+  const [quick, setQuick] = useState<{ slot: MealSlot; entry?: Entry } | null>(null);
   const [copy, setCopy] = useState(false);
   const [weigh, setWeigh] = useState(false);
   const [save, setSave] = useState<{ slot: MealSlot; items: Entry[] } | null>(null);
   const [group, setGroup] = useState<Extract<Line, { kind: 'group' }> | null>(null);
   const [open, setOpen] = useState<Set<MealSlot>>(new Set());
-  useEffect(() => localStorage.setItem('left', left ? '1' : '0'), [left]);
+  useEffect(() => store.set('left', left ? '1' : '0'), [left]);
   if (!a || !entries) return null;
 
   const goals = targetOn(a.plans, date) ?? { kcal: 0, protein: 0, carbs: 0, fat: 0 };
@@ -54,10 +55,11 @@ export default function Today({ profile, q }: { profile: Profile; q: URLSearchPa
         <label className="relative text-center">
           <h1 className="text-xl font-semibold text-ink">{niceDate(date)}</h1>
           <div className="text-xs text-ink-muted">{new Date(date + 'T12:00').toLocaleDateString([], { day: 'numeric', month: 'long', year: 'numeric' })}</div>
-          <input type="date" aria-label="Pick a day" max={today} value={date} onChange={(e) => e.target.value && to(e.target.value)} onClick={(e) => e.currentTarget.showPicker?.()} className="absolute inset-0 opacity-0" />
+          <input type="date" aria-label="Pick a day" min={FIRST_DAY} max={today} value={date} onChange={(e) => e.target.value && to(e.target.value)} onClick={(e) => e.currentTarget.showPicker?.()} className="absolute inset-0 opacity-0" />
         </label>
         <button aria-label="Next day" disabled={date >= today} onClick={() => to(addDays(date, 1))} className="h-11 w-11 text-2xl text-ink-muted disabled:opacity-20">›</button>
       </header>
+      {date !== today && <div className="-mt-1 mb-2 flex justify-center"><button onClick={() => to(today)} className="min-h-11 rounded-full border border-surface-border bg-surface px-4 text-sm font-medium text-brand-700">Back to today</button></div>}
 
       {date === today && ci.due && (
         <button onClick={() => go('/plan')} className="mb-3 w-full rounded-2xl bg-brand-600 p-3 text-left text-white">
@@ -65,7 +67,7 @@ export default function Today({ profile, q }: { profile: Profile; q: URLSearchPa
           <div className="text-sm text-white/90">See what changed and update your targets →</div>
         </button>
       )}
-      <Nudges show={date === today} gym={gym} teen={isTeen(profile)} />
+      <Nudges show={date === today} gym={gym} teen={isTeen(profile)} onWeigh={() => setWeigh(true)} />
       <MacroRings totals={sum(entries)} goals={goals} left={left} onToggle={() => setLeft(!left)} onOpen={() => go(`/nutrients?d=${date}`)} low={short?.length ? short.slice(0, 2) : undefined} />
 
       <div className="mt-3 grid grid-cols-2 gap-3">
@@ -86,7 +88,7 @@ export default function Today({ profile, q }: { profile: Profile; q: URLSearchPa
 
       {day?.status === 'suspect' && date < today && (
         <div className="mt-3"><Note tone="warn">Only {n0(day.kcal)} kcal is logged. Was that everything?
-          <div className="mt-2 flex gap-2"><button className="btn2 !py-2" onClick={() => mark('complete')}>Yes, that's all</button><button className="btn2 !py-2" onClick={() => mark('partial')}>No, I missed some</button></div></Note></div>
+          <div className="mt-2 flex gap-2"><button className="btn2 min-h-11 !py-2" onClick={() => mark('complete')}>Yes, that's all</button><button className="btn2 min-h-11 !py-2" onClick={() => mark('partial')}>No, I missed some</button></div></Note></div>
       )}
 
       <div className="mt-4 space-y-3">
@@ -98,11 +100,10 @@ export default function Today({ profile, q }: { profile: Profile; q: URLSearchPa
               <div className="flex items-center gap-2 pl-4 pr-2 py-2">
                 <span aria-hidden>{EMOJI[slot]}</span>
                 <h2 className="flex-1 font-semibold capitalize">{slot}</h2>
-                {items.length > 0 && <button onClick={() => setSave({ slot, items })} className="h-11 px-2 text-xs font-medium text-brand-700">Save as meal</button>}
-                {items.length > 0 && <span className="text-sm tabular-nums text-ink-muted">{n0(t.kcal)}</span>}
+                {items.length > 0 && <span className="text-sm tabular-nums text-ink-muted">{n0(t.kcal)} kcal</span>}
                 <button aria-label={`Add to ${slot}`} onClick={() => add(slot)} className="h-11 w-11 text-2xl text-brand-700">+</button>
               </div>
-              <Lines lines={linesOf(items)} open={open.has(slot)} onOpen={() => { const x = new Set(open); if (x.has(slot)) x.delete(slot); else x.add(slot); setOpen(x); }} show={(l) => (l.kind === 'one' ? <Row key={l.e.id} e={l.e} onClick={() => setEdit(l.e)} /> : <GroupRow key={l.id} line={l} onEdit={setEdit} onMore={() => setGroup(l)} />)} />
+              <Lines lines={linesOf(items)} onSave={items.length > 1 ? () => setSave({ slot, items }) : undefined} open={open.has(slot)} onOpen={() => { const x = new Set(open); if (x.has(slot)) x.delete(slot); else x.add(slot); setOpen(x); }} show={(l) => (l.kind === 'one' ? <Row key={l.e.id} e={l.e} onClick={() => setEdit(l.e)} /> : <GroupRow key={l.id} line={l} onEdit={setEdit} onMore={() => setGroup(l)} />)} />
               {last.length > 0 && <button onClick={() => void copyTo(last, date)} className="flex min-h-11 w-full items-center gap-2 border-t border-surface-border px-4 py-2 text-left text-xs text-ink-muted active:bg-surface-alt"><Icon small d="M9 9h10v11H9zM5 15V4h10" /><span className="min-w-0 flex-1 truncate">Same as {date === today ? 'yesterday' : 'the day before'}: {namesOf(last)}</span><span className="tabular-nums">{n0(sum(last).kcal)}</span></button>}
             </section>
           );
@@ -111,11 +112,11 @@ export default function Today({ profile, q }: { profile: Profile; q: URLSearchPa
 
       {date < today && day && day.status !== 'suspect' && (
         <div className="mt-4 text-center text-sm text-ink-muted">
-          {day.status === 'partial' ? <>Marked as not fully logged, so it won't affect your targets. <button className="underline" onClick={() => mark(null)}>Undo</button></> : day.status === 'complete' && <button className="underline min-h-11" onClick={() => mark('partial')}>I didn't log everything this day</button>}
+          {day.status === 'partial' ? <>Marked as not fully logged, so it won't affect your targets. <button className="min-h-11 underline" onClick={() => mark(null)}>Undo</button></> : day.status === 'complete' && <button className="underline min-h-11" onClick={() => mark('partial')}>I didn't log everything this day</button>}
         </div>
       )}
       {date < today && (!day || day.status === 'empty') && <div className="mt-4 text-center text-sm text-ink-muted">Nothing logged, so this day is skipped. <button className="underline min-h-11" onClick={() => mark('fasted')}>I really ate nothing</button></div>}
-      {day?.status === 'fasted' && <div className="mt-4 text-center text-sm text-ink-muted">Counted as a day of eating nothing. <button className="underline" onClick={() => mark(null)}>Undo</button></div>}
+      {day?.status === 'fasted' && <div className="mt-4 text-center text-sm text-ink-muted">Counted as a day of eating nothing. <button className="min-h-11 underline" onClick={() => mark(null)}>Undo</button></div>}
 
       <button onClick={() => setMenu(true)} aria-label="Log food" className="fixed bottom-24 right-4 z-20 flex h-16 w-16 items-center justify-center rounded-full bg-brand-600 text-white shadow-lg shadow-brand-600/30 active:bg-brand-800">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.5} strokeLinecap="round" className="h-8 w-8" aria-hidden><path d="M12 5v14M5 12h14" /></svg>
@@ -124,15 +125,15 @@ export default function Today({ profile, q }: { profile: Profile; q: URLSearchPa
       {menu && (
         <Sheet title="Log food" onClose={() => setMenu(false)}>
           <div className="grid grid-cols-2 gap-3">
-            {([['📷', 'Photo', 'AI finds the foods', `/photo?d=${date}`], ['🔍', 'Search', '90,000 foods, works offline', `/add?d=${date}`], ['🎯', 'Barcode', 'Scan a packet', `/scan?d=${date}`], ['⭐', 'My meals', 'Meals and recipes you saved', `/add?d=${date}&tab=mine`], ['💬', 'Describe it', 'Type what you had, AI finds it', `/photo?d=${date}&say=1`], ['💡', 'Ideas', goals.kcal - sum(entries).kcal >= 150 ? `For your last ${n0(goals.kcal - sum(entries).kcal)} kcal` : 'What fits what is left', `/ideas?d=${date}`]] as const).map(([i, t, d, h]) => (
-              <button key={t} onClick={() => go(h)} className="flex flex-col items-start gap-1 rounded-2xl border border-surface-border p-3 text-left active:bg-surface-alt"><span className="text-2xl" aria-hidden>{i}</span><span className="font-medium">{t}</span><span className="text-xs text-ink-muted">{d}</span></button>
+            {([['🔍', 'Search', 'Foods and your saved meals', `/add?d=${date}`, true], ['🎯', 'Barcode', 'Scan a packet', `/scan?d=${date}`, true], ['📷', 'Photo or describe', profile.aiKey ? 'AI finds the foods' : 'Needs a one-off set-up', `/photo?d=${date}`, !!profile.aiKey], ['💡', 'Ideas', goals.kcal - sum(entries).kcal >= 150 ? `For your last ${n0(goals.kcal - sum(entries).kcal)} kcal` : 'What fits what is left', `/ideas?d=${date}`, true]] as const).map(([i, t, d, h, on]) => (
+              <button key={t} onClick={() => go(h)} className="flex flex-col items-start gap-1 rounded-2xl border border-surface-border p-3 text-left active:bg-surface-alt"><span className={cx('text-2xl', !on && 'opacity-50')} aria-hidden>{i}</span><span className={cx('font-medium', !on && 'text-ink-muted')}>{t}</span><span className="text-xs text-ink-muted">{d}</span></button>
             ))}
           </div>
-          <div className="mt-3 grid grid-cols-2 gap-3"><button onClick={() => { setMenu(false); setCopy(true); }} className="btn2">Copy a day</button><button onClick={() => { setMenu(false); setQuick(guessSlot()); }} className="btn2">Just enter calories</button></div>
+          <div className="mt-3 grid grid-cols-2 gap-3"><button onClick={() => { setMenu(false); setCopy(true); }} className="btn2">Copy a day</button><button onClick={() => { setMenu(false); setQuick({ slot: guessSlot() }); }} className="btn2">Just enter calories</button></div>
         </Sheet>
       )}
-      {edit && <FoodSheet food={entryFood(edit)} entry={edit} grams={edit.grams} date={date} slot={edit.slot} onClose={() => setEdit(null)} onDone={() => setEdit(null)} />}
-      {quick && <Quick date={date} slot={quick} onClose={() => setQuick(null)} />}
+      {edit && (edit.source === 'quick' ? <Quick date={date} slot={edit.slot} entry={edit} onClose={() => setEdit(null)} /> : <FoodSheet food={entryFood(edit)} entry={edit} grams={edit.grams} date={date} slot={edit.slot} onClose={() => setEdit(null)} onDone={() => setEdit(null)} />)}
+      {quick && <Quick date={date} {...quick} onClose={() => setQuick(null)} />}
       {copy && <CopyMeals date={date} onClose={() => setCopy(false)} />}
       {weigh && <Weigh date={date} kg={weight?.kg ?? null} last={a.now?.trendKg ?? profile.startKg} onClose={() => setWeigh(false)} />}
       {save && <SaveMeal {...save} onClose={() => setSave(null)} />}
@@ -142,18 +143,20 @@ export default function Today({ profile, q }: { profile: Profile; q: URLSearchPa
 }
 const Icon = ({ d, small }: { d: string; small?: boolean }) => <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.9} strokeLinecap="round" strokeLinejoin="round" className={small ? 'h-4 w-4 shrink-0' : 'h-6 w-6 shrink-0'} aria-hidden><path d={d} /></svg>;
 /** The biggest food in a meal first. The rest fold away under one line until you open them. */
-function Lines({ lines, open, onOpen, show }: { lines: Line[]; open: boolean; onOpen: () => void; show: (l: Line) => React.ReactNode }) {
-  if (lines.length < 2) return <>{lines.map(show)}</>;
-  const kcal = (l: Line) => sum(l.kind === 'one' ? [l.e] : l.items).kcal, top = lines.reduce((a, b) => (kcal(b) > kcal(a) ? b : a));
-  const rest = lines.filter((l) => l !== top), name = (l: Line) => (l.kind === 'one' ? l.e.name.split(',')[0] : l.name);
+function Lines({ lines, open, onOpen, onSave, show }: { lines: Line[]; open: boolean; onOpen: () => void; onSave?: () => void; show: (l: Line) => React.ReactNode }) {
+  const kcal = (l: Line) => sum(l.kind === 'one' ? [l.e] : l.items).kcal, name = (l: Line) => (l.kind === 'one' ? l.e.name.split(',')[0] : l.name);
+  const fold = lines.length > 1, top = new Set(fold ? [lines.reduce((a, b) => (kcal(b) > kcal(a) ? b : a))] : lines), rest = lines.filter((l) => !top.has(l));
   return (
     <>
-      {open ? lines.map(show) : show(top)}
-      <button aria-expanded={open} onClick={onOpen} className="flex min-h-11 w-full items-center gap-2 border-t border-surface-border px-4 py-2 text-left text-xs text-ink-muted active:bg-surface-alt">
-        <svg viewBox="0 0 24 24" className={cx('h-4 w-4 shrink-0 transition-transform', open && 'rotate-180')} fill="none" stroke="currentColor" strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="m6 9 6 6 6-6" /></svg>
-        <span className="min-w-0 flex-1 truncate">{open ? 'Show less' : `${rest.length} more: ${rest.map(name).join(', ')}`}</span>
-        {!open && <span className="tabular-nums">{n0(rest.reduce((t, l) => t + kcal(l), 0))}</span>}
-      </button>
+      {lines.filter((l) => open || top.has(l)).map(show)}
+      {(fold || onSave) && <div className="flex items-center border-t border-surface-border text-xs text-ink-muted">
+        {fold ? <button aria-expanded={open} onClick={onOpen} className="flex min-h-11 min-w-0 flex-1 items-center gap-2 px-4 py-2 text-left active:bg-surface-alt">
+          <svg viewBox="0 0 24 24" className={cx('h-4 w-4 shrink-0 transition-transform', open && 'rotate-180')} fill="none" stroke="currentColor" strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="m6 9 6 6 6-6" /></svg>
+          <span className="min-w-0 flex-1 truncate">{open ? 'Show less' : `${rest.length} more: ${rest.map(name).join(', ')}`}</span>
+          {!open && <span className="tabular-nums">{n0(rest.reduce((t, l) => t + kcal(l), 0))}</span>}
+        </button> : <span className="flex-1" />}
+        {onSave && <button onClick={onSave} className="min-h-11 shrink-0 px-4 font-medium text-brand-700">Save as meal</button>}
+      </div>}
     </>
   );
 }
@@ -178,17 +181,28 @@ function Row({ e, onClick, inner }: { e: Entry; onClick: () => void; inner?: boo
         <div className="truncate text-sm font-medium text-ink">{e.name}</div>
         <div className="truncate text-xs text-ink-muted">{e.source === 'quick' ? 'Quick entry' : `${g1(e.grams)} g`}{e.brand && ` · ${e.brand}`}{e.source === 'ai' && ' · AI estimate'}</div>
       </div>
-      <div className="text-right"><div className="text-sm font-semibold tabular-nums">{n0(m.kcal)}</div><div className="text-[11px] tabular-nums text-ink-muted">P {g1(m.protein)} · C {g1(m.carbs)} · F {g1(m.fat)}</div></div>
+      <div className="text-right"><div className="text-sm font-semibold tabular-nums">{n0(m.kcal)}</div><div className="text-xs tabular-nums text-ink-muted">P {g1(m.protein)} · C {g1(m.carbs)} · F {g1(m.fat)}</div></div>
     </button>
   );
 }
-function Quick({ date, slot, onClose }: { date: string; slot: MealSlot; onClose: () => void }) {
-  const [v, set] = useState<{ kcal: number | null; protein: number | null; carbs: number | null; fat: number | null }>({ kcal: null, protein: null, carbs: null, fat: null });
+/** Calories with no food behind them. Also how such an entry is changed later, so you edit calories and not a made-up weight. */
+function Quick({ date, slot: startSlot, entry, onClose }: { date: string; slot: MealSlot; entry?: Entry; onClose: () => void }) {
+  const was = entry ? macrosOf(entry.per100, entry.grams) : null, r = (x: number) => Math.round(x * 10) / 10 || null;
+  const [v, set] = useState<{ kcal: number | null; protein: number | null; carbs: number | null; fat: number | null }>(was ? { kcal: Math.round(was.kcal), protein: r(was.protein), carbs: r(was.carbs), fat: r(was.fat) } : { kcal: null, protein: null, carbs: null, fat: null });
+  const [slot, setSlot] = useState(startSlot), [day, setDay] = useState(entry?.date ?? date);
   const kcal = v.kcal ?? (v.protein ?? 0) * 4 + (v.carbs ?? 0) * 4 + (v.fat ?? 0) * 9;
+  const save = async () => {
+    const row = { slot, date: day, grams: 100, per100: { kcal, protein: v.protein ?? 0, carbs: v.carbs ?? 0, fat: v.fat ?? 0, fibre: 0 } };
+    if (entry) { await db.entries.update(entry.id!, row); toast(day !== entry.date ? `Moved to ${niceDate(day).toLowerCase()}` : 'Saved', () => void db.entries.put(entry)); }
+    else { const id = await db.entries.add({ ...row, ts: Date.now(), name: 'Quick entry', source: 'quick' }); toast(`${n0(kcal)} kcal added to ${slot}`, () => void db.entries.delete(id)); }
+    onClose();
+  };
   return (
-    <Sheet title="Just enter calories" onClose={onClose} action={<button className="btn w-full" disabled={!kcal} onClick={async () => { await db.entries.add({ date, slot, ts: Date.now(), name: 'Quick entry', grams: 100, source: 'quick', per100: { kcal, protein: v.protein ?? 0, carbs: v.carbs ?? 0, fat: v.fat ?? 0, fibre: 0 } }); onClose(); }}>Add {n0(kcal)} kcal</button>}>
-      <Num label="Calories" unit="kcal" value={v.kcal} onChange={(kcal) => set({ ...v, kcal })} />
+    <Sheet title={entry ? 'Quick entry' : 'Just enter calories'} onClose={onClose} action={<div className="flex gap-2">{entry && <button className="btn2 text-bad" onClick={async () => { await db.entries.delete(entry.id!); toast('Removed', () => void db.entries.put(entry)); onClose(); }}>Delete</button>}<button className="btn flex-1" disabled={!kcal} onClick={save}>{entry ? 'Save' : 'Add'} {n0(kcal)} kcal</button></div>}>
+      <Num label="Calories" unit="kcal" autoFocus={!entry} value={v.kcal} onChange={(kcal) => set({ ...v, kcal })} />
       <div className="mt-3 grid grid-cols-3 gap-2">{(['protein', 'carbs', 'fat'] as const).map((k) => <Num key={k} label={k[0].toUpperCase() + k.slice(1)} unit="g" value={v[k]} onChange={(x) => set({ ...v, [k]: x })} />)}</div>
+      <div className="mt-4"><SlotPicker value={slot} onChange={setSlot} /></div>
+      {entry && <DayField value={day} onChange={setDay} />}
       <p className="mt-3 text-xs text-ink-muted">A rough guess beats leaving a meal out.</p>
     </Sheet>
   );
@@ -198,8 +212,8 @@ function Weigh({ date, kg, last, onClose }: { date: string; kg: number | null; l
   const bad = v !== null && (v < 30 || v > 350);
   const odd = v !== null && !bad && Math.abs(v - last) > last * 0.06;
   return (
-    <Sheet title={`Weight · ${niceDate(date)}`} onClose={onClose} action={<div className="flex gap-2">{kg !== null && <button className="btn2 text-bad" onClick={async () => { await db.weights.delete(date); onClose(); }}>Delete</button>}<button className="btn flex-1" disabled={!v || bad} onClick={async () => { await db.weights.put({ date, kg: v! }); toast('Weight saved'); onClose(); }}>Save</button></div>}>
-      <Num label="Weight" unit="kg" step="0.1" value={v} onChange={set} placeholder={last.toFixed(1)} />
+    <Sheet title={`Weight · ${niceDate(date)}`} onClose={onClose} action={<div className="flex gap-2">{kg !== null && <button className="btn2 text-bad" onClick={async () => { await db.weights.delete(date); toast('Weight removed', () => void db.weights.put({ date, kg })); onClose(); }}>Delete</button>}<button className="btn flex-1" disabled={!v || bad} onClick={async () => { await db.weights.put({ date, kg: v! }); toast('Weight saved'); onClose(); }}>Save</button></div>}>
+      <Num label="Weight" unit="kg" step="0.1" autoFocus value={v} onChange={set} placeholder={last.toFixed(1)} />
       {odd && <div className="mt-3"><Note tone="warn">That is {Math.abs(v! - last).toFixed(1)} kg from your recent trend. Is it right?</Note></div>}
       <p className="mt-3 text-xs text-ink-muted">Best first thing in the morning, after the toilet and before eating. Daily jumps are mostly water and are smoothed out.</p>
     </Sheet>
@@ -219,7 +233,7 @@ function GroupRow({ line, onEdit, onMore }: { line: Extract<Line, { kind: 'group
             <div className="truncate text-sm font-medium text-ink">{line.name}</div>
             <div className="truncate text-xs text-ink-muted">{line.items.length} {line.items.length === 1 ? 'food' : 'foods'} · {line.items.map((e) => e.name.split(',')[0]).join(', ')}</div>
           </div>
-          <div className="text-right"><div className="text-sm font-semibold tabular-nums">{n0(m.kcal)}</div><div className="text-[11px] tabular-nums text-ink-muted">P {g1(m.protein)} · C {g1(m.carbs)} · F {g1(m.fat)}</div></div>
+          <div className="text-right"><div className="text-sm font-semibold tabular-nums">{n0(m.kcal)}</div><div className="text-xs tabular-nums text-ink-muted">P {g1(m.protein)} · C {g1(m.carbs)} · F {g1(m.fat)}</div></div>
         </button>
         <button aria-label={`Options for ${line.name}`} onClick={onMore} className="h-11 w-10 shrink-0 text-xl text-ink-muted">⋯</button>
       </div>

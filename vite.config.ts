@@ -13,12 +13,16 @@ function offline() {
     apply: 'build' as const,
     closeBundle() {
       const walk = (d: string): string[] => readdirSync(d).flatMap((f) => (statSync(join(d, f)).isDirectory() ? walk(join(d, f)) : [join(d, f)]));
-      const files = walk(out).filter((f) => !f.endsWith('sw.js'));
+      const all = walk(out).filter((f) => !f.endsWith('sw.js')), name = (f: string) => './' + relative(out, f).split('\\').join('/');
+      const big = (f: string) => name(f).startsWith('./data/'), sum = (f: string) => createHash('sha256').update(readFileSync(f)).digest('hex').slice(0, 12);
       const hash = createHash('sha256');
-      for (const f of files) hash.update(readFileSync(f));
+      for (const f of all) hash.update(readFileSync(f));
       const sw = readFileSync(join(out, 'sw.js'), 'utf8')
         .replace('__VERSION__', hash.digest('hex').slice(0, 12))
-        .replace("'__FILES__'", files.map((f) => JSON.stringify('./' + relative(out, f))).join(','));
+        .replace("'__FILES__'", all.filter((f) => !big(f)).map((f) => JSON.stringify(name(f))).join(','))
+        .replace('{ __DATA__: 0 }', JSON.stringify(Object.fromEntries(all.filter(big).map((f) => [name(f), sum(f)]))));
+      // The family build must hold no Google AI code at all, so stop if any got in.
+      if (out === 'dist-family') for (const f of all) if (/\.(js|html)$/.test(f) && /generativelanguage|x-goog-api-key/.test(readFileSync(f, 'utf8'))) throw new Error(`Google AI code found in the family build: ${f}`);
       writeFileSync(join(out, 'sw.js'), sw);
     },
   };

@@ -28,6 +28,20 @@ addEventListener('popstate', () => {
   if (skip) { skip = false; return; }
   if (steps && (history.state?.sheet ?? 0) < steps) { steps--; sheets.at(-1)?.close(); }
 });
+/** Where each page was scrolled to, so the phone's back button returns you to the same spot. */
+const scrolls = new Map<string, number>();
+let forward = false;
+const leave = () => { scrolls.set(location.hash, scrollY); forward = true; };
+function settle() {
+  if (forward) { forward = false; return scrollTo(0, 0); }
+  const y = scrolls.get(location.hash) ?? 0, until = Date.now() + 800;
+  // The page fills in a moment after it opens, so keep trying until it is tall enough.
+  const tryIt = () => { scrollTo(0, y); if (y && Math.abs(scrollY - y) > 2 && Date.now() < until) requestAnimationFrame(tryIt); };
+  tryIt();
+}
+addEventListener('popstate', () => { if (!forward) scrolls.set(lastHash, scrollY); });
+let lastHash = location.hash;
+history.scrollRestoration = 'manual';
 export function go(path: string, replace = false) {
   // A pop-up that just closed may still be stepping back. Let it finish, or it would undo this move.
   if (skip) { after = () => go(path, replace); return; }
@@ -41,13 +55,14 @@ export function go(path: string, replace = false) {
     after = () => arrive(path);
     return history.go(-back);
   }
-  if (replace) arrive(path); else location.hash = path;
+  leave();
+  if (replace) arrive(path); else if (location.hash === `#${path}`) forward = false; else location.hash = path;
 }
 export function useRoute(): [string, URLSearchParams] {
   const read = () => location.hash.slice(1) || '/';
   const [r, set] = useState(read);
   useEffect(() => {
-    const f = () => { set(read()); scrollTo(0, 0); };
+    const f = () => { set(read()); lastHash = location.hash; settle(); };
     addEventListener('hashchange', f);
     return () => removeEventListener('hashchange', f);
   }, []);
@@ -72,6 +87,9 @@ export function Sheet({ title, onClose, children, action }: { title: string; onC
   // Dragging down from the top bar, or from the content when it's scrolled to the top, pulls the pop-up down.
   const drag = useRef<{ x: number; y: number; t: number; on: boolean; dy: number; head: boolean } | null>(null);
   const [dy, setDy] = useState(0);
+  // Once you have typed something, a stray tap outside no longer throws it away.
+  const typed = useRef(false);
+  const outside = () => { if (typed.current) toast('Tap ✕ to close without saving'); else onClose(); };
   const start = (e: TouchEv) => {
     const at = e.target as HTMLElement, head = !body.current?.contains(at);
     if (e.touches.length > 1 || at.closest('input,textarea,select,[data-nodrag]') || (!head && (body.current?.scrollTop ?? 0) > 0)) return;
@@ -96,7 +114,8 @@ export function Sheet({ title, onClose, children, action }: { title: string; onC
   };
   useEffect(() => {
     const before = document.activeElement as HTMLElement | null;
-    ref.current?.focus();
+    // A box that asked to be typed in straight away keeps the cursor.
+    if (!ref.current?.contains(document.activeElement)) ref.current?.focus();
     const me = { close: () => close.current() };
     const f = (e: KeyboardEvent) => {
       if (sheets.at(-1) !== me) return;
@@ -110,11 +129,11 @@ export function Sheet({ title, onClose, children, action }: { title: string; onC
     sheets.push(me); sync();
     addEventListener('keydown', f);
     document.body.style.overflow = 'hidden';
-    return () => { removeEventListener('keydown', f); sheets.splice(sheets.indexOf(me), 1); sync(); if (!sheets.length) document.body.style.overflow = ''; before?.focus?.(); };
+    return () => { removeEventListener('keydown', f); sheets.splice(sheets.indexOf(me), 1); sync(); if (!sheets.length) document.body.style.overflow = ''; if (!document.activeElement || document.activeElement === document.body) before?.focus?.(); };
   }, []);
   return (
-    <div className="fixed inset-0 z-40 flex items-end justify-center bg-black/40" onClick={onClose}>
-      <div ref={ref} tabIndex={-1} role="dialog" aria-modal="true" aria-label={title} className="sheet w-full max-w-md rounded-t-3xl bg-surface max-h-[92dvh] flex flex-col outline-none" onClick={(e) => e.stopPropagation()}
+    <div className="fixed inset-0 z-40 flex items-end justify-center bg-black/40" onClick={outside}>
+      <div ref={ref} tabIndex={-1} role="dialog" aria-modal="true" aria-label={title} className="sheet w-full max-w-md rounded-t-3xl bg-surface max-h-[92dvh] flex flex-col outline-none" onClick={(e) => e.stopPropagation()} onInput={(e) => { if ((e.target as HTMLElement).matches('input:not([type=checkbox]):not([type=radio]):not([type=search]),textarea')) typed.current = true; }}
         onTouchStart={start} onTouchMove={move} onTouchEnd={end} onTouchCancel={end} style={dy ? { transform: `translateY(${dy}px)`, transition: drag.current?.on ? 'none' : undefined } : { transition: 'transform 0.2s ease-out' }}>
         <div className="px-4 pt-2 pb-2">
           <div className="mx-auto mb-1.5 h-1.5 w-10 rounded-full bg-surface-track" aria-hidden />
@@ -145,13 +164,13 @@ export function Tabs<T extends string | number>({ value, options, onChange, labe
   return (
     <div role="radiogroup" aria-label={label} className="flex gap-1 rounded-full bg-surface-sunk p-1 text-sm">
       {options.map((o) => (
-        <button key={o.v} role="radio" aria-checked={value === o.v} onClick={() => onChange(o.v)} className={cx('flex-1 rounded-full px-2 py-2', value === o.v ? 'bg-tab font-semibold text-ink shadow-sm' : 'text-ink-muted')}>{o.t}</button>
+        <button key={o.v} role="radio" aria-checked={value === o.v} onClick={() => onChange(o.v)} className={cx('min-h-11 flex-1 rounded-full px-2', value === o.v ? 'bg-tab font-semibold text-ink shadow-sm' : 'text-ink-muted')}>{o.t}</button>
       ))}
     </div>
   );
 }
 /** Number box that can be emptied while typing. */
-export function Num({ value, onChange, label, unit, step = 'any', className, placeholder, hideLabel }: { value: number | null | undefined; onChange: (v: number | null) => void; label: string; unit?: string; step?: string; className?: string; placeholder?: string; hideLabel?: boolean }) {
+export function Num({ value, onChange, label, unit, step = 'any', className, placeholder, hideLabel, autoFocus }: { autoFocus?: boolean; value: number | null | undefined; onChange: (v: number | null) => void; label: string; unit?: string; step?: string; className?: string; placeholder?: string; hideLabel?: boolean }) {
   const [text, setText] = useState(value == null ? '' : String(value));
   const focused = useRef(false);
   useEffect(() => { if (!focused.current) setText(value == null ? '' : String(value)); }, [value]);
@@ -159,10 +178,10 @@ export function Num({ value, onChange, label, unit, step = 'any', className, pla
     <label className={cx('block', className)}>
       <span className={hideLabel ? 'sr-only' : 'text-xs font-medium text-ink-muted mb-1 block'}>{label}</span>
       <span className="relative block">
-        <input type="number" inputMode="decimal" step={step} min="0" placeholder={placeholder} value={text} className={cx('field tabular-nums', unit && 'pr-12')}
+        <input type="number" inputMode="decimal" autoFocus={autoFocus} step={step} min="0" placeholder={placeholder} value={text} className={cx('field tabular-nums', unit && 'pr-12')}
           onFocus={(e) => { focused.current = true; e.target.select(); }}
           onBlur={() => { focused.current = false; setText(value == null ? '' : String(value)); }}
-          onChange={(e) => { setText(e.target.value); const v = e.target.value === '' ? null : Number(e.target.value); if (v === null || Number.isFinite(v)) onChange(v); }} />
+          onChange={(e) => { setText(e.target.value); const v = e.target.value === '' ? null : Number(e.target.value); if (v === null || Number.isFinite(v)) onChange(v !== null && v < 0 ? null : v); }} />
         {unit && <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-sm text-ink-muted">{unit}</span>}
       </span>
     </label>
@@ -178,14 +197,22 @@ let showToast: (t: string, undo?: () => void) => void = () => {};
 /** "+0.3", "−0.3" or "0.0", so a change that rounds to nothing doesn't get a sign. */
 export const signed = (n: number, places = 1) => { const t = Math.abs(n).toFixed(places); return `${Number(t) ? (n > 0 ? '+' : '−') : ''}${t}`; };
 export const toast = (t: string, undo?: () => void) => showToast(t, undo);
+interface Question { title: string; text?: string; yes: string; bad?: boolean; done: (ok: boolean) => void }
+let showAsk: (q: Question) => void = (q) => q.done(false);
+/** The app's own "are you sure?", in place of the browser's grey box. */
+export const ask = (title: string, yes: string, text?: string, bad = true) => new Promise<boolean>((done) => showAsk({ title, text, yes, bad, done }));
 export function Toaster() {
   const [m, set] = useState<{ t: string; undo?: () => void } | null>(null);
+  const [q, setQ] = useState<Question | null>(null);
+  showAsk = setQ;
+  const answer = (ok: boolean) => { q?.done(ok); setQ(null); };
   const timer = useRef(0);
   showToast = (t, undo) => { clearTimeout(timer.current); set({ t, undo }); timer.current = window.setTimeout(() => set(null), 4500); };
   return (
-    <div aria-live="polite" className="pointer-events-none fixed inset-x-0 bottom-24 z-50 flex justify-center px-4">
-      {m && <div className="pointer-events-auto flex items-center gap-3 rounded-full bg-night px-4 py-2.5 text-sm text-white shadow-lg">{m.t}{m.undo && <button className="font-semibold text-emerald-300" onClick={() => { m.undo!(); set(null); }}>Undo</button>}</div>}
+    <><div aria-live="polite" className="pointer-events-none fixed inset-x-0 bottom-24 z-50 flex justify-center px-4">
+      {m && <div className="pointer-events-auto flex items-center gap-3 rounded-full bg-night px-4 py-2.5 text-sm text-white shadow-lg">{m.t}{m.undo && <button className="-my-2.5 -mr-2 min-h-11 px-2 font-semibold text-emerald-300" onClick={() => { m.undo!(); set(null); }}>Undo</button>}</div>}
     </div>
+    {q && <Sheet title={q.title} onClose={() => answer(false)} action={<div className="flex gap-2"><button className="btn2 flex-1" onClick={() => answer(false)}>Cancel</button><button className={cx('flex-1', q.bad ? 'btn !bg-bad' : 'btn')} onClick={() => answer(true)}>{q.yes}</button></div>}>{q.text && <p className="text-sm text-ink-muted">{q.text}</p>}</Sheet>}</>
   );
 }
 

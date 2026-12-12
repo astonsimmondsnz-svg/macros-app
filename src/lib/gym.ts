@@ -1,4 +1,5 @@
 /** Saved workouts and routines. */
+import { store } from './store';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { addDays, dateKey, dayNum, weekday } from './dates';
 import { analyse, db, type ExPref, type Profile, type Routine, type Workout, type WorkoutItem } from './db';
@@ -43,11 +44,15 @@ export function makeItem(g: Gym, e: Exercise, scheme: PlanItem | null, teen: boo
 export async function bodyNow(p: Profile) {
   return Math.round(((await analyse(p)).now?.trendKg ?? p.startKg) * 10) / 10;
 }
-export async function startWorkout(p: Profile, r?: Routine) {
-  const g = await loadGym();
-  if (g.active) return;
-  const bodyKg = await bodyNow(p), teen = isTeen(p);
-  await db.workouts.add({ date: dateKey(), start: Date.now(), name: r?.name ?? 'Workout', routineId: r?.id, bodyKg, items: (r?.items ?? []).filter((i) => g.by.has(i.ex)).map((i) => makeItem(g, g.by.get(i.ex)!, i, teen, bodyKg)) });
+let starting: Promise<void> | null = null;
+/** A second tap while the first is still starting does nothing, so there is never more than one workout going. */
+export function startWorkout(p: Profile, r?: Routine) {
+  return (starting ??= (async () => {
+    const g = await loadGym();
+    if (g.active) return;
+    const bodyKg = await bodyNow(p), teen = isTeen(p);
+    await db.workouts.add({ date: dateKey(), start: Date.now(), name: r?.name ?? 'Workout', routineId: r?.id, bodyKg, items: (r?.items ?? []).filter((i) => g.by.has(i.ex)).map((i) => makeItem(g, g.by.get(i.ex)!, i, teen, bodyKg)) });
+  })().finally(() => { starting = null; }));
 }
 /** Changes one workout. Runs inside the database, so quick taps can't overwrite each other. */
 export const change = (id: number, f: (w: Workout) => void) => db.workouts.where(':id').equals(id).modify(f);
@@ -74,7 +79,7 @@ export async function finishWorkout(id: number, when?: When) {
     if (when) return setTimes(w, when);
     w.end = Math.max(w.start + 60000, ...w.items.flatMap((i) => i.sets.map((s) => s.at ?? 0)));
   });
-  localStorage.removeItem('rest');
+  store.remove('rest');
 }
 export const setsIn = (w: Workout) => w.items.reduce((n, i) => n + i.sets.filter((s) => s.done).length, 0);
 

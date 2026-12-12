@@ -3,7 +3,7 @@ import { ALL_GEAR, GEAR, GEAR_SETS, type Gear } from '../lib/exercises';
 import { saveGear, useGym } from '../lib/gym';
 import { cx, Sheet, toast } from './kit';
 
-export const Tick = ({ on }: { on: boolean }) => <span aria-hidden className={cx('flex h-5 w-5 shrink-0 items-center justify-center rounded-md border-2 text-white', on ? 'border-brand-600 bg-brand-600' : 'border-surface-track')}>{on && <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth={4} strokeLinecap="round" strokeLinejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5" /></svg>}</span>;
+export const Tick = ({ on }: { on: boolean }) => <span aria-hidden className={cx('flex h-5 w-5 shrink-0 items-center justify-center rounded-md border-2 text-white', on ? 'border-brand-600 bg-brand-600' : 'border-ink-muted/60')}>{on && <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth={4} strokeLinecap="round" strokeLinejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5" /></svg>}</span>;
 /** Tick what equipment you have, with one-tap starting points. */
 export default function GearPicker({ gear, onChange }: { gear: Gear[]; onChange: (g: Gear[]) => void }) {
   const flip = (v: Gear) => onChange(gear.includes(v) ? gear.filter((g) => g !== v) : [...gear, v]);

@@ -7,7 +7,7 @@ import { COLORS, cx, Header, n0, Note, Sheet, toast } from '../ui/kit';
 import { GoalForm, GOALS, MODES, ProgramForm } from '../ui/PlanForm';
 
 export default function PlanScreen({ profile }: { profile: Profile }) {
-  const a = useLiveQuery(() => analyse(profile), [profile]);
+  const a = useLiveQuery(() => analyse(profile), [profile, dateKey()]);
   const [goal, setGoal] = useState<Goal | null>(null);
   const [prog, setProg] = useState<Program | null>(null);
   if (!a) return null;
@@ -35,7 +35,7 @@ export default function PlanScreen({ profile }: { profile: Profile }) {
         <section className="card border-brand-600">
           <h2 className="text-lg font-semibold">Weekly check-in</h2>
           <div className="mt-1 text-sm text-ink-muted">{ci.logged} of 7 days fully logged · {ci.weighIns} weigh-in{ci.weighIns === 1 ? '' : 's'}</div>
-          {ci.suspects.length > 0 && <div className="mt-3 space-y-2"><Note tone="warn">These days look unfinished. Was this everything you ate?</Note>{ci.suspects.map((d) => <div key={d.date} className="flex items-center gap-2 text-sm"><span className="flex-1">{niceDate(d.date)} · {n0(d.kcal)} kcal</span><button className="btn2 !py-2" onClick={() => db.marks.put({ date: d.date, status: 'complete' })}>Yes</button><button className="btn2 !py-2" onClick={() => db.marks.put({ date: d.date, status: 'partial' })}>No</button></div>)}</div>}
+          {ci.suspects.length > 0 && <div className="mt-3 space-y-2"><Note tone="warn">These days look unfinished. Was this everything you ate?</Note>{ci.suspects.map((d) => <div key={d.date} className="flex items-center gap-2 text-sm"><span className="flex-1">{niceDate(d.date)} · {n0(d.kcal)} kcal</span><button className="btn2 min-h-11 !py-2" onClick={() => db.marks.put({ date: d.date, status: 'complete' })}>Yes</button><button className="btn2 min-h-11 !py-2" onClick={() => db.marks.put({ date: d.date, status: 'partial' })}>No</button></div>)}</div>}
           {ci.reachedGoal && <div className="mt-3"><Note>You have reached your target weight. You may want to change your goal to "Stay the same".</Note></div>}
           {manual ? <p className="mt-3 text-sm">You set your own targets, so nothing changes. Your estimated burn is <b>{n0(a.now?.tdee ?? 0)} kcal</b>.</p> : ci.enough ? (
             <>
@@ -52,8 +52,7 @@ export default function PlanScreen({ profile }: { profile: Profile }) {
 
       {cur && <Targets profile={profile} cur={cur} kg={trend} manual={manual} onChange={() => setProg(profile.program)} />}
       <section className="mt-4 space-y-2">
-        <button className="card flex w-full items-center text-left" onClick={() => setGoal(profile.goal)}><div className="flex-1"><div className="eyebrow">Goal</div><div className="font-medium">{GOALS.find((g) => g.v === profile.goal.type)!.t}{profile.goal.type !== 'maintain' && ` · ${profile.goal.rate.toFixed(2)}% a week`}{profile.goal.targetKg ? ` · ${profile.goal.targetKg} kg` : ''}</div></div><span className="text-sm text-brand-700">Change</span></button>
-        <button className="card flex w-full items-center text-left" onClick={() => setProg(profile.program)}><div className="flex-1"><div className="eyebrow">Program</div><div className="font-medium">{MODES.find((m) => m.v === profile.program.mode)!.t}</div></div><span className="text-sm text-brand-700">Change</span></button>
+        <button className="card flex w-full items-center text-left" onClick={() => setGoal(profile.goal)}><div className="flex-1"><div className="eyebrow">Goal</div><div className="font-medium">{GOALS.find((g) => g.v === profile.goal.type)!.t}{profile.goal.type !== 'maintain' && ` · ${((profile.goal.rate * trend) / 100).toFixed(2)} kg a week`}{profile.goal.targetKg ? ` · ${profile.goal.targetKg} kg` : ''}</div></div><span className="text-sm text-brand-700">Change</span></button>
       </section>
       {goal && <Sheet title="Your goal" onClose={() => setGoal(null)} action={<button className="btn w-full" onClick={() => change({ ...profile, goal })}>Save goal</button>}><GoalForm goal={goal} kg={trend} heightCm={profile.heightCm} teen={isTeen(profile)} onChange={setGoal} /></Sheet>}
       {prog && <Sheet title="Your program" onClose={() => setProg(null)} action={<button className="btn w-full" disabled={prog.mode === 'manual' && !prog.manual?.kcal} onClick={() => change({ ...profile, program: prog })}>Save program</button>}><ProgramForm program={prog} body={{ ...profile, weightKg: trend }} goal={profile.goal} onChange={setProg} /></Sheet>}
@@ -80,7 +79,7 @@ function Targets({ profile, cur, kg, manual, onChange }: { profile: Profile; cur
       <p className="mt-3 text-sm text-ink-muted">{how}</p>
       {cur.floorApplied && <div className="mt-2"><Note tone="warn">{isTeen(profile) ? `Your logs suggest you burn less than this, but ${n0(cur.avgKcal)} kcal is the lowest the app will set while you're still growing.` : `Your chosen pace would go below ${n0(cur.avgKcal)} kcal, which is the lowest this app will set. Expect slower progress, or choose a gentler pace.`}</Note></div>}
       {same ? <p className="mt-3 text-sm">The same every day of the week.</p> : <div className="mt-3 space-y-1">{['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((d, n) => <DayRow key={d} d={d} m={cur.days[n]} on={i === n} />)}</div>}
-      {!isTeen(profile) && <button className="btn2 mt-4 w-full" onClick={onChange}>{manual ? 'Change my numbers' : 'Set your own macros'}</button>}
+      <button className="btn2 mt-4 w-full" onClick={onChange}>{manual ? 'Change my numbers' : isTeen(profile) ? 'Change protein' : 'Set your own macros'}</button>
     </section>
   );
 }

@@ -1,5 +1,6 @@
+import { store } from './store';
 import Dexie, { type Table } from 'dexie';
-import { addDays, dateKey, dayNum } from './dates';
+import { addDays, dateKey, dayNum, keyOf } from './dates';
 import { FAMILY } from './edition';
 import { estimate, type DayEstimate, type DayInput } from './engine';
 import { buildTargets, fitGoal, fitProgram, isTeen, smoothBurn, startingBurn, type Body, type Goal, type Macros, type Program } from './plan';
@@ -117,6 +118,8 @@ export const sum = (entries: Pick<Entry, 'per100' | 'grams'>[]): Per100 =>
 export const getProfile = async (): Promise<Profile | null> => (await db.kv.get('profile'))?.value ?? null;
 export const saveProfile = (p: Profile) => db.kv.put({ key: 'profile', value: p });
 
+/** The meal named in a link into the app, if it is one. */
+export const slotFrom = (v: string | null): MealSlot | undefined => (SLOTS.includes(v as MealSlot) ? (v as MealSlot) : undefined);
 export function guessSlot(d = new Date()): MealSlot {
   const h = d.getHours() + d.getMinutes() / 60;
   if (h >= 4 && h < 10.5) return 'breakfast';
@@ -155,7 +158,8 @@ export async function analyse(profile: Profile, today = dateKey()): Promise<Anal
     days.set(date, { date, kcal: totals.kcal, totals, count: list.length, status });
   }
   const w = new Map(weights.map((x) => [x.date, x.kg]));
-  const first = [profile.startDate, ...w.keys(), ...days.keys()].sort()[0];
+  // A date typed wrong by a decade or more would otherwise stretch the sums back that far.
+  const floor = addDays(today, -3660), first = [profile.startDate, ...w.keys(), ...days.keys()].filter((d) => d >= floor).sort()[0] ?? today;
   const input: DayInput[] = [];
   for (let date = first; date <= today; date = addDays(date, 1)) {
     const d = days.get(date);
@@ -217,59 +221,95 @@ export function newProfile(b: Body, goal: Goal, program: Program, name?: string)
 const FOOD_TABLES = ['entries', 'weights', 'marks', 'foods', 'meals', 'plans', 'corrections', 'kv'] as const;
 const GYM_TABLES = ['routines', 'workouts', 'exercises', 'exprefs'] as const;
 const TABLES = [...FOOD_TABLES, ...GYM_TABLES, 'measures', 'water', 'activities'] as const;
+/** Display choices that live outside the database, saved in backups too. */
+const SETTINGS = ['theme', 'water', 'left'] as const;
+/** Every small note the app keeps outside the database, cleared by "Delete everything". */
+export const NOTES = [...SETTINGS, 'news', 'backup', 'backupLater', 'picLater', 'weighLater', 'rest'] as const;
 /** The AI key is deliberately left out of backups. Photos are too, to keep the file small. */
 export async function exportBackup(): Promise<Blob> {
-  const data: Record<string, any> = { app: 'macros', version: 6, exported: new Date().toISOString() };
+  const data: Record<string, any> = { app: 'macros', version: 7, exported: new Date().toISOString(), settings: store.all(SETTINGS) };
   for (const t of TABLES) data[t] = await db.table(t).toArray();
   data.kv = data.kv.map((r: any) => (r.key === 'profile' ? { ...r, value: { ...r.value, aiKey: undefined } } : r));
   return new Blob([JSON.stringify(data)], { type: 'application/json' });
 }
-/** Downloads a backup file, and remembers when so the app knows whether to remind you. */
-export async function saveBackup() {
+const download = (blob: Blob, name: string) => {
   const a = document.createElement('a');
-  a.href = URL.createObjectURL(await exportBackup());
-  a.download = `macros-backup-${dateKey()}.json`;
+  a.href = URL.createObjectURL(blob);
+  a.download = name;
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 10000);
-  localStorage.setItem('backup', String(Date.now()));
+};
+/** Downloads a backup file, and remembers when so the app knows whether to remind you. */
+export async function saveBackup(name = `macros-backup-${dateKey()}.json`) {
+  download(await exportBackup(), name);
+  store.set('backup', String(Date.now()));
+}
+/** Android only shares a few kinds of file, and plain text is one of them. Restore reads it the same. */
+const shareFile = async () => new File([await exportBackup()], `macros-backup-${dateKey()}.txt`, { type: 'text/plain' });
+export const canShareBackup = () => { try { return !!navigator.canShare?.({ files: [new File(['{}'], 'macros-backup.txt', { type: 'text/plain' })] }); } catch { return false; } };
+/** Hands the backup to Drive, email or any other app on the phone. False if you backed out. */
+export async function shareBackup(): Promise<boolean> {
+  try { await navigator.share({ files: [await shareFile()], title: 'Macros backup' }); } catch { return false; }
+  store.set('backup', String(Date.now()));
+  return true;
 }
 /** Looks at every row before anything is replaced, so a damaged or tampered file can't break the app or wipe good data. A few bad rows are left out rather than losing the rest. */
-const num = (v: unknown) => typeof v === 'number' && Number.isFinite(v), text = (v: unknown) => typeof v === 'string', day = (v: unknown) => text(v) && /^\d{4}-\d\d-\d\d$/.test(v as string);
-const food = (v: any) => !!v && num(v.kcal) && num(v.protein) && num(v.carbs) && num(v.fat);
-const item = (v: any) => !!v && text(v.name) && num(v.grams) && food(v.per100) && (v.micro == null || Array.isArray(v.micro));
+const num = (v: unknown, lo = -1e9, hi = 1e9) => typeof v === 'number' && Number.isFinite(v) && v >= lo && v <= hi, text = (v: unknown, max = 400) => typeof v === 'string' && v.length <= max;
+/** A real day between 2000 and tomorrow. */
+const day = (v: unknown) => text(v) && /^\d{4}-\d\d-\d\d$/.test(v as string) && keyOf(dayNum(v as string)) === v && (v as string) >= '2000-01-01' && (v as string) <= addDays(dateKey(), 1);
+const food = (v: any) => !!v && num(v.kcal, 0, 50000) && num(v.protein, 0, 5000) && num(v.carbs, 0, 5000) && num(v.fat, 0, 5000) && (v.fibre == null || num(v.fibre, 0, 5000));
+const item = (v: any) => !!v && text(v.name) && num(v.grams, 0, 100000) && food(v.per100) && (v.micro == null || (Array.isArray(v.micro) && v.micro.length <= 100)) && (v.portions == null || (Array.isArray(v.portions) && v.portions.length <= 50)) && (v.brand == null || text(v.brand));
 const grouped = (v: any) => v == null || (typeof v === 'object' && text(v.id) && text(v.name));
-const maybe = (v: unknown) => v == null || num(v), planned = (v: any, named: unknown = true) => !!v && (named === false || text(v.ex)) && num(v.sets) && num(v.min) && num(v.max) && num(v.rir) && num(v.rest);
+const maybe = (v: unknown, lo = 0, hi = 1e6) => v == null || num(v, lo, hi), planned = (v: any, named: unknown = true) => !!v && (named === false || text(v.ex)) && num(v.sets, 0, 50) && num(v.min, 0, 1000) && num(v.max, 0, 1000) && num(v.rir, 0, 20) && num(v.rest, 0, 3600);
+/** The only things the app keeps under a name of its own. */
+const KV = ['profile', 'setup', 'feels'];
 const CHECK: Record<(typeof TABLES)[number], (r: any) => boolean> = {
-  entries: (r) => item(r) && day(r.date) && SLOTS.includes(r.slot) && grouped(r.group), weights: (r) => day(r.date) && num(r.kg), marks: (r) => day(r.date) && ['complete', 'partial', 'fasted'].includes(r.status),
+  entries: (r) => item(r) && day(r.date) && SLOTS.includes(r.slot) && grouped(r.group), weights: (r) => day(r.date) && num(r.kg, 20, 500), marks: (r) => day(r.date) && ['complete', 'partial', 'fasted'].includes(r.status),
   foods: (r) => text(r.id) && text(r.name) && food(r.per100) && Array.isArray(r.portions) && (!r.recipe || (Array.isArray(r.recipe.items) && r.recipe.items.every(item))), meals: (r) => text(r.name) && Array.isArray(r.items) && r.items.every(item),
-  plans: (r) => day(r.from) && num(r.burn) && Array.isArray(r.days) && r.days.length === 7 && r.days.every(food), corrections: (r) => text(r.key) && num(r.ai) && num(r.final), kv: (r) => text(r.key),
-  routines: (r) => text(r.name) && Array.isArray(r.items) && r.items.every(planned), workouts: (r) => day(r.date) && num(r.start) && maybe(r.end) && Array.isArray(r.items) && r.items.every((i: any) => i && text(i.ex) && (i.name == null || text(i.name)) && planned(i.scheme, false) && i.target && Array.isArray(i.target.reps) && Array.isArray(i.sets) && i.sets.every((s: any) => s && maybe(s.kg) && maybe(s.reps))),
-  exercises: (r) => text(r.id) && text(r.name) && Object.hasOwn(KIND, r.kind) && [r.main, r.also].every((l) => Array.isArray(l) && l.every((m) => MUSCLES.includes(m))), exprefs: (r) => text(r.id) && maybe(r.step) && maybe(r.bar) && (r.note == null || text(r.note)), measures: (r) => day(r.date) && SITES.every((s) => maybe(r[s])), water: (r) => day(r.date) && num(r.ml) && r.ml >= 0,
-  activities: (r) => day(r.date) && num(r.end) && num(r.minutes) && r.minutes > 0 && r.minutes <= 24 * 60 && text(r.kind) && ['light', 'moderate', 'hard'].includes(r.effort) && (r.name == null || text(r.name)),
+  plans: (r) => day(r.from) && num(r.burn, 0, 20000) && Array.isArray(r.days) && r.days.length === 7 && r.days.every(food), corrections: (r) => text(r.key) && num(r.ai) && num(r.final), kv: (r) => KV.includes(r.key),
+  routines: (r) => text(r.name) && Array.isArray(r.items) && r.items.every(planned), workouts: (r) => day(r.date) && num(r.start, 0, 1e14) && maybe(r.end, 0, 1e14) && Array.isArray(r.items) && r.items.every((i: any) => i && text(i.ex) && (i.name == null || text(i.name)) && planned(i.scheme, false) && i.target && Array.isArray(i.target.reps) && Array.isArray(i.sets) && i.sets.every((s: any) => s && maybe(s.kg, 0, 2000) && maybe(s.reps, 0, 10000))),
+  exercises: (r) => text(r.id) && text(r.name) && Object.hasOwn(KIND, r.kind) && [r.main, r.also].every((l) => Array.isArray(l) && l.every((m) => MUSCLES.includes(m))), exprefs: (r) => text(r.id) && maybe(r.step) && maybe(r.bar) && (r.note == null || text(r.note, 2000)), measures: (r) => day(r.date) && SITES.every((s) => maybe(r[s], 0, 500)), water: (r) => day(r.date) && num(r.ml, 0, 100000),
+  activities: (r) => day(r.date) && num(r.end, 0, 1e14) && num(r.minutes) && r.minutes > 0 && r.minutes <= 24 * 60 && text(r.kind) && ['light', 'moderate', 'hard'].includes(r.effort) && (r.name == null || text(r.name)),
 };
-export async function importBackup(text: string): Promise<{ leftOut: number }> {
+export async function importBackup(raw: string): Promise<{ leftOut: number }> {
   let data: any;
-  try { data = JSON.parse(text); } catch { data = null; }
+  try { data = JSON.parse(raw); } catch { data = null; }
   const needs = data?.version === 2 ? FOOD_TABLES : data?.version === 3 ? [...FOOD_TABLES, ...GYM_TABLES] : data?.version === 4 ? TABLES.filter((t) => t !== 'water' && t !== 'activities') : data?.version === 5 ? TABLES.filter((t) => t !== 'activities') : TABLES;
-  if (data?.app !== 'macros' || ![2, 3, 4, 5, 6].includes(data.version) || !needs.every((t) => Array.isArray(data[t]))) throw new Error(data?.app === 'macros' && data.version > 6 ? 'This backup is from a newer version of the app. Update the app first.' : 'This is not a Macros backup file.');
+  const LATEST = 7;
+  if (data?.app !== 'macros' || ![2, 3, 4, 5, 6, 7].includes(data.version) || !needs.every((t) => Array.isArray(data[t]))) throw new Error(data?.app === 'macros' && data.version > LATEST ? 'This backup is from a newer version of the app. Update the app first.' : 'This is not a Macros backup file.');
   // Older backups leave whatever they don't know about alone, such as workouts.
   const tables = TABLES.filter((t) => Array.isArray(data[t]));
   const fine = Object.fromEntries(tables.map((t) => [t, data[t].filter((r: any) => r && typeof r === 'object' && CHECK[t](r))])), count = (d: any) => tables.reduce((s, t) => s + d[t].length, 0), leftOut = count(data) - count(fine);
   if (leftOut > count(data) * 0.1) throw new Error('This backup file is damaged, so nothing was changed.');
   const me = fine.kv.find((r: any) => r.key === 'profile')?.value;
-  if (!me || !num(me.age) || !num(me.heightCm) || !num(me.startKg) || !['male', 'female'].includes(me.sex) || !me.goal || !me.program || !day(me.startDate) || !day(me.lastCheckIn)) throw new Error('This backup file is damaged, so nothing was changed.');
+  const goalOk = (g: any) => !!g && ['lose', 'maintain', 'gain'].includes(g.type) && num(g.rate, 0, 5) && maybe(g.targetKg, 20, 500);
+  const programOk = (g: any) => !!g && text(g.mode, 30) && text(g.style, 30) && text(g.proteinLevel, 30) && (g.manual == null || food(g.manual)) && (g.dayShift == null || (Array.isArray(g.dayShift) && g.dayShift.length === 7 && g.dayShift.every((x: unknown) => num(x, -100, 100))));
+  if (!me || !num(me.age, 10, 120) || !num(me.heightCm, 90, 260) || !num(me.startKg, 20, 500) || !num(me.startBurn, 500, 20000) || !['male', 'female'].includes(me.sex) || (me.activity != null && !text(me.activity, 30)) || (me.training != null && !text(me.training, 30)) || !goalOk(me.goal) || !programOk(me.program) || !day(me.startDate) || !day(me.lastCheckIn)) throw new Error('This backup file is damaged, so nothing was changed.');
   const key = (await getProfile())?.aiKey;
   // Photos aren't in backups, and their numbers start again on a new phone. Keep a link only if this phone has that very photo.
   const seen = new Set((await db.entries.filter((e) => !!e.photoId).toArray()).map((e) => `${e.ts} ${e.photoId}`));
   for (const e of fine.entries) if (e.photoId && !seen.has(`${e.ts} ${e.photoId}`)) delete e.photoId;
   delete me.aiKey;
+  // Older files could leave fibre out, which would turn every total into nonsense.
+  const fix = (f: any) => { if (f && f.fibre == null) f.fibre = 0; };
+  for (const e of fine.entries) fix(e.per100);
+  for (const f of fine.foods) { fix(f.per100); f.recipe?.items.forEach((i: any) => fix(i.per100)); }
+  for (const m of fine.meals) m.items.forEach((i: any) => fix(i.per100));
   await db.transaction('rw', tables.map((t) => db.table(t)), async () => {
     for (const t of tables) {
       await db.table(t).clear();
       await db.table(t).bulkAdd(fine[t]);
     }
   });
+  if (data.settings && typeof data.settings === 'object') for (const k of SETTINGS) if (text(data.settings[k], 2000)) store.set(k, data.settings[k]);
+  void tidyPhotos();
   const p = await getProfile();
   if (p && key && keyAllowed(key, isTeen(p))) await saveProfile({ ...p, aiKey: key });
   return { leftOut };
+}
+
+/** Meal photos whose food has been deleted. Run when the app opens, so an Undo straight after deleting still has its photo. */
+export async function tidyPhotos() {
+  const used = new Set((await db.entries.filter((e) => !!e.photoId).toArray()).map((e) => e.photoId!));
+  await db.photos.bulkDelete(((await db.photos.toCollection().primaryKeys()) as number[]).filter((id) => !used.has(id)));
 }

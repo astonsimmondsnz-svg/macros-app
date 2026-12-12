@@ -7,14 +7,15 @@ import { bestOf, minutesOf } from '../lib/train';
 import Muscles from '../ui/Muscles';
 import { strengthLine, type Best } from '../lib/insights';
 import Chart from '../ui/Chart';
+import { useState } from 'react';
 import { go, Header, n0 } from '../ui/kit';
 
 export default function Train({ profile }: { profile: Profile }) {
-  const gym = useGym();
+  const gym = useGym(), [all, setAll] = useState(false);
   if (!gym) return null;
   const next = nextRoutine(gym);
   const start = async (r?: typeof next) => { await startWorkout(profile, r); go('/workout'); };
-  const addDay = async () => go(`/routine?id=${await db.routines.add({ name: `Day ${gym.routines.length + 1}`, order: Math.max(-1, ...gym.routines.map((r) => r.order)) + 1, items: [] })}`);
+  const addDay = () => go('/routine?new=1');
   const up = async (i: number) => { const [a, b] = [gym.routines[i - 1], gym.routines[i]]; await db.transaction('rw', db.routines, async () => { await db.routines.update(a.id!, { order: b.order }); await db.routines.update(b.id!, { order: a.order }); }); };
   const fresh = !gym.routines.length;
   return (
@@ -37,16 +38,14 @@ export default function Train({ profile }: { profile: Profile }) {
       ) : (
         <section className="card">
           <h2 className="text-xl font-semibold">Set up your workouts</h2>
-          <p className="mt-1 text-sm text-ink-muted">Answer a few quick questions and get a weekly plan. It tells you what to lift each time, based on how the last one went.</p>
-          <button className="btn mt-3 w-full !text-base" onClick={() => go('/setup')}>Build my plan</button>
+          <p className="mt-1 text-sm text-ink-muted">Answer a few quick questions and get a week of workouts. It tells you what to lift each time, based on how the last one went.</p>
+          <button className="btn mt-3 w-full !text-base" onClick={() => go('/setup')}>Build my workouts</button>
         </section>
       )}
       <div className="mt-3 flex gap-2">{!gym.active && <button className="btn2 flex-1" aria-label="Start an empty workout" onClick={() => start()}>Empty workout</button>}<button className="btn2 flex-1" aria-label="Log a sport or activity" onClick={() => go('/activity')}>Sport or activity</button></div>
 
-      {(!fresh || gym.done.length > 0 || gym.active || gym.acts.length > 0) && <Muscles gym={gym} />}
-
       {!fresh && <section className="mt-4 overflow-hidden rounded-3xl border border-surface-border bg-surface shadow-sm">
-        <h2 className="eyebrow px-4 pt-4 pb-2">Your workouts</h2>
+        <h2 className="eyebrow px-4 pt-4 pb-2">Your saved workouts</h2>
         {gym.routines.map((r, i) => (
           <div key={r.id} className="flex items-center border-t border-surface-border">
             <button onClick={() => go(`/routine?id=${r.id}`)} className="min-w-0 flex-1 px-4 py-3 text-left active:bg-surface-alt"><div className="truncate font-medium">{r.name}</div><div className="text-xs text-ink-muted">{r.items.length} exercises · about {minutesOf(r.items)} min</div></button>
@@ -54,16 +53,19 @@ export default function Train({ profile }: { profile: Profile }) {
             {!gym.active && <button disabled={!r.items.length} onClick={() => start(r)} aria-label={`Start ${r.name}`} className="h-11 px-4 text-sm font-semibold text-brand-700 disabled:opacity-40">Start</button>}
           </div>
         ))}
-        <div className="flex gap-2 border-t border-surface-border p-3"><button className="btn2 flex-1" onClick={addDay}>Add a workout</button><button className="btn2 flex-1" onClick={() => go('/setup')}>New plan</button></div>
+        <div className="flex gap-2 border-t border-surface-border p-3"><button className="btn2 flex-1" onClick={addDay}>Add a workout</button><button className="btn2 flex-1" onClick={() => go('/setup')}>Rebuild all</button></div>
       </section>}
-      {fresh && <button className="mt-1 min-h-11 w-full text-sm text-ink-muted underline" onClick={addDay}>I'll make my own plan</button>}
+      {fresh && <button className="mt-1 min-h-11 w-full text-sm text-ink-muted underline" onClick={addDay}>I'll make my own workouts</button>}
+
+      {(!fresh || gym.done.length > 0 || gym.active || gym.acts.length > 0) && <Muscles gym={gym} />}
 
       <Lifts gym={gym} />
       {(gym.done.length > 0 || gym.acts.length > 0) && <section className="mt-4 overflow-hidden rounded-3xl border border-surface-border bg-surface shadow-sm">
         <h2 className="eyebrow px-4 pt-4 pb-2">{gym.acts.length ? 'Past workouts and activities' : 'Past workouts'}</h2>
-        {[...gym.done.map((w) => ({ at: w.end ?? w.start, w })), ...gym.acts.map((a) => ({ at: a.end, a }))].sort((x, y) => y.at - x.at).slice(0, 20).map((r) => 'w' in r
+        {[...gym.done.map((w) => ({ at: w.end ?? w.start, w })), ...gym.acts.map((a) => ({ at: a.end, a }))].sort((x, y) => y.at - x.at).slice(0, all ? 200 : 5).map((r) => 'w' in r
           ? <button key={`w${r.w.id}`} onClick={() => go(`/workout?id=${r.w.id}`)} className="flex w-full items-center border-t border-surface-border px-4 py-3 text-left active:bg-surface-alt"><span className="min-w-0 flex-1 truncate font-medium">{r.w.name}</span><span className="text-sm text-ink-muted">{niceDate(r.w.date)} · {setsIn(r.w)} sets</span></button>
           : <button key={`a${r.a.id}`} onClick={() => go(`/activity?id=${r.a.id}`)} className="flex w-full items-center border-t border-surface-border px-4 py-3 text-left active:bg-surface-alt"><span className="min-w-0 flex-1 truncate font-medium">{nameOf(r.a)}</span><span className="text-sm text-ink-muted">{niceDate(r.a.date)} · {r.a.minutes} min, {r.a.effort}</span></button>)}
+        {!all && gym.done.length + gym.acts.length > 5 && <button onClick={() => setAll(true)} className="min-h-11 w-full border-t border-surface-border px-4 text-sm font-medium text-brand-700">Show all {gym.done.length + gym.acts.length}</button>}
       </section>}
       <p className="mt-4 px-1 text-xs text-ink-muted">You don't need to eat back workout calories. The app already learns what you burn, training included, from your food and weight.{isTeen(profile) && ' Ask a coach or someone experienced to check your form on new lifts, and don\'t test your one-rep max.'}</p>
     </>

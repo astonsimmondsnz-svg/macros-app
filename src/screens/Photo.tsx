@@ -1,8 +1,8 @@
 import { newGroup, suggestName } from '../lib/meals';
 import { useEffect, useRef, useState } from 'react';
 import { correctionKey, readMeal, shrink, type Guess, type Reading } from '../lib/ai';
-import { dateKey } from '../lib/dates';
-import { db, guessSlot, macrosOf, type Entry, type MealSlot, type Profile } from '../lib/db';
+import { dateKey, dayFrom } from '../lib/dates';
+import { db, guessSlot, slotFrom, macrosOf, type Entry, type MealSlot, type Profile } from '../lib/db';
 import { searchFoods } from '../lib/foods';
 import type { Food, Per100 } from '../lib/types';
 import { SlotPicker } from '../ui/FoodSheet';
@@ -14,8 +14,8 @@ const OIL: Per100 = { kcal: 884, protein: 0, carbs: 0, fat: 100, fibre: 0 };
 type Item = Guess & { grams: number; oil: number; on: boolean };
 
 export default function PhotoScreen({ q, profile }: { q: URLSearchParams; profile: Profile }) {
-  const date = q.get('d') ?? dateKey();
-  const [slot, setSlot] = useState<MealSlot>((q.get('s') as MealSlot) ?? guessSlot());
+  const date = dayFrom(q.get('d')) ?? dateKey();
+  const [slot, setSlot] = useState<MealSlot>(slotFrom(q.get('s')) ?? guessSlot());
   const [photos, setPhotos] = useState<{ blob: Blob; url: string }[]>([]);
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
@@ -28,7 +28,7 @@ export default function PhotoScreen({ q, profile }: { q: URLSearchParams; profil
   const urls = useRef<string[]>([]);
   useEffect(() => () => urls.current.forEach((u) => URL.revokeObjectURL(u)), []);
 
-  if (!profile.aiKey) return <><Header back title="Log with a photo" /><KeyForm profile={profile} /></>;
+  if (!profile.aiKey) return <><Header back title="Log with a photo" /><div className="card"><KeyForm profile={profile} /></div></>;
 
   const addPhoto = async (f?: File) => {
     if (!f) return;

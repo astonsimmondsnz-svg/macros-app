@@ -1,5 +1,6 @@
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useEffect, useState } from 'react';
+import { dateKey, FIRST_DAY, niceDate } from '../lib/dates';
 import { db, foodToEntry, getProfile, macrosOf, SLOTS, type Entry, type MealSlot } from '../lib/db';
 import { withMicro } from '../lib/foods';
 import { NUTRIENTS, show, targetFor } from '../lib/nutrients';
@@ -13,7 +14,7 @@ export default function FoodSheet({ food, grams: start, count, date, slot: start
   const useUnit = start === undefined && piece;
   const [unit, setUnit] = useState(useUnit ? 1 : 0);
   const [qty, setQty] = useState<number | null>(useUnit ? (count ?? 1) : (start ?? 100));
-  const [slot, setSlot] = useState(startSlot);
+  const [slot, setSlot] = useState(startSlot), [day, setDay] = useState(entry?.date ?? date);
   const grams = Math.round((qty ?? 0) * units[unit].grams * 10) / 10;
   const m = macrosOf(food.per100, grams);
 
@@ -23,7 +24,7 @@ export default function FoodSheet({ food, grams: start, count, date, slot: start
   };
   const save = async () => {
     if (!grams) return;
-    if (entry) await db.entries.update(entry.id!, { grams, slot });
+    if (entry) { await db.entries.update(entry.id!, { grams, slot, date: day }); if (day !== entry.date) toast(`Moved to ${niceDate(day).toLowerCase()}`, () => void db.entries.put(entry)); }
     else {
       const id = await db.entries.add(foodToEntry(food, grams, date, slot));
       toast(`Added to ${slot}`, () => void db.entries.delete(id));
@@ -50,14 +51,15 @@ export default function FoodSheet({ food, grams: start, count, date, slot: start
       </div>
       <div className="flex items-end gap-2">
         <button aria-label="Less" className="btn2 h-12 w-12 text-xl !p-0" onClick={() => setQty(Math.max(step, (qty ?? 0) - step))}>−</button>
-        <Num label="Amount" hideLabel value={qty} onChange={setQty} className="flex-1" />
+        <Num label="Amount" hideLabel unit={unit === 0 ? 'g' : undefined} value={qty} onChange={setQty} className="flex-1" />
         <button aria-label="More" className="btn2 h-12 w-12 text-xl !p-0" onClick={() => setQty((qty ?? 0) + step)}>+</button>
       </div>
       <div className="mt-3 flex flex-wrap gap-2">
-        {units.map((u, i) => <button key={i} onClick={() => pick(i)} aria-pressed={unit === i} className={cx('rounded-full border px-3 py-2 text-sm', unit === i ? 'border-brand-600 bg-brand-50 font-semibold text-brand-700' : 'border-surface-border')}>{i === 0 ? 'grams' : `${u.label} (${g1(u.grams)} g)`}</button>)}
+        {units.map((u, i) => <button key={i} onClick={() => pick(i)} aria-pressed={unit === i} className={cx('min-h-11 rounded-full border px-3 text-sm', unit === i ? 'border-brand-600 bg-brand-50 font-semibold text-brand-700' : 'border-surface-border')}>{i === 0 ? 'grams' : `${u.label} (${g1(u.grams)} g)`}</button>)}
       </div>
       <InIt food={food} grams={grams} />
       <div className="mt-4"><SlotPicker value={slot} onChange={setSlot} /></div>
+      {entry && <DayField value={day} onChange={setDay} />}
     </Sheet>
   );
 }
@@ -75,10 +77,14 @@ function InIt({ food, grams }: { food: Food; grams: number }) {
     </details>
   );
 }
+/** Moves something you logged to another day. */
+export function DayField({ value, onChange }: { value: string; onChange: (d: string) => void }) {
+  return <label className="mt-3 block text-xs font-medium text-ink-muted">Day<input type="date" className="field mt-1 text-ink" min={FIRST_DAY} max={dateKey()} value={value} onChange={(e) => e.target.value && onChange(e.target.value)} /></label>;
+}
 export function SlotPicker({ value, onChange }: { value: MealSlot; onChange: (s: MealSlot) => void }) {
   return (
     <div role="radiogroup" aria-label="Meal" className="flex gap-1 rounded-full bg-surface-sunk p-1 text-xs">
-      {SLOTS.map((s) => <button key={s} role="radio" aria-checked={value === s} onClick={() => onChange(s)} className={cx('flex-1 rounded-full py-2 capitalize', value === s ? 'bg-surface font-semibold text-ink shadow-sm' : 'text-ink-muted')}>{s}</button>)}
+      {SLOTS.map((s) => <button key={s} role="radio" aria-checked={value === s} onClick={() => onChange(s)} className={cx('min-h-11 flex-1 rounded-full capitalize', value === s ? 'bg-surface font-semibold text-ink shadow-sm' : 'text-ink-muted')}>{s}</button>)}
     </div>
   );
 }

@@ -1,8 +1,8 @@
 import { mealEntries } from '../lib/meals';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useState } from 'react';
-import { dateKey, niceDate } from '../lib/dates';
-import { analyse, db, guessSlot, sum, targetOn, type Profile } from '../lib/db';
+import { dateKey, dayFrom, niceDate } from '../lib/dates';
+import { analyse, db, guessSlot, slotFrom, sum, targetOn, type Profile } from '../lib/db';
 import { customToFood, plainFoods, regulars, withMicro } from '../lib/foods';
 import { helping, rank, STAPLES, vary, type Choice, type Idea } from '../lib/ideas';
 import FoodSheet from '../ui/FoodSheet';
@@ -11,7 +11,7 @@ import { lowLately } from './Nutrients';
 
 /** What you could eat with what's left today: your own foods and meals first, then ordinary ones. */
 export default function IdeasScreen({ q, profile }: { q: URLSearchParams; profile: Profile }) {
-  const date = q.get('d') ?? dateKey(), [who, setWho] = useState<'all' | 'mine'>('all'), [pick, setPick] = useState<Idea | null>(null);
+  const date = dayFrom(q.get('d')) ?? dateKey(), [who, setWho] = useState<'all' | 'mine'>('all'), [pick, setPick] = useState<Idea | null>(null);
   const data = useLiveQuery(async () => {
     const a = await analyse(profile), entries = await db.entries.where('date').equals(date).toArray(), eaten = sum(entries), goal = targetOn(a.plans, date);
     if (!goal) return null;

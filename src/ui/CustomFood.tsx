@@ -40,7 +40,7 @@ export default function CustomFoodSheet({ barcode, name: startName = '', old, ai
   };
   const num = (k: keyof typeof v, label: string, unit = 'g') => <Num label={label} unit={unit} value={v[k]} onChange={(x) => set({ ...v, [k]: x })} />;
   return (
-    <Sheet title={old ? 'Change your food' : 'Add from the label'} onClose={onClose} action={<button className="btn w-full" disabled={!ok || busy} onClick={save}>Save food</button>}>
+    <Sheet title={old ? 'Change your food' : 'Add from a label'} onClose={onClose} action={<button className="btn w-full" disabled={!ok || busy} onClick={save}>Save food</button>}>
       {aiKey && <><button className="btn2 mb-3 flex w-full items-center justify-center gap-2" disabled={busy} onClick={() => file.current?.click()}>{busy ? <><Spinner /> Reading label…</> : '📷 Read the label with a photo'}</button>
         <input ref={file} type="file" accept="image/*" capture="environment" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void scan(f); }} /></>}
       {err && <div className="mb-3"><Note tone="bad">{err}</Note></div>}

@@ -5,7 +5,7 @@ import GearPicker, { Tick } from '../ui/GearPicker';
 import { useGym, type Gym } from '../lib/gym';
 import { isTeen } from '../lib/plan';
 import { AIMS, buildPlan, minutesOf, type Aim, type Level, type Setup } from '../lib/train';
-import { Choice, cx, go, Header, Note, Tabs, toast } from '../ui/kit';
+import { ask, Choice, cx, go, Header, Note, Tabs, toast } from '../ui/kit';
 
 const Q = ({ t, d, children }: { t: string; d?: string; children: React.ReactNode }) => <section className="mt-6" aria-label={t}><h2 className={cx('font-semibold', !d && 'mb-2')}>{t}</h2>{d && <p className="mb-2 text-sm text-ink-muted">{d}</p>}{children}</section>;
 
@@ -20,14 +20,14 @@ function Form({ gym, profile }: { gym: Gym; profile: Profile }) {
   const flipAim = (v: Aim) => set({ ...s, aims: s.aims.includes(v) ? s.aims.filter((a) => a !== v) : [...s.aims, v] });
   const move = (i: number, by: number) => { const aims = [...s.aims]; [aims[i], aims[i + by]] = [aims[i + by], aims[i]]; set({ ...s, aims }); };
   const save = async () => {
-    if (gym.routines.length && !confirm('Replace your current workouts with this plan? Your past workouts are kept.')) return;
+    if (gym.routines.length && !(await ask('Replace your saved workouts?', 'Replace', 'Your saved workouts are swapped for these. Everything you have already done is kept.', false))) return;
     await db.transaction('rw', db.routines, db.kv, async () => { await db.kv.put({ key: 'setup', value: { ...s, asked: GEAR.length } }); await db.routines.clear(); await db.routines.bulkAdd(plan.map((d, order) => ({ ...d, order }))); });
-    toast('Your plan is ready');
+    toast('Your workouts are ready');
     go('/train', true);
   };
   return (
     <>
-      <Header back title="Build my plan" />
+      <Header back title="Build my workouts" />
       <Q t="Have you lifted weights before?"><Choice<Level> label="Experience" value={s.level} onChange={(level) => set({ ...s, level })} options={[{ v: 'new', t: 'New to it', d: 'Simpler exercises and fewer sets to start' }, { v: 'some', t: 'A fair bit', d: 'Regularly for 6 months or more' }, { v: 'lots', t: 'For years' }]} /></Q>
       <Q t="What do you want?" d="Tap every one that matters to you, and skip the rest.">
         <div className="space-y-2">{offered.map((a) => { const on = s.aims.includes(a.v); return (
@@ -44,7 +44,7 @@ function Form({ gym, profile }: { gym: Gym; profile: Profile }) {
       {s.aims.includes('lose') && profile.goal.type !== 'lose' && <div className="mt-3"><Note>Losing weight comes mostly from food, and your food goal isn't set to that. You can change it on the Plan tab.</Note></div>}
       <Q t="What equipment do you have?" d="Start with a button if one fits, then tick or untick anything.">
         <GearPicker gear={s.gear} onChange={(gear) => set({ ...s, gear })} />
-        {s.gear.includes('barbell') && !s.gear.includes('rack') && <p className="mt-2 text-sm text-ink-muted">With no rack, your plan skips barbell squats and bench press, since you couldn't get the bar into place safely.</p>}
+        {s.gear.includes('barbell') && !s.gear.includes('rack') && <p className="mt-2 text-sm text-ink-muted">With no rack, your workouts skip barbell squats and bench press, since you couldn't get the bar into place safely.</p>}
       </Q>
       <Q t="Days a week"><Tabs label="Days a week" value={s.days} onChange={(days) => set({ ...s, days })} options={[2, 3, 4, 5, 6].map((v) => ({ v, t: String(v) }))} />{s.level === 'new' && s.days > 4 && <div className="mt-2"><Note>Three or four days is plenty when you're new, and easier to keep up.</Note></div>}</Q>
       <Q t="Time for each one"><Tabs label="Minutes" value={s.minutes} onChange={(minutes) => set({ ...s, minutes })} options={[30, 45, 60, 75].map((v) => ({ v, t: `${v} min` }))} /></Q>
@@ -53,7 +53,7 @@ function Form({ gym, profile }: { gym: Gym; profile: Profile }) {
           <p className="mt-3 text-sm text-ink-muted">You can swap any exercise after this, or during a workout.{teen && ' Ask a coach or someone experienced to show you the lifts first.'}</p></>
           : <p className="text-sm text-ink-muted">Pick at least one thing you want, and your week shows here.</p>}
       </Q>
-      <button className="btn mt-4 w-full !text-base" disabled={!ready} onClick={save}>Use this plan</button>
+      <button className="btn mt-4 w-full !text-base" disabled={!ready} onClick={save}>Use these workouts</button>
     </>
   );
 }

@@ -16,7 +16,7 @@ const btn = (name, exact = false) => page.getByRole('button', { name, exact }), 
 
 await page.goto(base); await btn('Get started').click(); await page.getByRole('radio', { name: 'Male', exact: true }).click();
 await page.getByLabel('Age').fill('28'); await page.getByLabel('Height').fill('180'); await page.getByLabel('Weight').fill('80');
-for (let i = 0; i < 4; i++) await btn('Next').click();
+for (let i = 0; i < 3; i++) await btn('Next').click();
 await btn('Start tracking').click(); await page.getByRole('heading', { name: 'Today' }).waitFor();
 
 for (const [id, name, muscle] of [['vertical-jump', 'Vertical jump', 'Quads'], ['depth-jump', 'Depth jump', 'Quads'], ['power-clean', 'Power clean', 'Glutes'], ['medicine-ball-slam', 'Medicine ball slam', 'Abs'], ['steady-run', 'Steady run', null], ['forward-lunge', 'Forward lunge', 'Quads']]) {
@@ -63,14 +63,14 @@ check('and trends counts it for the week', /Workouts and activities\s*0 \+ 1\s*6
 // --- My equipment changes without touching the workouts
 await page.goto(base + '#/settings'); await page.getByRole('heading', { name: 'Settings' }).waitFor();
 check('settings has my equipment, not set yet', /My equipment\s*Not set yet/.test(await btn(/My equipment/).textContent()));
-await page.goto(base + '#/train'); await btn('Build my plan').click(); await btn(/Build muscle/).click(); await btn('Use this plan').click(); await page.getByRole('heading', { name: 'Train' }).waitFor(); await page.waitForTimeout(400);
-const plan = await page.getByRole('heading', { name: 'Your workouts' }).locator('..').textContent();
+await page.goto(base + '#/train'); await btn('Build my workouts').click(); await btn(/Build muscle/).click(); await btn('Use these workouts').click(); await page.getByRole('heading', { name: 'Train' }).waitFor(); await page.waitForTimeout(400);
+const plan = await page.getByRole('heading', { name: 'Your saved workouts' }).locator('..').textContent();
 await page.goto(base + '#/settings'); await btn(/My equipment/).click(); const sheet = page.getByRole('dialog').last();
 await sheet.getByRole('button', { name: 'Just me' }).click(); await sheet.getByRole('button', { name: /^Dumbbells/ }).click(); await sheet.getByRole('button', { name: /^Medicine ball/ }).click();
 await shot('equipment', true); await sheet.getByRole('button', { name: 'Save', exact: true }).click(); await page.waitForTimeout(500);
 check('equipment saves', /Dumbbells, Medicine ball/.test(await btn(/My equipment/).textContent()));
 await page.goto(base + '#/train'); await page.getByRole('heading', { name: 'Train' }).waitFor(); await page.waitForTimeout(400);
-check('and the workouts are unchanged', (await page.getByRole('heading', { name: 'Your workouts' }).locator('..').textContent()) === plan);
+check('and the workouts are unchanged', (await page.getByRole('heading', { name: 'Your saved workouts' }).locator('..').textContent()) === plan);
 await page.goto(base + '#/setup'); await page.waitForTimeout(400);
 check('build my plan starts from the new equipment', (await page.getByRole('button', { name: /^Medicine ball/ }).getAttribute('aria-pressed')) === 'true' && (await page.getByRole('button', { name: /^Barbell/ }).getAttribute('aria-pressed')) === 'false');
 

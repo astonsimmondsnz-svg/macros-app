@@ -47,7 +47,7 @@ await page.getByLabel('Age').fill('28'); await page.getByLabel('Height').fill('1
 await shot('01-about');
 await btn('Next').click(); await btn('Next').click();
 await page.getByLabel('Target weight (optional)').fill('78');
-await shot('02-goal'); await btn('Next').click(); await shot('03-program'); await btn('Next').click(); await shot('04-plan');
+await shot('02-goal'); await btn('Next').click(); await shot('04-plan');
 await btn('Start tracking').click();
 await page.getByRole('heading', { name: 'Today' }).waitFor();
 await shot('05-empty');
@@ -170,7 +170,7 @@ await btn('No', true).click(); await shot('14-checkin', true);
 const before = await page.locator('section').nth(1).innerText();
 await btn('Use new targets').click(); await page.getByText(/Next check-in in 7 days/).waitFor();
 check('targets change after check-in', (await page.locator('section').first().innerText()) !== before);
-await btn(/Program.*Change/s).click(); await page.getByRole('radio', { name: /Collaborative/ }).click(); await page.getByLabel(/Saturday/).click(); await shot('15-collab'); await btn('Save program').click();
+await btn('Set your own macros').click(); await page.getByRole('radio', { name: /Collaborative/ }).click(); await page.getByLabel(/Saturday/).click(); await shot('15-collab'); await btn('Save program').click();
 await shot('16-plan', true);
 await page.goto(base + '#/settings'); await shot('17-settings', true);
 
@@ -199,7 +199,7 @@ await sp.goto(base + '#/add');
 if (await sp.getByRole('button', { name: 'Get started' }).isVisible().catch(() => false) || !(await sp.getByLabel('Search foods').isVisible())) {
   await sp.getByRole('button', { name: 'Get started' }).click(); await sp.getByRole('radio', { name: 'Male', exact: true }).click();
   await sp.getByLabel('Age').fill('30'); await sp.getByLabel('Height').fill('180'); await sp.getByLabel('Weight').fill('80');
-  for (let i = 0; i < 4; i++) await sp.getByRole('button', { name: 'Next' }).click();
+  for (let i = 0; i < 3; i++) await sp.getByRole('button', { name: 'Next' }).click();
   await sp.getByRole('button', { name: 'Start tracking' }).click();
   await sp.getByRole('heading', { name: 'Today' }).or(sp.getByLabel('Search foods')).first().waitFor();
   await sp.goto(base + '#/add');
@@ -213,7 +213,7 @@ const nc = await browser.newContext({ viewport: { width: 384, height: 824 }, dev
 const np = await nc.newPage(); np.setDefaultTimeout(20000); np.on('pageerror', (e) => errors.push(e.message));
 await np.goto(base); await np.getByRole('button', { name: 'Get started' }).click(); await np.getByRole('radio', { name: 'Female', exact: true }).click();
 await np.getByLabel('Age').fill('30'); await np.getByLabel('Height').fill('168'); await np.getByLabel('Weight').fill('65');
-for (let i = 0; i < 4; i++) await np.getByRole('button', { name: 'Next' }).click();
+for (let i = 0; i < 3; i++) await np.getByRole('button', { name: 'Next' }).click();
 await np.getByRole('button', { name: 'Start tracking' }).click(); await np.getByRole('heading', { name: 'Today' }).waitFor();
 await np.evaluate(async () => {
   const foods = await (await fetch('./data/foods.json')).json(), products = await (await fetch('./data/products.json')).json();
@@ -238,9 +238,9 @@ await nc.close();
 const dump = (t) => page.evaluate((t) => new Promise((res) => { const o = indexedDB.open('macros-2'); o.onsuccess = () => { const q = o.result.transaction(t).objectStore(t).getAll(); q.onsuccess = () => { o.result.close(); res(q.result); }; }; }), t);
 const card = (n) => page.getByRole('region', { name: n, exact: true });
 await ctx.setOffline(false);
-await page.goto(base + '#/train'); await btn('Build my plan').click();
+await page.goto(base + '#/train'); await btn('Build my workouts').click();
 await page.getByRole('radio', { name: /A fair bit/ }).click(); await page.getByRole('radio', { name: '60 min' }).click();
-check('needs at least one goal', await btn('Use this plan').isDisabled());
+check('needs at least one goal', await btn('Use these workouts').isDisabled());
 for (const g of [/^Get fitter/, /^Build muscle/, /^Get stronger/]) await page.getByRole('button', { name: g }).click();
 const week = page.getByRole('region', { name: 'Your week' }), order = page.getByRole('region', { name: 'Put them in order' });
 const fitFirst = (await week.innerText()).match(/intervals/g)?.length;
@@ -251,7 +251,7 @@ await gear.getByRole('button', { name: 'Just me' }).click(); check('no equipment
 await gear.getByRole('button', { name: 'Barbell and plates' }).click(); check('a barbell with no rack skips barbell squats', /Romanian deadlift/.test(await week.innerText()) && !/Back squat|Bench press/.test(await week.innerText())); await shot('30b-setup-barbell', true);
 await gear.getByRole('button', { name: 'Commercial gym' }).click(); await shot('30a-setup-ranked', true);
 for (const g of [/^Get fitter/, /^Get stronger/]) await page.getByRole('button', { name: g }).click();
-await shot('30-setup', true); await btn('Use this plan').click();
+await shot('30-setup', true); await btn('Use these workouts').click();
 await page.getByText('Next workout').waitFor(); await shot('31-train', true);
 await btn(/^Start, about/).click();
 await card('Back squat').waitFor();
@@ -304,7 +304,7 @@ check('reverse curls light up biceps and the back of the forearms', /Biceps/.tes
 // Make your own with forearms, then change it.
 await page.goto(base + '#/train'); await btn('Start an empty workout').click(); await btn('Add an exercise').click(); await page.getByLabel('Search exercises').fill('zzz grip thing'); await btn('Make your own exercise').click();
 await page.getByRole('group', { name: 'Muscles it works most' }).getByRole('button', { name: 'Forearms' }).click(); await shot('39b-own'); await btn('Save exercise').click();
-const mine = (await dump('exercises')).find((x) => /grip thing/i.test(x.name)); page.once('dialog', (d) => d.accept()); await btn('Cancel', true).click(); await page.getByRole('heading', { name: 'Train' }).waitFor(); await page.goto(base + `#/exercise?id=${mine.id}`); await btn('Change name or muscles').click();
+const mine = (await dump('exercises')).find((x) => /grip thing/i.test(x.name)); await btn('Cancel', true).click(); await btn('Throw away', true).click(); await page.getByRole('heading', { name: 'Train' }).waitFor(); await page.goto(base + `#/exercise?id=${mine.id}`); await btn('Change name or muscles').click();
 await page.getByRole('group', { name: /Muscles that help/ }).getByRole('button', { name: 'Biceps' }).click(); await btn('Save exercise').click(); await page.waitForTimeout(300);
 const now2 = (await dump('exercises')).find((x) => x.id === mine.id); check('your own exercise can use forearms and be changed later', now2.main[0] === 'forearms' && now2.also[0] === 'biceps');
 await page.goto(base + '#/train'); await mus.waitFor();
@@ -335,7 +335,7 @@ const [file] = await Promise.all([page.waitForEvent('download'), btn('Save backu
 const all = async () => JSON.stringify([await dump('workouts'), await dump('routines'), await dump('exercises'), (await dump('entries')).map(({ photoId, ...e }) => e)]), saved = await all();
 await page.evaluate(() => new Promise((res) => { const o = indexedDB.open('macros-2'); o.onsuccess = () => { const tx = o.result.transaction(['workouts', 'routines', 'entries'], 'readwrite'); for (const t of ['workouts', 'routines', 'entries']) tx.objectStore(t).clear(); tx.oncomplete = () => { o.result.close(); res(); }; }; }));
 page.on('dialog', (d) => d.accept());
-const [bf] = await Promise.all([page.waitForEvent('filechooser'), page.getByText('Restore', { exact: true }).click()]); await bf.setFiles(`${out}/backup.json`);
+const [bf] = await Promise.all([page.waitForEvent('filechooser'), page.getByText('Restore', { exact: true }).click()]); await bf.setFiles(`${out}/backup.json`); await page.getByRole('dialog').getByRole('button', { name: 'Restore', exact: true }).click();
 await page.waitForTimeout(2500);
 check('backup brings back food and workouts', (await all()) === saved && !(await dump('entries')).some((e) => e.photoId));
 rmSync(`${out}/backup.json`);
@@ -354,7 +354,7 @@ check('16 is allowed', await b16('Next').isEnabled());
 await b16('Next').click(); await b16('Next').click();
 check('16: no weight-loss goal offered', (await p.getByRole('radio', { name: /Lose fat/ }).count()) === 0 && (await p.getByRole('radio', { name: /Stay the same/ }).count()) === 1);
 await p.screenshot({ path: `${out}/21-teen-goal.png` });
-await b16('Next').click(); await b16('Next').click(); await p.screenshot({ path: `${out}/22-teen-plan.png` });
+await b16('Next').click(); await p.screenshot({ path: `${out}/22-teen-plan.png` });
 await b16('Start tracking').click(); await p.getByRole('heading', { name: 'Today' }).waitFor();
 let claude = null;
 await c16.route('**/api.anthropic.com/**', (r) => {
@@ -376,7 +376,7 @@ check('16: photo read by Claude and matched', /Using: Rice, white/i.test(await p
 await p.goto(family + '#/plan'); await p.getByText('Daily targets').waitFor(); await p.screenshot({ path: `${out}/23-teen-planscreen.png` });
 await p.goto(family + '#/setup'); await p.getByRole('radio', { name: /For years/ }).click(); await p.getByRole('button', { name: /^Get stronger/ }).click(); check('under 18s are not offered weight loss', (await p.getByRole('button', { name: /^Lose weight/ }).count()) === 0); await p.screenshot({ path: `${out}/25-teen-setup.png`, fullPage: true });
 check('16: workouts stay at 8 reps or more', !/× [1-7]–/.test(await p.locator('main').innerText()));
-await b16('Use this plan').click(); await p.getByText(/Ask a coach/).waitFor();
+await b16('Use these workouts').click(); await p.getByText(/Ask a coach/).waitFor();
 check('16: no page errors', !errors.some((e) => !/404|Failed to load resource|ERR_INTERNET/.test(e)), errors.join(' | ').slice(0, 300));
 await browser.close();
 rmSync(`${out}/cam.y4m`);

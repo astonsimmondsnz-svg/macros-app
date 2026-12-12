@@ -18,7 +18,7 @@ function useUrl(blob?: Blob) {
 
 export default function ProgressScreen({ profile }: { profile: Profile }) {
   const pics = useLiveQuery(() => db.bodyPics.orderBy('date').toArray(), []);
-  const a = useLiveQuery(() => analyse(profile), [profile]);
+  const a = useLiveQuery(() => analyse(profile), [profile, dateKey()]);
   const waists = useLiveQuery(() => db.measures.toArray(), []) ?? [];
   const [adding, setAdding] = useState(false), [view, setView] = useState<BodyPic | null>(null);
   if (isTeen(profile)) return <><Header back title="Progress photos" /><Note>This part of the app is for over-18s. While you're still growing, your body changes for reasons that have nothing to do with food or training.</Note></>;

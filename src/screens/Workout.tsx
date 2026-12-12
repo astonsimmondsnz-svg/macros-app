@@ -1,3 +1,4 @@
+import { store } from '../lib/store';
 import { useEffect, useState } from 'react';
 import { db, type Profile, type Workout, type WorkoutItem } from '../lib/db';
 import { dateKey, niceDate } from '../lib/dates';
@@ -6,7 +7,7 @@ import { change, setTimes, workoutName, lengthOf, type When, exOf, finishWorkout
 import { isTeen } from '../lib/plan';
 import { adjustReps, noReps, plates, retune, warmUp } from '../lib/train';
 import ExercisePicker from '../ui/ExercisePicker';
-import { Choice, cx, go, Header, n0, Num, Sheet, toast } from '../ui/kit';
+import { ask as sure, Choice, cx, go, Header, n0, Num, Sheet, toast } from '../ui/kit';
 import { WorkoutMap } from '../ui/Muscles';
 import BodyThumb, { ThumbShapes } from '../ui/BodyThumb';
 import { setText } from './Exercise';
@@ -25,7 +26,7 @@ function ring() {
   }
 }
 interface Rest { until: number; total: number }
-const readRest = (): Rest | null => { try { const r = JSON.parse(localStorage.getItem('rest') ?? 'null'); return r?.until > Date.now() ? r : null; } catch { return null; } };
+const readRest = (): Rest | null => { try { const r = JSON.parse(store.get('rest') ?? 'null'); return r?.until > Date.now() ? r : null; } catch { return null; } };
 
 export default function WorkoutScreen({ q, profile }: { q: URLSearchParams; profile: Profile }) {
   const gym = useGym(), teen = isTeen(profile);
@@ -51,7 +52,7 @@ export default function WorkoutScreen({ q, profile }: { q: URLSearchParams; prof
   if (!w) return <><Header back title="Workout" /><p className="text-center text-ink-muted">No workout in progress.</p><button className="btn mt-4 w-full" onClick={() => go('/train', true)}>Go to Train</button></>;
 
   const save = (f: (w: Workout) => void) => change(w.id!, f);
-  const startRest = (r: Rest | null) => { setRest(r); if (r) localStorage.setItem('rest', JSON.stringify(r)); else localStorage.removeItem('rest'); };
+  const startRest = (r: Rest | null) => { setRest(r); if (r) store.set('rest', JSON.stringify(r)); else store.remove('rest'); };
   const tick = (n: number, i: number, kg: number | null, reps: number) => {
     const s = w.items[n].sets[i];
     if (s.done) { setAsking(null); return void save((x) => { x.items[n].sets[i].done = false; }); }
@@ -76,7 +77,7 @@ export default function WorkoutScreen({ q, profile }: { q: URLSearchParams; prof
   };
   const planned = w.items.reduce((n, i) => n + i.sets.length, 0), done = setsIn(w);
   const finish = async (when?: When, name?: string) => { setEnding(false); if (name && name !== w.name) await save((x) => { x.name = name; }); startRest(null); await finishWorkout(w.id!, when); go(`/workout?id=${w.id}`, true); scrollTo(0, 0); };
-  const discard = async () => { if (confirm(live ? 'Throw away this workout? Nothing from it will be saved.' : 'Delete this workout? This cannot be undone.')) { startRest(null); await db.workouts.delete(w.id!); go('/train', true); } };
+  const discard = async () => { if (live ? await sure('Throw away this workout?', 'Throw away', 'Nothing from it will be saved.') : await sure('Delete this workout?', 'Delete', 'It comes off your history and your strength charts. This cannot be undone.')) { startRest(null); await db.workouts.delete(w.id!); go('/train', true); } };
   const m = menu === null ? undefined : w.items[menu];
 
   return (
@@ -126,7 +127,7 @@ function Item({ gym, w, item, n, live, asking, tick, ask, save, onMenu }: { gym:
   const better = live && t.move === 'first' && lastDone && left >= 0 && item.sets[left].kg === null ? retune(e, s, lastDone, stepOf(gym, e), w.bodyKg) : null;
   return (
     <section aria-label={e.name} className="card !px-3">
-      <div className="flex items-start"><button onClick={() => go(`/exercise?id=${encodeURIComponent(e.id)}`)} aria-label={`${e.name}: muscles and how to`} className="mr-2 shrink-0 rounded-xl active:opacity-70"><BodyThumb sex={gym.sex} e={e} className="h-11 w-11" /></button><div className="min-w-0 flex-1"><h2 className="font-semibold leading-tight">{e.name}</h2><div className="mt-0.5 text-sm text-ink-muted">{s.sets} sets of {s.min}–{s.max}{e.timed ? ' seconds' : noReps(e) ? ', full effort' : `, stop with ${s.rir} left`}</div></div><button aria-label={`Options for ${e.name}`} onClick={onMenu} className="-mt-2 h-11 w-11 text-xl text-ink-muted">⋯</button></div>
+      <div className="flex items-start"><button onClick={() => go(`/exercise?id=${encodeURIComponent(e.id)}`)} aria-label={`${e.name}: muscles and how to`} className="mr-2 shrink-0 rounded-xl active:opacity-70"><BodyThumb sex={gym.sex} e={e} className="h-11 w-11" /></button><div className="min-w-0 flex-1"><h2 className="font-semibold leading-tight">{e.name}</h2><div className="mt-0.5 text-sm text-ink-muted">{s.sets} sets of {s.min}–{s.max}{e.timed ? ' seconds' : noReps(e) ? ', full effort' : `, stop with ${s.rir} ${s.rir === 1 ? 'rep' : 'reps'} left`}</div></div><button aria-label={`Options for ${e.name}`} onClick={onMenu} className="-mt-2 h-11 w-11 text-xl text-ink-muted">⋯</button></div>
       {live && <p className="mt-2 rounded-2xl bg-brand-50 px-3 py-2 text-sm text-good">{t.why}{last && <span className="block text-xs">Last time: {last.sets.filter((x) => x.done).map((x) => setText(x.kg, x.reps, e.timed, e.kind)).join(', ')}</span>}</p>}
       {note && <p className="mt-2 rounded-2xl bg-surface-sunk px-3 py-2 text-sm"><span className="font-medium">Your note:</span> {note}</p>}
       {warm.length > 0 && <p className="mt-2 pl-1 text-xs text-ink-muted">Warm up first: {warm.map((x) => `${x.kg} × ${x.reps}`).join(', ')}</p>}
@@ -142,7 +143,7 @@ function Item({ gym, w, item, n, live, asking, tick, ask, save, onMenu }: { gym:
               <Num hideLabel label={`Set ${i + 1} weight`} className="[&_input]:text-center [&_input]:px-1" value={x.kg} placeholder={kg === null ? '–' : String(kg)} onChange={(v) => put({ kg: v })} />
               <Num hideLabel label={`Set ${i + 1} ${e.timed ? 'seconds' : 'reps'}`} className="[&_input]:text-center [&_input]:px-1" value={x.reps} placeholder={String(reps)} onChange={(v) => put({ reps: v === null ? null : Math.round(v) })} />
               {noReps(e) ? <span /> : <button disabled={!x.done} onClick={() => ask(asking === `${n}-${i}` ? null : i)} aria-label={`Set ${i + 1} reps left`} className="h-11 text-sm tabular-nums disabled:opacity-30">{x.rir == null ? '–' : x.rir >= 5 ? '5+' : x.rir}</button>}
-              <button aria-label={`Set ${i + 1} done`} aria-pressed={!!x.done} onClick={() => tick(i, kg, reps)} className={cx('flex h-11 w-11 items-center justify-center rounded-xl border-2', x.done ? 'border-brand-600 bg-brand-600 text-white' : 'border-surface-track text-surface-track')}><svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth={3} strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="m5 12.5 4.5 4.5L19 7.5" /></svg></button>
+              <button aria-label={`Set ${i + 1} done`} aria-pressed={!!x.done} onClick={() => tick(i, kg, reps)} className={cx('flex h-11 w-11 items-center justify-center rounded-xl border-2', x.done ? 'border-brand-600 bg-brand-600 text-white' : 'border-ink-muted/60 text-ink-muted/50')}><svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth={3} strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="m5 12.5 4.5 4.5L19 7.5" /></svg></button>
             </div>
             {asking === `${n}-${i}` && x.done && (
               <div className="px-2 pt-1 pb-2"><div id={`q${n}-${i}`} className="text-xs text-ink-muted">How many more reps could you have done?</div>
@@ -217,7 +218,7 @@ function Summary({ gym, w, onWhen }: { gym: Gym; w: Workout; onWhen: () => void 
       <div className="grid grid-cols-2 gap-2 text-center"><div><div className="text-2xl font-semibold tabular-nums">{setsIn(w)}</div><div className="text-xs text-ink-muted">{setsIn(w) === 1 ? 'set' : 'sets'}</div></div><div><div className="text-2xl font-semibold tabular-nums">{mins}</div><div className="text-xs text-ink-muted">{mins === 1 ? 'minute' : 'minutes'}</div></div></div>
       <button onClick={onWhen} className="mt-2 flex min-h-11 w-full items-center justify-center gap-2 text-sm text-ink-muted">Finished {niceDate(dateKey(new Date(w.end!)))}, {timeText(w.end!)} <span className="font-medium text-brand-700">Change</span></button>
       <WorkoutMap gym={gym} w={w} />
-      {best.length > 0 && <div className="mt-3 rounded-2xl bg-warn-soft p-3 text-sm text-warn"><b>Stronger than ever</b>{best.map((b) => <div key={b.name}>{b.name}: about {n0(b.best)} kg, up {((b.best / b.was - 1) * 100).toFixed(1)}%</div>)}</div>}
+      {best.length > 0 && <div className="mt-3 rounded-2xl bg-brand-50 p-3 text-sm text-good"><b>Stronger than ever</b>{best.map((b) => <div key={b.name}>{b.name}: about {n0(b.best)} kg, up {((b.best / b.was - 1) * 100).toFixed(1)}%</div>)}</div>}
     </section>
   );
 }

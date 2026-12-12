@@ -1,3 +1,4 @@
+import { store } from '../lib/store';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useState, useSyncExternalStore } from 'react';
 import { addDays, niceDate } from '../lib/dates';
@@ -9,20 +10,25 @@ import { cx, n0, Num, Sheet, toast } from './kit';
 /** Kept on the phone with the other display choices. `goal` is only set if you picked your own. */
 interface WaterSet { off?: boolean; goal?: number | null; sizes?: [number, number] }
 const KEY = 'water', EVENT = 'water-settings';
-const read = (): WaterSet => { try { return JSON.parse(localStorage.getItem(KEY) ?? '{}') ?? {}; } catch { return {}; } };
-let cache = read(), raw = localStorage.getItem(KEY);
-export function setWater(change: Partial<WaterSet>) { localStorage.setItem(KEY, JSON.stringify({ ...read(), ...change })); dispatchEvent(new Event(EVENT)); }
+const read = (): WaterSet => { try { return JSON.parse(store.get(KEY) ?? '{}') ?? {}; } catch { return {}; } };
+let cache = read(), raw = store.get(KEY);
+export function setWater(change: Partial<WaterSet>) { store.set(KEY, JSON.stringify({ ...read(), ...change })); dispatchEvent(new Event(EVENT)); }
 const watch = (f: () => void) => { addEventListener(EVENT, f); return () => removeEventListener(EVENT, f); };
-const snapshot = () => { const now = localStorage.getItem(KEY); if (now !== raw) { raw = now; cache = read(); } return cache; };
+const snapshot = () => { const now = store.get(KEY); if (now !== raw) { raw = now; cache = read(); } return cache; };
 export const useWaterSettings = () => useSyncExternalStore(watch, snapshot);
 
 export const litres = (ml: number) => (ml >= 1000 ? `${Number((ml / 1000).toFixed(2))} L` : `${n0(ml)} ml`);
 const SIZES: [number, number] = [250, 500];
 
-async function addWater(date: string, by: number) {
+/** Read and write in one step, so two quick taps count two glasses. */
+const bump = (date: string, by: number) => db.transaction('rw', db.water, async () => {
   const before = (await db.water.get(date))?.ml ?? 0, ml = Math.max(0, before + by);
   await db.water.put({ date, ml });
-  toast(by > 0 ? `${litres(ml)} so far` : 'Taken off', () => void db.water.put({ date, ml: before }));
+  return { ml, moved: ml - before };
+});
+async function addWater(date: string, by: number) {
+  const { ml, moved } = await bump(date, by);
+  toast(by > 0 ? `${litres(ml)} so far` : 'Taken off', () => void bump(date, -moved));
 }
 
 /** Water on Today: drinks plus the water in your food, one quick button, and a bar that fills as you go. */

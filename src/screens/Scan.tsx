@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { dateKey } from '../lib/dates';
-import { guessSlot, type MealSlot, type Profile } from '../lib/db';
+import { dateKey, dayFrom } from '../lib/dates';
+import { guessSlot, slotFrom, type MealSlot, type Profile } from '../lib/db';
 import { lookupBarcode } from '../lib/foods';
 import { validBarcode } from '../lib/search.ts';
 import type { Food } from '../lib/types';
@@ -11,8 +11,8 @@ import { go, Header, Note, Spinner } from '../ui/kit';
 type Detector = { detect: (v: HTMLVideoElement) => Promise<{ rawValue: string }[]> };
 
 export default function ScanScreen({ q, profile }: { q: URLSearchParams; profile: Profile }) {
-  const date = q.get('d') ?? dateKey();
-  const slot = (q.get('s') as MealSlot) ?? guessSlot();
+  const date = dayFrom(q.get('d')) ?? dateKey();
+  const slot = slotFrom(q.get('s')) ?? guessSlot();
   const video = useRef<HTMLVideoElement>(null);
   const track = useRef<MediaStreamTrack | null>(null);
   const paused = useRef(false);
@@ -82,7 +82,7 @@ export default function ScanScreen({ q, profile }: { q: URLSearchParams; profile
         <div className="relative aspect-[4/3] overflow-hidden rounded-3xl bg-black">
           <video ref={video} muted playsInline className="h-full w-full object-cover" />
           <div className="pointer-events-none absolute inset-x-8 top-1/2 h-28 -translate-y-1/2 rounded-2xl border-2 border-white/80" />
-          {busy && <div className="absolute inset-0 flex items-center justify-center bg-white/70"><Spinner /></div>}
+          {busy && <div className="absolute inset-0 flex items-center justify-center bg-surface/70"><Spinner /></div>}
         </div>
       )}
       {!err && !miss && <p className="mt-2 text-center text-sm text-ink-muted">Hold the barcode inside the box</p>}

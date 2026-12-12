@@ -19,7 +19,7 @@ export default function KeyForm({ profile }: { profile: Profile }) {
     setBusy(false);
   };
   return (
-    <div className="card space-y-3">
+    <div className="space-y-3 pb-2">
       <div className="font-semibold">Turn on photo logging</div>
       <p className="text-sm text-ink-muted">{claudeOnly ? 'An adult sets this up once with their own Claude API account. AI then reads the photos and you check its guesses.' : 'Paste a Google key or a Claude key. AI then reads your photos and you check its guesses.'}</p>
       <ul className="list-disc space-y-1 pl-5 text-sm text-ink-muted">

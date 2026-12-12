@@ -11,6 +11,7 @@ Food, weight and adaptive calorie tracker. A web app that installs on your phone
 - `node e2e/fourth.mjs <folder>` checks progress photos on Trends, the muscles on each exercise, what different sets do, pictures in the exercise list and the new exercises
 - `node e2e/fifth.mjs <folder> [url] [database]` checks the tidier Today, nutrition, water from food, the plan page, activity, workout names and exercise effects
 - `node e2e/sixth.mjs <folder> [url] [database]` checks the newest exercises (jumps, Olympic lifts, medicine ball, steady cardio) and the medicine ball in the , clearer jump advice, and logging, changing and deleting sports and activities, and My equipment in Settings
+- `node e2e/seventh.mjs <folder> [url] [database]` checks that What's new only lists the latest update, the shorter Log food menu, quick entries, moving a food to another day, the weigh-in reminder, keeping your place on Back, links with a bad date, restore saving a copy first, and saved workouts
 
 Workouts: `src/lib/exercises.ts` is the exercise list, `src/lib/train.ts` decides what to lift next and builds plans,
 `src/lib/gym.ts` saves workouts. `src/lib/body.ts` works out which muscles are still tired for the body map.

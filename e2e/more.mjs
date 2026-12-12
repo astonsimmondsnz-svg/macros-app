@@ -18,7 +18,7 @@ const key = (ago) => page.evaluate((n) => { const d = new Date(); d.setDate(d.ge
 
 await page.goto(base); await btn('Get started').click(); await page.getByRole('radio', { name: 'Male', exact: true }).click();
 await page.getByLabel('Age').fill('28'); await page.getByLabel('Height').fill('180'); await page.getByLabel('Weight').fill('85');
-for (let i = 0; i < 4; i++) await btn('Next').click();
+for (let i = 0; i < 3; i++) await btn('Next').click();
 await btn('Start tracking').click(); await page.getByRole('heading', { name: 'Today' }).waitFor();
 check('a new person is not shown "what\'s new"', (await page.getByText('The app has been updated').count()) === 0);
 
@@ -49,7 +49,7 @@ await btn('Log food').click(); await page.getByRole('dialog').waitFor(); await p
 const [y, y3, now] = [await key(1), await key(3), await key(0)];
 // The recipe above went into the meal that suits the time of day; copy into a meal that is still empty.
 const free = await page.evaluate(() => { const h = new Date().getHours() + new Date().getMinutes() / 60; return h >= 4 && h < 10.5 ? 'lunch' : 'breakfast'; });
-await page.evaluate(([y, y3, free]) => new Promise((res) => { const o = indexedDB.open(window.store); o.onsuccess = () => { const tx = o.result.transaction('entries', 'readwrite'), s = tx.objectStore('entries'); const e = (date, slot, name, kcal) => s.add({ date, slot, ts: Date.now(), name, grams: 100, source: 'quick', per100: { kcal, protein: 20, carbs: 30, fat: 10 } });
+await page.evaluate(([y, y3, free]) => new Promise((res) => { const o = indexedDB.open(window.store); o.onsuccess = () => { const tx = o.result.transaction('entries', 'readwrite'), s = tx.objectStore('entries'); const e = (date, slot, name, kcal) => s.add({ date, slot, ts: Date.now(), name, grams: 100, source: 'quick', per100: { kcal, protein: 20, carbs: 30, fat: 10, fibre: 0 } });
   e(y, free, 'Toast yesterday', 300); e(y, 'snack', 'Snack yesterday', 150); e(y3, 'lunch', 'Lunch long ago', 500); e(y3, 'dinner', 'Dinner long ago', 700); tx.oncomplete = () => { o.result.close(); res(); }; }; }), [y, y3, free]);
 await page.reload(); await btn(/Same as yesterday: Toast/).click(); await wait(500);
 check('same as yesterday copies that meal only', (await dump('entries')).filter((e) => e.date === now && /yesterday/.test(e.name)).length === 1);
@@ -87,7 +87,7 @@ await page.getByRole('radio', { name: 'Auto', exact: true }).click(); check('aut
 // --- Backups: everything comes back, and a damaged file changes nothing
 const [dl] = await Promise.all([page.waitForEvent('download'), btn('Save backup').click()]), good = readFileSync(await dl.path(), 'utf8');
 const all = async () => JSON.stringify([await dump('entries'), await dump('foods'), await dump('measures'), await dump('exprefs'), await dump('weights')]), was = await all();
-const restore = async (text, name) => { writeFileSync(`${out}/b.json`, text); const [fc] = await Promise.all([page.waitForEvent('filechooser'), page.getByText('Restore', { exact: true }).click()]); await fc.setFiles({ name, mimeType: 'application/json', buffer: Buffer.from(text) }); await wait(1500); };
+const restore = async (text, name) => { writeFileSync(`${out}/b.json`, text); const [fc] = await Promise.all([page.waitForEvent('filechooser'), page.getByText('Restore', { exact: true }).click()]); await fc.setFiles({ name, mimeType: 'application/json', buffer: Buffer.from(text) }); await page.getByRole('dialog').getByRole('button', { name: 'Restore', exact: true }).click(); await wait(1500); };
 page.on('dialog', (d) => d.accept());
 const broken = JSON.parse(good); for (const e of broken.entries) e.grams = 'lots'; await restore(JSON.stringify(broken), 'broken.json');
 check('a damaged backup is refused and nothing changes', /damaged/.test(await page.locator('body').innerText()) && (await all()) === was);
@@ -99,7 +99,7 @@ const odd = JSON.parse(good), first = odd.entries[0].id; odd.entries[0].grams = 
 check('one bad entry is left out and the rest restored', /1 damaged entry was left out/.test(await page.locator('body').innerText()) && kept.length === odd.entries.length - 1 && !kept.some((e) => e.id === first));
 
 // --- Told about new things once
-await page.evaluate(() => localStorage.removeItem('news')); await page.goto(base + '?fresh=1#/'); await btn('Show me').click(); await page.getByRole('dialog').waitFor(); await wait(); await shot('news'); await btn('Got it').click(); await shut(); await wait(1000); await page.reload(); await page.getByRole('heading', { name: 'Today' }).waitFor(); await wait(500);
+await page.evaluate(() => (localStorage.removeItem('news'), localStorage.removeItem('main:news'), localStorage.removeItem('fam:news'))); await page.goto(base + '?fresh=1#/'); await btn('Show me').click(); await page.getByRole('dialog').waitFor(); await wait(); await shot('news'); await btn('Got it').click(); await shut(); await wait(1000); await page.reload(); await page.getByRole('heading', { name: 'Today' }).waitFor(); await wait(500);
 check('"what\'s new" shows once', (await page.getByText('The app has been updated').count()) === 0);
 await page.goto(base + '#/science'); await page.getByRole('heading', { name: 'Where the numbers come from' }).waitFor(); await shot('science', true);
 

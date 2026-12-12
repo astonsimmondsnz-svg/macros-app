@@ -20,3 +20,7 @@ export function niceDate(key: string, today = dateKey()): string {
   if (diff === 1) return 'Tomorrow';
   return new Date(key + 'T12:00:00').toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short' });
 }
+/** The earliest day anything can be logged on. Stops a slip of the finger putting food in the year 0204. */
+export const FIRST_DAY = '2015-01-01';
+/** A day from a link into the app, or nothing if it isn't a real day up to today. */
+export const dayFrom = (v: string | null, today = dateKey()): string | undefined => (v && /^\d{4}-\d\d-\d\d$/.test(v) && keyOf(dayNum(v)) === v && v >= FIRST_DAY && v <= today ? v : undefined);
