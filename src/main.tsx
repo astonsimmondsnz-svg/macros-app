@@ -27,6 +27,8 @@ import SetupScreen from './screens/Setup';
 import Train from './screens/Train';
 import WorkoutScreen from './screens/Workout';
 import { cx, go, Toaster, useRoute } from './ui/kit';
+import Tour from './ui/Tour';
+import { isTeen } from './lib/plan';
 
 const ICONS: Record<string, string> = {
   Today: 'M3 11.5 12 4l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1v-8.5Z',
@@ -43,7 +45,7 @@ function Nav({ path }: { path: string }) {
         {tabs.map(([href, label]) => {
           const on = path === href;
           return (
-            <button key={href} onClick={() => go(href)} aria-current={on ? 'page' : undefined} className={cx('flex flex-1 flex-col items-center gap-1 pt-2 text-xs font-medium', on ? 'text-brand-700' : 'text-ink-muted')}>
+            <button key={href} data-tour={`tab-${label}`} onClick={() => go(href)} aria-current={on ? 'page' : undefined} className={cx('flex flex-1 flex-col items-center gap-1 pt-2 text-xs font-medium', on ? 'text-brand-700' : 'text-ink-muted')}>
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={on ? 2.4 : 1.8} strokeLinecap="round" strokeLinejoin="round" className="h-6 w-6" aria-hidden><path d={ICONS[label]} /></svg>{label}
             </button>
           );
@@ -92,6 +94,7 @@ function App() {
     <>
       <main className={cx('mx-auto max-w-md min-h-dvh px-4 pt-safe', tab ? 'pb-40' : 'pb-8')}>{screen}</main>
       {tab && <Nav path={path} />}
+      <Tour path={path} teen={isTeen(profile)} />
       <Toaster />
     </>
   );

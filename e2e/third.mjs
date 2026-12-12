@@ -8,6 +8,7 @@ const results = [], errors = [];
 const check = (name, ok, extra = '') => { results.push(!!ok); console.log(ok ? 'PASS' : 'FAIL', name, extra); };
 const browser = await chromium.launch({ channel: 'chromium' });
 const ctx = await browser.newContext({ viewport: { width: 384, height: 824 }, deviceScaleFactor: 1.5, isMobile: true, hasTouch: true, locale: 'en-NZ', timezoneId: 'Pacific/Auckland', serviceWorkers: 'block' });
+await ctx.addInitScript(() => { for (const p of ['main:', 'fam:']) localStorage.setItem(p + 'tour', '1'); });
 await ctx.addInitScript((s) => { window.store = s; }, store); const page = await ctx.newPage(); page.setDefaultTimeout(12000);
 page.on('pageerror', (e) => errors.push(e.message)); page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
 process.on('uncaughtException', async (e) => { console.log('STOPPED', e.message.split('\n').slice(0, 6).join(' ')); await page.screenshot({ path: `${out}/fail.png` }).catch(() => {}); console.log(errors.slice(0, 5)); process.exit(1); });
@@ -64,8 +65,9 @@ check('copying yesterday keeps the meal together, as a new one', copied.length =
 // --- Water
 await btn(/^Add a glass of water/).click(); await btn(/^Add a glass of water/).click(); await wait(300);
 const wt = await page.getByRole('region', { name: 'Water' }).innerText();
-check('two glasses log half a litre', (await dump('water')).find((w) => w.date === today)?.ml === 500 && /500 ml drunk/.test(wt), wt.replace(/\s+/g, ' '));
-check('water in food is added', /from food/.test(wt) && /of 2 L water/.test(wt));
+check('two glasses log half a litre', (await dump('water')).find((w) => w.date === today)?.ml === 500 && /500 ml of 2 L/.test(wt), wt.replace(/\s+/g, ' '));
+await btn(/^Water: 500 ml of 2 L drunk/).click(); await dlg.waitFor(); await wait();
+check('water in food is shown on top of a drinks-only goal', /Your food today also had about/.test(await dlg.innerText()) && /of 2 L/.test(wt)); await btn('Close', true).click(); await dlg.waitFor({ state: 'hidden' });
 await page.getByRole('button', { name: /^Water:/ }).click(); await dlg.waitFor(); await btn(/\+ Bottle/).click(); await wait(); await shot('water'); await btn(/^Save · 1 L/).click(); await shut();
 check('the water pop-up adds a bottle', (await dump('water')).find((w) => w.date === today)?.ml === 1000);
 await page.goto(base + '#/settings'); await page.getByRole('switch', { name: 'Track water' }).click(); await page.goto(base + '#/'); await page.getByRole('heading', { name: 'Today' }).waitFor();

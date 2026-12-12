@@ -9,6 +9,7 @@ const results = [], errors = [];
 const check = (name, ok, extra = '') => { results.push(!!ok); console.log(ok ? 'PASS' : 'FAIL', name, extra); };
 const browser = await chromium.launch({ channel: 'chromium' });
 const ctx = await browser.newContext({ viewport: { width: 384, height: 824 }, deviceScaleFactor: 1.5, isMobile: true, hasTouch: true, locale: 'en-NZ', timezoneId: 'Pacific/Auckland', serviceWorkers: 'block' });
+await ctx.addInitScript(() => { for (const p of ['main:', 'fam:']) localStorage.setItem(p + 'tour', '1'); });
 const page = await ctx.newPage(); page.setDefaultTimeout(12000);
 page.on('pageerror', (e) => errors.push(e.message)); page.on('console', (m) => m.type() === 'error' && !/Failed to load resource/.test(m.text()) && errors.push(m.text()));
 process.on('uncaughtException', async (e) => { console.log('STOPPED', e.message.split('\n').slice(0, 6).join(' ')); await page.screenshot({ path: `${out}/fail.png` }).catch(() => {}); console.log(errors.slice(0, 5)); process.exit(1); });
@@ -36,7 +37,7 @@ check('breakfast shows its biggest food and folds the rest', (await btn(/^Oats/)
 await shot('today', true);
 await btn(/^3 more: /).click(); check('and opens to show them all', (await btn(/^Banana, raw/).count()) === 1);
 await btn('Eaten').click(); check('the switch shows calories eaten', (await page.getByText('Calories eaten').count()) === 1); await btn('Left').click();
-check('water counts what is in food', /from food/.test(await page.getByRole('region', { name: 'Water' }).innerText()));
+await btn(/^Water: /).click(); await page.getByRole('dialog').last().waitFor(); check('water shows what is in food', /Your food today also had about/.test(await page.getByRole('dialog').last().innerText())); await btn('Close', true).click(); await dlg.waitFor({ state: 'hidden' });
 
 // --- The calorie card opens nutrition for the day
 await btn('See all your nutrition for this day').click(); await page.getByRole('heading', { name: 'Nutrition' }).waitFor(); await wait();

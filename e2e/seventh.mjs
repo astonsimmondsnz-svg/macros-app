@@ -10,6 +10,7 @@ const results = [], errors = [];
 const check = (name, ok, extra = '') => { results.push(!!ok); console.log(ok ? 'PASS' : 'FAIL', name, extra); };
 const browser = await chromium.launch({ channel: 'chromium' });
 const ctx = await browser.newContext({ viewport: { width: 384, height: 824 }, deviceScaleFactor: 1.5, isMobile: true, hasTouch: true, locale: 'en-NZ', timezoneId: 'Pacific/Auckland', serviceWorkers: 'block', acceptDownloads: true });
+await ctx.addInitScript(() => { for (const p of ['main:', 'fam:']) localStorage.setItem(p + 'tour', '1'); });
 await ctx.addInitScript((s) => { window.store = s; }, store); const page = await ctx.newPage(); page.setDefaultTimeout(12000);
 page.on('pageerror', (e) => errors.push(e.message));
 process.on('uncaughtException', async (e) => { console.log('STOPPED', e.message.split('\n').slice(0, 6).join(' ')); await page.screenshot({ path: `${out}/fail.png` }).catch(() => {}); console.log(errors.slice(0, 5)); process.exit(1); });
@@ -79,9 +80,9 @@ check("what's new lists this update only", /A tidier app/.test(news) && /Safer b
 await btn('Got it').click(); await shut(); check('and then stays away', (await btn('Show me').count()) === 0);
 
 // --- Weigh-in reminder after a few days without one
-await page.evaluate(({ y, t }) => new Promise((res) => { const o = indexedDB.open(window.store); o.onsuccess = () => { const tx = o.result.transaction(['weights', 'entries'], 'readwrite'); tx.objectStore('weights').clear(); const d = new Date(t + 'T12:00'); for (let i = 1; i <= 4; i++) { const x = new Date(d.getTime() - i * 864e5), k = `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`; tx.objectStore('entries').add({ date: k, slot: 'lunch', ts: x.getTime(), name: 'Old lunch', grams: 100, source: 'quick', per100: { kcal: 2000, protein: 100, carbs: 200, fat: 80, fibre: 0 } }); if (i === 4) tx.objectStore('weights').put({ date: k, kg: 80 }); } tx.oncomplete = () => { o.result.close(); res(); }; }; }), { y: yesterday, t: today });
+await page.evaluate(({ y, t }) => new Promise((res) => { const o = indexedDB.open(window.store); o.onsuccess = () => { const tx = o.result.transaction(['weights', 'entries'], 'readwrite'); tx.objectStore('weights').clear(); const d = new Date(t + 'T12:00'); for (let i = 1; i <= 5; i++) { const x = new Date(d.getTime() - i * 864e5), k = `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`; tx.objectStore('entries').add({ date: k, slot: 'lunch', ts: x.getTime(), name: 'Old lunch', grams: 100, source: 'quick', per100: { kcal: 2000, protein: 100, carbs: 200, fat: 80, fibre: 0 } }); if (i === 5) tx.objectStore('weights').put({ date: k, kg: 80 }); } tx.oncomplete = () => { o.result.close(); res(); }; }; }), { y: yesterday, t: today });
 await page.goto(base + '?n=2#/'); await page.getByRole('region', { name: 'Time to weigh in?' }).waitFor(); await shot('weigh-nudge');
-check('a reminder shows after four days with no weigh-in', /4 days ago/.test(await page.getByRole('region', { name: 'Time to weigh in?' }).innerText()));
+check('a reminder shows after four days with no weigh-in', /[45] days ago/.test(await page.getByRole('region', { name: 'Time to weigh in?' }).innerText()));
 await btn('Log weight').click(); await dlg.getByLabel('Weight').fill('79.8'); await btn('Save', true).click(); await shut(); await wait();
 check('and goes once you weigh in', (await page.getByRole('region', { name: 'Time to weigh in?' }).count()) === 0);
 

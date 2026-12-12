@@ -27,6 +27,7 @@ const BARCODE = process.env.BARCODE ?? '9415007021711';
 fakeCamera(BARCODE, `${out}/cam.y4m`);
 const browser = await chromium.launch({ channel: 'chromium', args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', `--use-file-for-fake-video-capture=${out}/cam.y4m`] });
 const ctx = await browser.newContext({ viewport: { width: 384, height: 824 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, locale: 'en-NZ', timezoneId: 'Pacific/Auckland', permissions: ['camera'] });
+await ctx.addInitScript(() => { for (const p of ['main:', 'fam:']) localStorage.setItem(p + 'tour', '1'); });
 const page = await ctx.newPage();
 page.setDefaultTimeout(12000);
 process.on('uncaughtException', async (e) => { console.log('STOPPED', e.message.split('\n').slice(0, 4).join(' ')); await page.screenshot({ path: `${out}/fail.png` }).catch(() => {}); console.log('errors:', errors.slice(0, 5)); process.exit(1); });
@@ -194,6 +195,7 @@ await ctx.setOffline(false);
 
 // --- First visit on a slow connection: products turn up after the search was typed
 const slow = await browser.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block' });
+await slow.addInitScript(() => { for (const p of ['main:', 'fam:']) localStorage.setItem(p + 'tour', '1'); });
 let release; const held = new Promise((r) => (release = r));
 await slow.route('**/products.json', async (r) => { await held; await r.continue(); });
 const sp = await slow.newPage(); sp.setDefaultTimeout(40000);
@@ -212,6 +214,7 @@ await slow.close();
 
 // --- Vitamins and minerals, for a week logged before the app knew about them
 const nc = await browser.newContext({ viewport: { width: 384, height: 824 }, deviceScaleFactor: 2, locale: 'en-NZ', timezoneId: 'Pacific/Auckland' });
+await nc.addInitScript(() => { for (const p of ['main:', 'fam:']) localStorage.setItem(p + 'tour', '1'); });
 const np = await nc.newPage(); np.setDefaultTimeout(20000); np.on('pageerror', (e) => errors.push(e.message));
 await np.goto(base); await np.getByRole('button', { name: 'Get started' }).click(); await np.getByRole('radio', { name: 'Female', exact: true }).click();
 await np.getByLabel('Age').fill('30'); await np.getByLabel('Height').fill('168'); await np.getByLabel('Weight').fill('65');
@@ -350,6 +353,7 @@ rmSync(`${out}/backup.json`);
 
 // --- A 16 year old, in a separate empty app
 const c16 = await browser.newContext({ viewport: { width: 390, height: 844 } });
+await c16.addInitScript(() => { for (const p of ['main:', 'fam:']) localStorage.setItem(p + 'tour', '1'); });
 const p = await c16.newPage(); p.setDefaultTimeout(12000);
 p.on('pageerror', (e) => errors.push(e.message));
 const b16 = (name) => p.getByRole('button', { name });

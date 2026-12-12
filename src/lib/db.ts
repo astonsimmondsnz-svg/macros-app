@@ -224,7 +224,7 @@ const TABLES = [...FOOD_TABLES, ...GYM_TABLES, 'measures', 'water', 'activities'
 /** Display choices that live outside the database, saved in backups too. */
 const SETTINGS = ['theme', 'water', 'left'] as const;
 /** Every small note the app keeps outside the database, cleared by "Delete everything". */
-export const NOTES = [...SETTINGS, 'news', 'backup', 'backupLater', 'picLater', 'weighLater', 'rest'] as const;
+export const NOTES = [...SETTINGS, 'news', 'backup', 'backupLater', 'picLater', 'weighLater', 'rest', 'tour'] as const;
 /** The AI key is deliberately left out of backups. Photos are too, to keep the file small. */
 export async function exportBackup(): Promise<Blob> {
   const data: Record<string, any> = { app: 'macros', version: 7, exported: new Date().toISOString(), settings: store.all(SETTINGS) };

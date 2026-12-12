@@ -21,7 +21,7 @@ export default function Train({ profile }: { profile: Profile }) {
   return (
     <>
       <Header title="Train" />
-      {gym.active ? (
+      <div data-tour="train-top">{gym.active ? (
         <section className="rounded-3xl bg-brand-600 p-4 text-white">
           <div className="text-sm text-white/90">In progress</div>
           <h2 className="text-xl font-semibold">{gym.active.name}</h2>
@@ -41,8 +41,8 @@ export default function Train({ profile }: { profile: Profile }) {
           <p className="mt-1 text-sm text-ink-muted">Answer a few quick questions and get a week of workouts. It tells you what to lift each time, based on how the last one went.</p>
           <button className="btn mt-3 w-full !text-base" onClick={() => go('/setup')}>Build my workouts</button>
         </section>
-      )}
-      <div className="mt-3 flex gap-2">{!gym.active && <button className="btn2 flex-1" aria-label="Start an empty workout" onClick={() => start()}>Empty workout</button>}<button className="btn2 flex-1" aria-label="Log a sport or activity" onClick={() => go('/activity')}>Sport or activity</button></div>
+      )}</div>
+      <div className="mt-3 flex gap-2">{!gym.active && <button className="btn2 flex-1" aria-label="Start an empty workout" onClick={() => start()}>Empty workout</button>}<button data-tour="activity" className="btn2 flex-1" aria-label="Log a sport or activity" onClick={() => go('/activity')}>Sport or activity</button></div>
 
       {!fresh && <section className="mt-4 overflow-hidden rounded-3xl border border-surface-border bg-surface shadow-sm">
         <h2 className="eyebrow px-4 pt-4 pb-2">Your saved workouts</h2>
@@ -57,7 +57,7 @@ export default function Train({ profile }: { profile: Profile }) {
       </section>}
       {fresh && <button className="mt-1 min-h-11 w-full text-sm text-ink-muted underline" onClick={addDay}>I'll make my own workouts</button>}
 
-      {(!fresh || gym.done.length > 0 || gym.active || gym.acts.length > 0) && <Muscles gym={gym} />}
+      {(!fresh || gym.done.length > 0 || gym.active || gym.acts.length > 0) && <div data-tour="muscles"><Muscles gym={gym} /></div>}
 
       <Lifts gym={gym} />
       {(gym.done.length > 0 || gym.acts.length > 0) && <section className="mt-4 overflow-hidden rounded-3xl border border-surface-border bg-surface shadow-sm">

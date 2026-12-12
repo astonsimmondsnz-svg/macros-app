@@ -68,10 +68,10 @@ export default function Today({ profile, q }: { profile: Profile; q: URLSearchPa
         </button>
       )}
       <Nudges show={date === today} gym={gym} teen={isTeen(profile)} onWeigh={() => setWeigh(true)} />
-      <MacroRings totals={sum(entries)} goals={goals} left={left} onToggle={() => setLeft(!left)} onOpen={() => go(`/nutrients?d=${date}`)} low={short?.length ? short.slice(0, 2) : undefined} />
+      <div data-tour="rings"><MacroRings totals={sum(entries)} goals={goals} left={left} onToggle={() => setLeft(!left)} onOpen={() => go(`/nutrients?d=${date}`)} low={short?.length ? short.slice(0, 2) : undefined} /></div>
 
       <div className="mt-3 grid grid-cols-2 gap-3">
-        <button onClick={() => setWeigh(true)} className="card !p-3 text-left">
+        <button data-tour="weight" onClick={() => setWeigh(true)} className="card !p-3 text-left">
           <div className="text-xs text-ink-muted">Weight</div>
           <div className="font-semibold tabular-nums">{weight ? `${weight.kg} kg` : 'Tap to log'}</div>
         </button>
@@ -118,7 +118,7 @@ export default function Today({ profile, q }: { profile: Profile; q: URLSearchPa
       {date < today && (!day || day.status === 'empty') && <div className="mt-4 text-center text-sm text-ink-muted">Nothing logged, so this day is skipped. <button className="underline min-h-11" onClick={() => mark('fasted')}>I really ate nothing</button></div>}
       {day?.status === 'fasted' && <div className="mt-4 text-center text-sm text-ink-muted">Counted as a day of eating nothing. <button className="min-h-11 underline" onClick={() => mark(null)}>Undo</button></div>}
 
-      <button onClick={() => setMenu(true)} aria-label="Log food" className="fixed bottom-24 right-4 z-20 flex h-16 w-16 items-center justify-center rounded-full bg-brand-600 text-white shadow-lg shadow-brand-600/30 active:bg-brand-800">
+      <button data-tour="log" onClick={() => setMenu(true)} aria-label="Log food" className="fixed bottom-24 right-4 z-20 flex h-16 w-16 items-center justify-center rounded-full bg-brand-600 text-white shadow-lg shadow-brand-600/30 active:bg-brand-800">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.5} strokeLinecap="round" className="h-8 w-8" aria-hidden><path d="M12 5v14M5 12h14" /></svg>
       </button>
 

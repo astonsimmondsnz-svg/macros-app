@@ -10,6 +10,7 @@ import { setWater, useWaterSettings } from '../ui/Water';
 import { setTheme, theme, type Theme } from '../lib/theme';
 import { ask, cx, go, Header, Sheet, Tabs, toast } from '../ui/kit';
 import RestoreButton from '../ui/Restore';
+import { startTour } from '../ui/Tour';
 import { EquipmentCard } from '../ui/GearPicker';
 
 export default function SettingsScreen({ profile }: { profile: Profile }) {
@@ -40,6 +41,7 @@ export default function SettingsScreen({ profile }: { profile: Profile }) {
           <div className="flex gap-2"><button className="btn2 flex-1" onClick={() => void saveBackup().then(() => setSaved(Date.now()))}>Save backup</button><RestoreButton confirmFirst className="btn2 flex-1">Restore</RestoreButton></div>
           {canShareBackup() && <button className="btn2 mt-2 w-full" onClick={() => void shareBackup().then((ok) => ok && setSaved(Date.now()))}>Send backup to Drive, email or another app</button>}{saved > 0 && <p className="mt-2 text-xs text-ink-muted">Last saved {niceDate(dateKey(new Date(saved))).toLowerCase()}.</p>}</section>
         <H>About</H>
+        <button className="card flex w-full items-center text-left" onClick={startTour}><span className="flex-1"><span className="block font-medium">Take the tour again</span><span className="block text-sm text-ink-muted">A one-minute look at where everything is</span></span><span aria-hidden className="text-ink-muted">›</span></button>
         <button className="card flex w-full items-center text-left" onClick={() => go('/science')}><span className="flex-1"><span className="block font-medium">Where the numbers come from</span><span className="block text-sm text-ink-muted">The studies behind the app, and how far to trust them</span></span><span aria-hidden className="text-ink-muted">›</span></button>
         <section className="card text-sm text-ink-muted"><h2 className="eyebrow mb-1">About</h2>
           <p>Food data: USDA FoodData Central, and <a className="underline" href="https://openfoodfacts.org" target="_blank" rel="noreferrer">Open Food Facts</a> under the <a className="underline" href="https://opendatacommons.org/licenses/odbl/1-0/" target="_blank" rel="noreferrer">Open Database License</a>. Product entries are added by volunteers, so check anything that looks off against the packet.</p>
