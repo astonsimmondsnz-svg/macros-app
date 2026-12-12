@@ -69,7 +69,7 @@ export function setTimes(w: Workout, { end, minutes }: When) {
 }
 /** How long it took, or a fair guess if the sets were all ticked in one go. */
 export function lengthOf(w: Workout) {
-  const guess = minutesOf(w.items.map((i) => ({ ...i.scheme, sets: i.sets.filter((s) => s.done).length }))), at = w.items.flatMap((i) => i.sets.flatMap((s) => (s.done && s.at ? [s.at] : [])));
+  const guess = minutesOf(w.items.map((i) => ({ ...i.scheme, ex: i.ex, sets: i.sets.filter((s) => s.done).length }))), at = w.items.flatMap((i) => i.sets.flatMap((s) => (s.done && s.at ? [s.at] : [])));
   const real = Math.round(((w.end ?? Math.max(w.start, ...at)) - w.start) / 60000);
   return real >= guess / 2 && real <= 240 ? Math.max(5, real) : Math.max(5, Math.round(guess / 5) * 5);
 }

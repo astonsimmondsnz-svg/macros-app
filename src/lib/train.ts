@@ -238,8 +238,29 @@ export function schemeFor(e: Exercise, aim: Style = 'muscle', level: Level = 'so
   const [min, max] = heavy && teen ? [8, 10] : heavy && e.kind === 'barbell' ? [3, 6] : heavy ? [5, 8] : big ? (fresh || teen || aim === 'general' ? [8, 12] : [6, 10]) : [10, 15];
   return fitScheme({ sets: fresh ? 2 : heavy && e.kind === 'barbell' ? 4 : 3, min, max, rir, rest: heavy ? 180 : big ? 120 : 75 }, teen);
 }
-/** Rough length, counting 40 seconds of lifting per set and a few minutes to warm up. */
-export const minutesOf = (items: Scheme[]) => Math.round(items.reduce((t, i) => t + i.sets * (40 + i.rest), 0) / 60 + (items.length ? 5 : 0));
+const BY_ID = new Map(EXERCISES.map((e) => [e.id, e]));
+const ONE_SIDE = /single|one-arm|one-leg|split squat|pistol|side plank|copenhagen|concentration|kickback|woodchop|side bend|cossack|step-down|lean-away|curtsy|suitcase/i;
+/** Done one arm or leg at a time, so each set takes twice as long. Jumps that swap legs within a set don't count. */
+export const oneSide = (e?: Exercise) => !!e && e.pattern !== 'power' && e.pattern !== 'cardio' && (e.pattern === 'lunge' || ONE_SIDE.test(e.name));
+const LOADED = ['barbell', 'ez', 'dumbbell', 'kettlebell', 'smith', 'machine', 'cable'];
+/**
+ * How long a workout really takes in a gym: 5 minutes to warm up, about 4 seconds a rep (twice for one-side moves),
+ * the rest between sets, a minute or two to get to and set up each exercise (longer for a bar you load), and the
+ * lighter warm-up sets the app suggests before the first two big loaded lifts.
+ */
+export function minutesOf(items: (Scheme & { ex?: string })[]) {
+  if (!items.length) return 0;
+  let sec = 5 * 60, warmed = 0;
+  for (const i of items) {
+    if (!i.sets) continue;
+    const e = i.ex ? BY_ID.get(i.ex) : undefined;
+    const mid = (i.min + i.max) / 2;
+    const work = (e?.timed || e?.pattern === 'cardio' ? mid : e?.pattern === 'power' ? mid * 2 : mid * 4) * (oneSide(e) ? 2 : 1);
+    sec += i.sets * work + Math.max(0, i.sets - 1) * i.rest + (e && ['barbell', 'smith', 'ez'].includes(e.kind) ? 120 : 60);
+    if (e && warmed < 2 && isCompound(e) && LOADED.includes(e.kind)) { warmed++; sec += (e.kind === 'barbell' ? 3 : 2) * 90; }
+  }
+  return Math.round(sec / 60);
+}
 
 const LEG_DAYS = ['fullA', 'fullB', 'fullC', 'lowerA', 'lowerB', 'legs'];
 /** Moves these goals bring forward, after the first three big lifts. */
@@ -249,6 +270,14 @@ const FIRST: Partial<Record<Aim, Pattern[]>> = { athletic: ['lunge', 'core', 'ha
  * Your top goal sets the style of the lifting. The others add to it, and the higher they rank the more of the week
  * they get: first place is every day it suits, second is every other day, anything lower is once a week.
  */
+/** Why a plan finishes well before the time you picked, if it does. */
+export function underTime(plan: PlanDay[], o: Pick<Setup, 'minutes' | 'level'>) {
+  const longest = Math.max(0, ...plan.map((d) => minutesOf(d.items)));
+  if (!plan.length || longest >= o.minutes - 10) return null;
+  return o.level === 'new'
+    ? `These take about ${longest} minutes, and that's plenty while you're new: a few moves done well beat a long list done in a rush. Once you've lifted for a few months, rebuild with "A fair bit" for longer workouts.`
+    : `These take about ${longest} minutes. Every muscle already gets plenty of work, so more would mostly add tiredness.`;
+}
 export function buildPlan(o: Setup, teen = false): PlanDay[] {
   const used = new Set<string>(), aims: Aim[] = o.aims.length ? o.aims : ['feel'], top = aims[0];
   const rank = (...of: Aim[]) => Math.min(...of.map((a) => (aims.includes(a) ? aims.indexOf(a) : 99)));
@@ -274,7 +303,10 @@ export function buildPlan(o: Setup, teen = false): PlanDay[] {
     const lifts: PlanItem[] = [];
     let big = 0;
     const least = before.length + after.length ? 2 : 3;
+    // New lifters learn more from a few moves done well; more than this rarely fits a real session anyway.
+    const most = o.level === 'new' ? 5 : o.level === 'some' ? 7 : 8;
     for (const p of order) {
+      if (lifts.length >= most) break;
       const pick = choose(p);
       if (!pick) continue;
       // Low reps only make sense when you can add weight.
@@ -290,6 +322,26 @@ export function buildPlan(o: Setup, teen = false): PlanDay[] {
     // Very short workouts can't hold everything. The lifts stay, and the lower ranked extra goes.
     let items = [...before, ...lifts, ...after];
     if (before.length && after.length && minutesOf(items) > o.minutes + 3) items = rank('athletic', 'speed') < Math.min(hard, easy) ? [...before, ...lifts] : [...lifts, ...after];
+    // Still too long (a short session with only big lifts): take sets off, smaller lifts and later ones first, down to 2.
+    for (let i = 0; i < 40 && minutesOf(items) > o.minutes + 3; i++) {
+      const cut = [...items].reverse().filter((x) => lifts.includes(x) && x.sets > 2).sort((x, y) => Number(isCompound(BY_ID.get(x.ex)!)) - Number(isCompound(BY_ID.get(y.ex)!)))[0];
+      if (!cut) break;
+      cut.sets--;
+    }
+    // Time left over goes on more sets of the lifts you have, big lifts first, not on yet more exercises.
+    // New lifters stop at 3 sets, everyone else at 4 (5 for heavy barbell work).
+    const cap = (i: PlanItem) => (o.level === 'new' ? 3 : i.sets >= 4 && i.max <= 6 ? 5 : 4);
+    const grow = items.filter((i) => lifts.includes(i)).sort((a, b) => Number(isCompound(BY_ID.get(b.ex)!)) - Number(isCompound(BY_ID.get(a.ex)!)));
+    for (let more = true; more && minutesOf(items) < o.minutes - 4;) {
+      more = false;
+      for (const g of grow) {
+        if (g.sets >= cap(g)) continue;
+        const next = items.map((i) => (i === g ? { ...i, sets: i.sets + 1 } : i));
+        if (minutesOf(next) > o.minutes + 2) continue;
+        g.sets++; more = true;
+        if (minutesOf(items) >= o.minutes - 4) break;
+      }
+    }
     for (const i of items) used.add(i.ex);
     return { name, items };
   });

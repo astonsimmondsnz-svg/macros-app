@@ -4,7 +4,7 @@ import { db, newProfile, saveProfile, writePlan } from '../lib/db';
 import { ALL_GEAR, GEAR_SETS, type Gear } from '../lib/exercises';
 import { useGym } from '../lib/gym';
 import { buildTargets, DEFAULT_RATE, fitGoal, fitProgram, isTeen, startingBurn, type Body, type Goal, type Program } from '../lib/plan';
-import { buildPlan, minutesOf, type Aim, type Level } from '../lib/train';
+import { buildPlan, minutesOf, underTime, type Aim, type Level } from '../lib/train';
 import AimPicker from '../ui/AimPicker';
 import { ActivityForm, BodyForm, bodyOk, type Draft } from '../ui/BodyForm';
 import GearPicker, { Tick } from '../ui/GearPicker';
@@ -102,6 +102,7 @@ export default function Onboarding() {
         </div>}
         {step === 'week' && gym && <>
           <div className="space-y-3">{plan.map((d) => <div key={d.name} className="card !p-3"><div className="flex justify-between font-medium"><span>{d.name}</span><span className="text-sm font-normal text-ink-muted">about {minutesOf(d.items)} min</span></div><ul className="mt-1 text-sm text-ink-muted">{d.items.map((i) => <li key={i.ex}>{gym.by.get(i.ex)?.name}, {i.sets} × {i.min}–{i.max}{gym.by.get(i.ex)?.timed && ' sec'}</li>)}</ul></div>)}</div>
+          {underTime(plan, { minutes, level }) && <div className="mt-3"><Note>{underTime(plan, { minutes, level })}</Note></div>}
           <p className="mt-3 text-sm text-ink-muted">You can swap any exercise later, or during a workout.{teen && ' Ask a coach or someone experienced to show you the lifts first.'}{!aims.length && ' You didn\'t pick anything you want, so this is an all-round plan.'}</p>
         </>}
         {step === 'food' && t && <div className="space-y-3">

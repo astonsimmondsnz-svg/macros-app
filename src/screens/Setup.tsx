@@ -5,7 +5,7 @@ import AimPicker from '../ui/AimPicker';
 import GearPicker from '../ui/GearPicker';
 import { useGym, type Gym } from '../lib/gym';
 import { isTeen } from '../lib/plan';
-import { AIMS, buildPlan, minutesOf, type Level, type Setup } from '../lib/train';
+import { AIMS, buildPlan, minutesOf, underTime, type Level, type Setup } from '../lib/train';
 import { ask, Choice, cx, go, Header, Note, Tabs, toast } from '../ui/kit';
 
 const Q = ({ t, d, children }: { t: string; d?: string; children: React.ReactNode }) => <section className="mt-6" aria-label={t}><h2 className={cx('font-semibold', !d && 'mb-2')}>{t}</h2>{d && <p className="mb-2 text-sm text-ink-muted">{d}</p>}{children}</section>;
@@ -40,6 +40,7 @@ function Form({ gym, profile }: { gym: Gym; profile: Profile }) {
       <Q t="Time for each one"><Tabs label="Minutes" value={s.minutes} onChange={(minutes) => set({ ...s, minutes })} options={[30, 45, 60, 75].map((v) => ({ v, t: `${v} min` }))} /></Q>
       <Q t="Your week">
         {ready ? <><div className="space-y-3">{plan.map((d) => <div key={d.name} className="card !p-3"><div className="flex justify-between font-medium"><span>{d.name}</span><span className="text-sm font-normal text-ink-muted">about {minutesOf(d.items)} min</span></div><ul className="mt-1 text-sm text-ink-muted">{d.items.map((i) => <li key={i.ex}>{gym.by.get(i.ex)?.name}, {i.sets} × {i.min}–{i.max}{gym.by.get(i.ex)?.timed && ' sec'}</li>)}</ul></div>)}</div>
+          {underTime(plan, s) && <div className="mt-3"><Note>{underTime(plan, s)}</Note></div>}
           <p className="mt-3 text-sm text-ink-muted">You can swap any exercise after this, or during a workout.{teen && ' Ask a coach or someone experienced to show you the lifts first.'}</p></>
           : <p className="text-sm text-ink-muted">Pick at least one thing you want, and your week shows here.</p>}
       </Q>

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ALL_GEAR, EXERCISES, fits, GEAR_SETS, type Exercise, type Gear, type Pattern } from '../src/lib/exercises';
-import { adjustReps, AIMS, bestOf, buildPlan, load, minutesOf, nextTarget, oneRepMax, plates, retune, schemeFor, volume, warmUp, type Aim, type Level, type Past, type Scheme, type Setup } from '../src/lib/train';
+import { adjustReps, AIMS, bestOf, buildPlan, load, minutesOf, nextTarget, oneSide, underTime, oneRepMax, plates, retune, schemeFor, volume, warmUp, type Aim, type Level, type Past, type Scheme, type Setup } from '../src/lib/train';
 
 const ex = (name: string) => EXERCISES.find((e) => e.name === name)!;
 const bench = ex('Bench press'), s: Scheme = { sets: 3, min: 8, max: 12, rir: 2, rest: 120 };
@@ -176,6 +176,24 @@ describe('plan builder', () => {
   it('keeps low reps for lifts you can load', () => {
     for (const gear of [[], ['bands'], ['barbell']] as Gear[][]) for (const d of of({ aims: ['strength'], gear })) for (const i of d.items) if (by(i.ex).kind === 'band' || (by(i.ex).kind === 'body' && by(i.ex).share !== 1 && lifts(i) && !by(i.ex).timed)) expect(i.max, i.ex).toBeGreaterThanOrEqual(10);
     expect(of({ aims: ['strength'] }, true).flatMap((d) => d.items).every((i) => i.max > i.min)).toBe(true);
+  });
+  it('makes workouts that fit a real session', () => {
+    const longest = (o: Partial<Setup>) => Math.max(...of(o).map((d) => minutesOf(d.items)));
+    for (const minutes of [30, 45, 60, 75]) for (const days of [2, 3, 4, 6]) {
+      expect(Math.max(...of({ level: 'new', days, minutes }).map((d) => d.items.filter(lifts).length)), `new ${days} ${minutes}`).toBeLessThanOrEqual(5);
+      expect(longest({ days, minutes }), `${days} days ${minutes}`).toBeLessThanOrEqual(minutes + 3);
+    }
+    // Longer sessions get more sets, so picking 75 minutes gives a longer workout than 45.
+    expect(longest({ minutes: 75 })).toBeGreaterThanOrEqual(65);
+    expect(longest({ minutes: 75 })).toBeGreaterThan(longest({ minutes: 45 }) + 15);
+    expect(underTime(of({ level: 'new', minutes: 75 }), { minutes: 75, level: 'new' })).toMatch(/plenty while you're new/);
+    expect(underTime(of({ minutes: 45 }), { minutes: 45, level: 'some' })).toBeNull();
+  });
+  it('counts one-side moves, setting up and warm-up sets in the time', () => {
+    const s = { sets: 3, min: 8, max: 12, rir: 2, rest: 90 };
+    expect(minutesOf([{ ...s, ex: ex('Bulgarian split squat').id }])).toBeGreaterThan(minutesOf([{ ...s, ex: ex('Leg press').id }]) + 1);
+    expect(oneSide(ex('Bulgarian split squat'))).toBe(true); expect(oneSide(ex('Dumbbell lateral raise'))).toBe(false); expect(oneSide(ex('Split jump'))).toBe(false);
+    expect(minutesOf([{ ...s, ex: ex('Back squat').id }])).toBeGreaterThan(minutesOf([{ ...s, ex: ex('Leg extension').id }]) + 3);
   });
   it('puts fast work first and cardio last', () => {
     const d = of({ aims: ['athletic', 'fit'], minutes: 75 })[0].items;
