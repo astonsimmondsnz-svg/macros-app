@@ -34,6 +34,7 @@ export default function Onboarding() {
       <h1 className="pt-5 pb-4 text-2xl font-semibold">{titles[step]}</h1>
       <div className="flex-1 pb-6">
         {step === 0 && <div className="space-y-3">{[['🍽️', 'Log food quickly', 'Photo, barcode, or 90,000 foods including NZ and Australian products'], ['🎯', 'Targets that learn from you', 'Each week the app works out what you really burn and adjusts'], ['💪', 'Workouts that adapt', 'A week of workouts, what to lift each time, and how recovered each muscle is'], ['🔒', 'Kept on your phone', 'No account. Photos only leave your phone if you turn on photo logging']].map(([i, h, d]) => <div key={h} className="card flex gap-3"><span className="text-2xl" aria-hidden>{i}</span><div><div className="font-medium">{h}</div><div className="text-sm text-ink-muted">{d}</div></div></div>)}
+          <Note>👋 This app is new and still being tested. If something looks wrong, feels clunky, or you have an idea, tell the person who shared it with you.</Note>
           <Note tone="warn">These are estimates, not medical advice. If you're pregnant, have a medical condition, or have had an eating disorder, please talk to a doctor first.</Note></div>}
         {step === 1 && <BodyForm b={b} onChange={setB} />}
         {step === 2 && <ActivityForm b={b} onChange={setB} />}
