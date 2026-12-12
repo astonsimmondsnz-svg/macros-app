@@ -1,6 +1,6 @@
 import { store } from '../lib/store';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { useState, useSyncExternalStore } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
 import { addDays, niceDate } from '../lib/dates';
 import { db } from '../lib/db';
 import { foodWater, waterGoal } from '../lib/meals';
@@ -54,14 +54,16 @@ export default function WaterCard({ date, trainedMin, food }: { date: string; tr
 }
 const Drop = () => <svg viewBox="0 0 24 24" className="h-7 w-7 shrink-0" aria-hidden><path d="M12 3.5c3.2 4 5.5 7.2 5.5 10.2a5.5 5.5 0 0 1-11 0c0-3 2.3-6.2 5.5-10.2Z" fill="var(--water-soft)" stroke="var(--water)" strokeWidth={1.8} strokeLinejoin="round" /></svg>;
 
-/** One bar, full at the goal. It eases to each new amount with a small slosh, and its front edge ripples. */
+/** One bar, full at the goal. It eases to each new amount with a small slosh, its end going wavy while it moves, then settles smooth. */
 function WaterBar({ part }: { part: number }) {
   const pct = Math.max(0, Math.min(100, part * 100));
+  const [moving, setMoving] = useState(true);
+  useEffect(() => { setMoving(true); const t = setTimeout(() => setMoving(false), 1100); return () => clearTimeout(t); }, [pct]);
+  const wavy = moving && pct > 0 && pct < 100;
   return (
     <span className="relative mt-2 block h-3 overflow-hidden rounded-full bg-surface-track" aria-hidden>
-      <span className="water-fill grow absolute inset-y-0 left-0 rounded-full" style={{ width: `${pct}%`, opacity: pct ? 1 : 0 }}>
-        <span className="water-ripples absolute inset-0 rounded-full" />
-        {pct < 100 && <svg viewBox="0 0 6 24" preserveAspectRatio="none" className="water-edge absolute -right-1.5 top-0 h-[200%] w-1.5"><path d="M0 0h1q5 3 0 6t0 6 0 6 0 6H0Z" fill="var(--water)" /></svg>}
+      <span className={cx('water-fill grow absolute inset-y-0 left-0', wavy ? 'rounded-l-full' : 'rounded-full')} style={{ width: `${pct}%`, opacity: pct ? 1 : 0 }}>
+        <svg viewBox="0 0 12 24" preserveAspectRatio="none" className="water-edge absolute -right-3 top-0 h-[200%] w-3 transition-opacity duration-300" style={{ opacity: wavy ? 1 : 0 }}><path d="M0 0h3q9 3 0 6t0 6 0 6 0 6H0Z" fill="var(--water)" /></svg>
       </span>
     </span>
   );
