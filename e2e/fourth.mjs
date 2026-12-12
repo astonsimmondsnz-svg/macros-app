@@ -17,7 +17,7 @@ const meter = (name) => page.getByRole('meter', { name }).getAttribute('aria-val
 
 await page.goto(base); await btn('Get started').click(); await page.getByRole('radio', { name: 'Female', exact: true }).click();
 await page.getByLabel('Age').fill('31'); await page.getByLabel('Height').fill('166'); await page.getByLabel('Weight').fill('64');
-for (let i = 0; i < 3; i++) await btn('Next').click();
+for (const n of ['Next', 'Next', 'Next', "I'll build my own workouts", 'Next', 'Skip for now']) await btn(n).click();
 await btn('Start tracking').click(); await page.getByRole('heading', { name: 'Today' }).waitFor();
 
 // --- Progress photos with weight on Trends

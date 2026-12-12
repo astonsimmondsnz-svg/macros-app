@@ -36,7 +36,7 @@ export default function PlanScreen({ profile }: { profile: Profile }) {
           <h2 className="text-lg font-semibold">Weekly check-in</h2>
           <div className="mt-1 text-sm text-ink-muted">{ci.logged} of 7 days fully logged · {ci.weighIns} weigh-in{ci.weighIns === 1 ? '' : 's'}</div>
           {ci.suspects.length > 0 && <div className="mt-3 space-y-2"><Note tone="warn">These days look unfinished. Was this everything you ate?</Note>{ci.suspects.map((d) => <div key={d.date} className="flex items-center gap-2 text-sm"><span className="flex-1">{niceDate(d.date)} · {n0(d.kcal)} kcal</span><button className="btn2 min-h-11 !py-2" onClick={() => db.marks.put({ date: d.date, status: 'complete' })}>Yes</button><button className="btn2 min-h-11 !py-2" onClick={() => db.marks.put({ date: d.date, status: 'partial' })}>No</button></div>)}</div>}
-          {ci.reachedGoal && <div className="mt-3"><Note>You have reached your target weight. You may want to change your goal to "Stay the same".</Note></div>}
+          {ci.reachedGoal && <div className="mt-3"><Note>You have reached your target weight. You may want to change your goal to "Keep my weight".</Note></div>}
           {manual ? <p className="mt-3 text-sm">You set your own targets, so nothing changes. Your estimated burn is <b>{n0(a.now?.tdee ?? 0)} kcal</b>.</p> : ci.enough ? (
             <>
               <div className="mt-3 grid grid-cols-2 gap-2 text-center">

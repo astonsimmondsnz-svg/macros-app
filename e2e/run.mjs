@@ -46,8 +46,10 @@ await page.getByRole('radio', { name: 'Male', exact: true }).click();
 await page.getByLabel('Age').fill('28'); await page.getByLabel('Height').fill('180'); await page.getByLabel('Weight').fill('85');
 await shot('01-about');
 await btn('Next').click(); await btn('Next').click();
-await page.getByLabel('Target weight (optional)').fill('78');
-await shot('02-goal'); await btn('Next').click(); await shot('04-plan');
+await page.getByRole('radio', { name: /^Lose weight/ }).click(); await page.getByLabel('Target weight (optional)').fill('78');
+await shot('02-goal'); await btn('Next').click(); await shot('03-gear'); await btn("I'll build my own workouts").click(); await shot('04-plan');
+await btn('Next').click(); await shot('04a-photo'); await btn('Skip for now').click(); await shot('04b-done');
+check('the last page sums up the app', /Weigh yourself most mornings/.test(await page.locator('body').innerText()));
 await btn('Start tracking').click();
 await page.getByRole('heading', { name: 'Today' }).waitFor();
 await shot('05-empty');
@@ -199,7 +201,7 @@ await sp.goto(base + '#/add');
 if (await sp.getByRole('button', { name: 'Get started' }).isVisible().catch(() => false) || !(await sp.getByLabel('Search foods').isVisible())) {
   await sp.getByRole('button', { name: 'Get started' }).click(); await sp.getByRole('radio', { name: 'Male', exact: true }).click();
   await sp.getByLabel('Age').fill('30'); await sp.getByLabel('Height').fill('180'); await sp.getByLabel('Weight').fill('80');
-  for (let i = 0; i < 3; i++) await sp.getByRole('button', { name: 'Next' }).click();
+  for (const name of ['Next', 'Next', 'Next', "I'll build my own workouts", 'Next', 'Skip for now']) await sp.getByRole('button', { name }).click();
   await sp.getByRole('button', { name: 'Start tracking' }).click();
   await sp.getByRole('heading', { name: 'Today' }).or(sp.getByLabel('Search foods')).first().waitFor();
   await sp.goto(base + '#/add');
@@ -213,7 +215,7 @@ const nc = await browser.newContext({ viewport: { width: 384, height: 824 }, dev
 const np = await nc.newPage(); np.setDefaultTimeout(20000); np.on('pageerror', (e) => errors.push(e.message));
 await np.goto(base); await np.getByRole('button', { name: 'Get started' }).click(); await np.getByRole('radio', { name: 'Female', exact: true }).click();
 await np.getByLabel('Age').fill('30'); await np.getByLabel('Height').fill('168'); await np.getByLabel('Weight').fill('65');
-for (let i = 0; i < 3; i++) await np.getByRole('button', { name: 'Next' }).click();
+for (const name of ['Next', 'Next', 'Next', "I'll build my own workouts", 'Next', 'Skip for now']) await np.getByRole('button', { name }).click();
 await np.getByRole('button', { name: 'Start tracking' }).click(); await np.getByRole('heading', { name: 'Today' }).waitFor();
 await np.evaluate(async () => {
   const foods = await (await fetch('./data/foods.json')).json(), products = await (await fetch('./data/products.json')).json();
@@ -242,10 +244,16 @@ await page.goto(base + '#/train'); await btn('Build my workouts').click();
 await page.getByRole('radio', { name: /A fair bit/ }).click(); await page.getByRole('radio', { name: '60 min' }).click();
 check('needs at least one goal', await btn('Use these workouts').isDisabled());
 for (const g of [/^Get fitter/, /^Build muscle/, /^Get stronger/]) await page.getByRole('button', { name: g }).click();
-const week = page.getByRole('region', { name: 'Your week' }), order = page.getByRole('region', { name: 'Put them in order' });
+const week = page.getByRole('region', { name: 'Your week' }), order = page.getByLabel('What you want');
 const fitFirst = (await week.innerText()).match(/intervals/g)?.length;
 await btn('Move Build muscle up').click(); await btn('Move Get stronger up').click();
 check('goals can be ranked', /1\s*Build muscle\s*[^2]*2\s*Get stronger\s*[^3]*3\s*Get fitter/.test(await order.innerText()) && fitFirst === 3 && (await week.innerText()).match(/intervals/g)?.length === 1, (await order.innerText()).replace(/\s+/g, ' '));
+// Hold Get fitter, then drag it to the top.
+const fit = page.getByRole('button', { name: /^Get fitter/ }), top1 = await page.getByRole('button', { name: /^Build muscle/ }).boundingBox(), from = await fit.boundingBox();
+await page.mouse.move(from.x + 40, from.y + from.height / 2); await page.mouse.down(); await page.waitForTimeout(450);
+for (let i = 1; i <= 8; i++) await page.mouse.move(from.x + 40, from.y + from.height / 2 + ((top1.y + 5 - from.y - from.height / 2) * i) / 8);
+await page.mouse.up(); await page.waitForTimeout(200);
+check('hold and drag puts a goal first', /^\s*1\s*Get fitter\s*[^2]*2\s*Build muscle\s*[^3]*3\s*Get stronger/.test(await order.innerText()) && (await fit.getAttribute('aria-pressed')) === 'true', (await order.innerText()).replace(/\s+/g, ' ').slice(0, 80));
 const gear = page.getByRole('region', { name: 'What equipment do you have?' });
 await gear.getByRole('button', { name: 'Just me' }).click(); check('no equipment means body weight only', !/Back squat|Dumbbell|Cable/.test(await week.innerText()));
 await gear.getByRole('button', { name: 'Barbell and plates' }).click(); check('a barbell with no rack skips barbell squats', /Romanian deadlift/.test(await week.innerText()) && !/Back squat|Bench press/.test(await week.innerText())); await shot('30b-setup-barbell', true);
@@ -352,10 +360,10 @@ await p.getByLabel('Age').fill('15'); check('15 is refused', await b16('Next').i
 await p.getByLabel('Age').fill('16'); await p.screenshot({ path: `${out}/20-teen.png` });
 check('16 is allowed', await b16('Next').isEnabled());
 await b16('Next').click(); await b16('Next').click();
-check('16: no weight-loss goal offered', (await p.getByRole('radio', { name: /Lose fat/ }).count()) === 0 && (await p.getByRole('radio', { name: /Stay the same/ }).count()) === 1);
+check('16: no weight-loss goal offered', (await p.getByRole('radio', { name: /Lose weight/ }).count()) === 0 && (await p.getByRole('button', { name: /^Lose fat/ }).count()) === 0 && (await p.getByRole('radio', { name: /Keep my weight/ }).count()) === 1);
 await p.screenshot({ path: `${out}/21-teen-goal.png` });
-await b16('Next').click(); await p.screenshot({ path: `${out}/22-teen-plan.png` });
-await b16('Start tracking').click(); await p.getByRole('heading', { name: 'Today' }).waitFor();
+await b16('Next').click(); await b16("I'll build my own workouts").click(); await p.screenshot({ path: `${out}/22-teen-plan.png` });
+await b16('Next').click(); await b16('Skip for now').click(); await b16('Start tracking').click(); await p.getByRole('heading', { name: 'Today' }).waitFor();
 let claude = null;
 await c16.route('**/api.anthropic.com/**', (r) => {
   if (r.request().method() === 'OPTIONS') return r.fulfill({ status: 204, headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' } });

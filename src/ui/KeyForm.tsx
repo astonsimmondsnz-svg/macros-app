@@ -6,15 +6,16 @@ import { isTeen } from '../lib/plan';
 import { saveProfile, type Profile } from '../lib/db';
 import { Note, Spinner, toast } from './kit';
 
-export default function KeyForm({ profile }: { profile: Profile }) {
+/** Pass a profile to save the key to it, or, before there is one, the age and what to do with the key. */
+export default function KeyForm({ profile, teen = !!profile && isTeen(profile), onSave }: { profile?: Profile; teen?: boolean; onSave?: (key: string) => void }) {
   const [key, setKey] = useState('');
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
-  const claudeOnly = FAMILY || isTeen(profile);
+  const claudeOnly = FAMILY || teen;
   const save = async () => {
-    if (!keyAllowed(key.trim(), isTeen(profile))) return setErr('This needs a Claude key, which starts with sk-ant-.');
+    if (!keyAllowed(key.trim(), teen)) return setErr('This needs a Claude key, which starts with sk-ant-.');
     setBusy(true); setErr('');
-    try { await testKey(key.trim()); await saveProfile({ ...profile, aiKey: key.trim() }); toast('Photo logging is on'); }
+    try { await testKey(key.trim()); if (onSave) onSave(key.trim()); else if (profile) await saveProfile({ ...profile, aiKey: key.trim() }); toast('Photo logging is on'); }
     catch (e) { setErr((e as Error).message); }
     setBusy(false);
   };
@@ -27,6 +28,7 @@ export default function KeyForm({ profile }: { profile: Profile }) {
     <div className="space-y-3 pb-2">
       <div className="font-semibold">Turn on photo logging</div>
       {claudeOnly ? <>
+        {teen && !FAMILY && <Note tone="warn">Google's free key is only for people 18 or older. Under 18, photo logging needs a Claude key instead.</Note>}
         <p className="text-sm text-ink-muted">An adult sets this up once with their own Claude API account. AI then reads the photos and you check its guesses.</p>
         <ul className="list-disc space-y-1 pl-5 text-sm text-ink-muted"><li>{claudeLink}: paid per photo, separate from a Claude subscription. Set a low monthly spend limit on the key's account.</li></ul>
       </> : <>

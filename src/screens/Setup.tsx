@@ -1,10 +1,11 @@
 import { useState } from 'react';
 import { db, type Profile } from '../lib/db';
 import { GEAR, GEAR_SETS } from '../lib/exercises';
-import GearPicker, { Tick } from '../ui/GearPicker';
+import AimPicker from '../ui/AimPicker';
+import GearPicker from '../ui/GearPicker';
 import { useGym, type Gym } from '../lib/gym';
 import { isTeen } from '../lib/plan';
-import { AIMS, buildPlan, minutesOf, type Aim, type Level, type Setup } from '../lib/train';
+import { AIMS, buildPlan, minutesOf, type Level, type Setup } from '../lib/train';
 import { ask, Choice, cx, go, Header, Note, Tabs, toast } from '../ui/kit';
 
 const Q = ({ t, d, children }: { t: string; d?: string; children: React.ReactNode }) => <section className="mt-6" aria-label={t}><h2 className={cx('font-semibold', !d && 'mb-2')}>{t}</h2>{d && <p className="mb-2 text-sm text-ink-muted">{d}</p>}{children}</section>;
@@ -17,8 +18,6 @@ function Form({ gym, profile }: { gym: Gym; profile: Profile }) {
   const teen = isTeen(profile), offered = AIMS.filter((a) => !(teen && a.v === 'lose'));
   const [s, set] = useState<Setup>(() => { const was = gym.setup ?? { days: 3, aims: [], level: 'new', gear: GEAR_SETS[0].gear, minutes: 45 }; return { ...was, aims: was.aims.filter((a) => offered.some((x) => x.v === a)) }; });
   const ready = s.aims.length > 0, plan = ready ? buildPlan(s, teen) : [];
-  const flipAim = (v: Aim) => set({ ...s, aims: s.aims.includes(v) ? s.aims.filter((a) => a !== v) : [...s.aims, v] });
-  const move = (i: number, by: number) => { const aims = [...s.aims]; [aims[i], aims[i + by]] = [aims[i + by], aims[i]]; set({ ...s, aims }); };
   const save = async () => {
     if (gym.routines.length && !(await ask('Replace your saved workouts?', 'Replace', 'Your saved workouts are swapped for these. Everything you have already done is kept.', false))) return;
     await db.transaction('rw', db.routines, db.kv, async () => { await db.kv.put({ key: 'setup', value: { ...s, asked: GEAR.length } }); await db.routines.clear(); await db.routines.bulkAdd(plan.map((d, order) => ({ ...d, order }))); });
@@ -29,19 +28,10 @@ function Form({ gym, profile }: { gym: Gym; profile: Profile }) {
     <>
       <Header back title="Build my workouts" />
       <Q t="Have you lifted weights before?"><Choice<Level> label="Experience" value={s.level} onChange={(level) => set({ ...s, level })} options={[{ v: 'new', t: 'New to it', d: 'Simpler exercises and fewer sets to start' }, { v: 'some', t: 'A fair bit', d: 'Regularly for 6 months or more' }, { v: 'lots', t: 'For years' }]} /></Q>
-      <Q t="What do you want?" d="Tap every one that matters to you, and skip the rest.">
-        <div className="space-y-2">{offered.map((a) => { const on = s.aims.includes(a.v); return (
-          <button key={a.v} aria-pressed={on} onClick={() => flipAim(a.v)} className={cx('flex w-full items-center gap-3 rounded-2xl border p-3 text-left', on ? 'border-brand-600 bg-brand-50' : 'border-surface-border bg-surface active:bg-surface-alt')}>
-            <Tick on={on} /><span><span className="block font-medium">{a.t}</span><span className="block text-xs text-ink-muted">{teen && a.v === 'strength' ? 'Under 18 this uses moderate weights, 8 reps or more' : a.d}</span></span>
-          </button>); })}</div>
+      <Q t="What do you want?" d="Tap every one that matters to you. Hold and drag to put the most important first: higher ones get more of your week.">
+        <AimPicker aims={s.aims} teen={teen} onChange={(aims) => set({ ...s, aims })} />
       </Q>
-      {s.aims.length > 1 && <Q t="Put them in order" d="Most important at the top. Higher ones get more of your week.">
-        <ol className="overflow-hidden rounded-2xl border border-surface-border bg-surface">{s.aims.map((v, i) => { const t = AIMS.find((a) => a.v === v)!.t; return (
-          <li key={v} className="flex items-center border-b border-surface-border pl-3 last:border-0"><span className="w-7 font-semibold tabular-nums text-brand-700">{i + 1}</span><span className="flex-1 font-medium">{t}</span>
-            <button aria-label={`Move ${t} up`} disabled={i === 0} onClick={() => move(i, -1)} className="h-12 w-12 text-lg text-ink-muted disabled:opacity-25">↑</button>
-            <button aria-label={`Move ${t} down`} disabled={i === s.aims.length - 1} onClick={() => move(i, 1)} className="h-12 w-12 text-lg text-ink-muted disabled:opacity-25">↓</button></li>); })}</ol>
-      </Q>}
-      {s.aims.includes('lose') && profile.goal.type !== 'lose' && <div className="mt-3"><Note>Losing weight comes mostly from food, and your food goal isn't set to that. You can change it on the Plan tab.</Note></div>}
+      {s.aims.includes('lose') && profile.goal.type !== 'lose' && <div className="mt-3"><Note>Losing fat comes mostly from food, and your weight goal isn't set to go down. You can change it on the Plan tab.</Note></div>}
       <Q t="What equipment do you have?" d="Start with a button if one fits, then tick or untick anything.">
         <GearPicker gear={s.gear} onChange={(gear) => set({ ...s, gear })} />
         {s.gear.includes('barbell') && !s.gear.includes('rack') && <p className="mt-2 text-sm text-ink-muted">With no rack, your workouts skip barbell squats and bench press, since you couldn't get the bar into place safely.</p>}

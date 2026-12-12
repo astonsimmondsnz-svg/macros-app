@@ -18,7 +18,7 @@ const key = (ago) => page.evaluate((n) => { const d = new Date(); d.setDate(d.ge
 
 await page.goto(base); await btn('Get started').click(); await page.getByRole('radio', { name: 'Male', exact: true }).click();
 await page.getByLabel('Age').fill('28'); await page.getByLabel('Height').fill('180'); await page.getByLabel('Weight').fill('85');
-for (let i = 0; i < 3; i++) await btn('Next').click();
+for (const n of ['Next', 'Next', 'Next', "I'll build my own workouts", 'Next', 'Skip for now']) await btn(n).click();
 await btn('Start tracking').click(); await page.getByRole('heading', { name: 'Today' }).waitFor();
 check('a new person is not shown "what\'s new"', (await page.getByText('The app has been updated').count()) === 0);
 

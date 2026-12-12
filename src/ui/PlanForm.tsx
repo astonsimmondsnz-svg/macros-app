@@ -1,7 +1,8 @@
 import { bmi, DEFAULT_RATE, isTeen, MAX_RATE, proteinTarget, type Body, type Goal, type Program } from '../lib/plan';
 import { Choice, cx, Note, Num, Tabs } from './kit';
 
-export const GOALS = [{ v: 'lose', t: 'Lose fat', d: 'Keep your muscle while the weight comes down' }, { v: 'maintain', t: 'Stay the same', d: 'Hold your weight steady' }, { v: 'gain', t: 'Build muscle', d: 'Gain slowly so most of it is useful' }] as const;
+/** What your weight should do. This sets calories; what you want from training is separate. */
+export const GOALS = [{ v: 'lose', t: 'Lose weight', d: 'Keep your muscle while the weight comes down' }, { v: 'maintain', t: 'Keep my weight', d: 'Hold steady. You can still lose fat and build muscle' }, { v: 'gain', t: 'Gain weight', d: 'Slowly, so most of it is muscle' }] as const;
 export function GoalForm({ goal, kg, heightCm, teen, onChange }: { goal: Goal; kg: number; heightCm: number; teen?: boolean; onChange: (g: Goal) => void }) {
   const max = MAX_RATE[goal.type];
   const low = goal.targetKg && bmi(goal.targetKg, heightCm) < 18.5;

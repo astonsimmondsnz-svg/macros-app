@@ -24,10 +24,10 @@ await page.goto(base); await btn('Get started').waitFor();
 check('the welcome mentions workouts', /Workouts that adapt/.test(await body())); await btn('Get started').click();
 await page.getByRole('radio', { name: 'Male', exact: true }).click();
 await page.getByLabel('Age').fill('28'); await page.getByLabel('Height').fill('180'); await page.getByLabel('Weight').fill('80');
-await btn('Next').click(); await btn('Next').click(); await page.getByRole('heading', { name: 'Your goal' }).waitFor();
+await btn('Next').click(); await btn('Next').click(); await page.getByRole('heading', { name: 'What do you want?' }).waitFor();
 await page.goBack(); await wait(); check("the phone's back button goes to the step before", (await page.getByRole('heading', { name: 'Your activity' }).count()) === 1);
-await btn('Next').click(); await btn('Next').click(); check('first run is four steps', (await page.getByRole('heading', { name: 'Your starting plan' }).count()) === 1);
-await btn('Start tracking').click(); await page.getByRole('heading', { name: 'Today' }).waitFor();
+await btn('Next').click(); await page.getByRole('radio', { name: /^Lose weight/ }).click(); await btn('Next').click(); await btn("I'll build my own workouts").click(); check('building your own skips the workout pages', (await page.getByRole('heading', { name: 'Your food targets' }).count()) === 1);
+await btn('Next').click(); await btn('Skip for now').click(); await btn('Start tracking').click(); await page.getByRole('heading', { name: 'Today' }).waitFor();
 
 // --- Log food menu
 await btn('Log food').click(); await dlg.waitFor(); await wait(); await shot('menu');

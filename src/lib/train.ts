@@ -197,7 +197,7 @@ export type Aim = 'muscle' | 'strength' | 'lose' | 'athletic' | 'speed' | 'fit' 
 export const AIMS: { v: Aim; t: string; d: string }[] = [
   { v: 'muscle', t: 'Build muscle', d: 'Most sets of 6 to 15 reps, close to your limit' },
   { v: 'strength', t: 'Get stronger', d: 'Heavier weights and longer rests on the big lifts' },
-  { v: 'lose', t: 'Lose weight', d: 'Keeps your muscle while your food plan does the losing, plus some cardio' },
+  { v: 'lose', t: 'Lose fat', d: 'Keeps your muscle while your food plan does the losing, plus some cardio' },
   { v: 'athletic', t: 'Be more athletic', d: 'Jumps, single-leg work and core' },
   { v: 'speed', t: 'Get faster', d: 'Short sprints, and more for the back of your legs' },
   { v: 'fit', t: 'Get fitter', d: 'Hard cardio intervals at the end, and shorter rests' },
