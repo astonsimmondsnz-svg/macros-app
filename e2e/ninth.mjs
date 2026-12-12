@@ -78,6 +78,12 @@ page = await fresh(safari); await page.goto(base); await heading('Welcome');
 check('iPhone Safari: welcome starts with adding it to the home screen', await page.getByLabel('Add to your home screen first').count() === 1 && (await btn('Set up here instead').count()) === 1 && (await page.getByRole('alert').count()) === 0);
 await page.screenshot({ path: `${out}/iphone-welcome.png` });
 await btn('Set up here instead').click(); await heading('About you');
+// --- Brave on iPhone looks like Safari but has navigator.brave; Chrome on iPhone says CriOS
+page = await fresh(safari); await page.addInitScript(() => { Object.defineProperty(navigator, 'brave', { value: { isBrave: () => Promise.resolve(true) } }); }); await page.goto(base); await heading('Welcome');
+check('Brave on iPhone: asks to open in Safari, with no add-to-home-screen steps', /Open this in Safari first/.test(await page.getByRole('alert').innerText()) && (await page.getByLabel('Add to your home screen first').count()) === 0 && (await btn('Copy link').count()) === 1);
+await page.screenshot({ path: `${out}/iphone-brave.png` });
+page = await fresh(safari.replace('Version/17.5 Mobile/15E148 Safari', 'CriOS/126.0.6478.54 Mobile/15E148 Safari')); await page.goto(base); await heading('Welcome');
+check('Chrome on iPhone: asks to open in Safari', /Open this in Safari first/.test(await page.getByRole('alert').innerText()));
 // --- A normal browser sees nothing
 page = await fresh(); await page.goto(base);
 check('normal Chrome: no prompt', (await page.getByRole('alert').count()) === 0 && (await page.getByLabel('Add to your home screen first').count()) === 0);

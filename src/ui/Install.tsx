@@ -6,7 +6,10 @@ export const installed = () => matchMedia('(display-mode: standalone)').matches 
 const ua = () => navigator.userAgent;
 export const iPhone = () => /iPhone|iPad|iPod/.test(ua());
 /** Messenger, Facebook, Instagram and similar open links in their own little browser. It keeps its own saved data and cannot install apps. */
-export const inAppBrowser = () => /WhatsApp|FBAN|FBAV|FB_IAB|Messenger|Instagram|Snapchat|TikTok|musical_ly|Line\/|MicroMessenger|Twitter|LinkedIn|GSA\/|; wv\)/i.test(ua());
+const inApp = () => /WhatsApp|FBAN|FBAV|FB_IAB|Messenger|Instagram|Snapchat|TikTok|musical_ly|Line\/|MicroMessenger|Twitter|LinkedIn|GSA\/|; wv\)/i.test(ua());
+/** On iPhone only Safari can be counted on to add the app to the home screen, so Brave, Chrome, Firefox and the rest are sent there too. */
+const otherIPhoneBrowser = () => iPhone() && (/CriOS|FxiOS|EdgiOS|OPiOS|OPT\/|DuckDuckGo|Brave/i.test(ua()) || 'brave' in navigator);
+export const inAppBrowser = () => inApp() || otherIPhoneBrowser();
 
 /** Tells people to open the link in the real browser before they set anything up, since nothing carries across. */
 export function OpenInBrowser({ compact }: { compact?: boolean }) {
@@ -19,12 +22,12 @@ export function OpenInBrowser({ compact }: { compact?: boolean }) {
   return (
     <div role="alert" className="mt-3 rounded-2xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
       <div className="font-semibold">{android ? 'Open this in Chrome first' : 'Open this in Safari first'}</div>
-      {!compact && <p className="mt-1">You're in a small built-in browser (like Messenger's). It can't put the app on your home screen, and anything you set up here won't come with you. Switch now, before you start.</p>}
+      {!compact && <p className="mt-1">{inApp() ? "You're in a small built-in browser (like Messenger's)." : "This browser can't reliably put the app on an iPhone's home screen."} Anything you set up here won't come with you, so switch now, before you start.</p>}
       <div className="mt-2 flex gap-2">
         {android && <a className="btn flex-1 justify-center" href={chrome}>Open in Chrome</a>}
         <button className={android ? 'btn2' : 'btn flex-1'} onClick={() => void copy()}>{copied ? 'Link copied' : 'Copy link'}</button>
       </div>
-      {!android && <p className="mt-2">Tap the ⋯ or share button, then "Open in Safari". Or copy the link and paste it into Safari.</p>}
+      {!android && <p className="mt-2">{inApp() ? 'Tap the compass, or ⋯ then "Open in Safari". Or copy' : 'Copy'} the link, open Safari, and paste it into the address bar.</p>}
       {android && copied && <p className="mt-2">Now open Chrome and paste it into the address bar.</p>}
     </div>
   );
