@@ -3,6 +3,7 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../lib/db';
 import { store } from '../lib/store';
 import { go } from './kit';
+import { installed, iPhone } from './Install';
 
 /** A short guided tour: it moves between tabs and lights up one thing at a time. Shown once, and again from Settings. */
 type Stop = { to: string; at?: string; title: string; text: string };
@@ -18,6 +19,7 @@ const stops = (built: boolean, teen: boolean): Stop[] => [
   { to: '/train', at: 'tab-Trends', title: 'Trends', text: `Your weight trend, what you eat and what you really burn, week by week.${teen ? ' Measurements live here too.' : ' Progress photos and measurements live here too.'}` },
   { to: '/train', at: 'tab-Plan', title: 'Plan', text: 'Once a week a check-in looks at your food and weight, then adjusts your targets. Change your goal here any time.' },
   { to: '/train', at: 'tab-Settings', title: 'Settings', text: 'Your equipment, photo logging, dark mode and backups. Everything is kept only on this phone, so save a backup now and then.' },
+  ...(installed() ? [] : [{ to: '/settings', at: 'install', title: 'Install as an app', text: iPhone() ? 'Follow these steps to put Macros on your home screen, then open it from there every time, not from the link.' : 'Tap Add to home screen, then open Macros from its icon every time, not from the link. It works like any other app, even with no internet.' }]),
   { to: '/', title: 'It gets better the more you use it', text: 'Each day you log food and weight teaches the app what you really burn. It learns quickly at first and settles over a few weeks. Every workout you finish sets up the next one. Log most days, even roughly.' },
 ];
 export const startTour = () => { store.remove('tour'); dispatchEvent(new Event('tour')); };
@@ -42,8 +44,13 @@ export default function Tour({ path, teen }: { path: string; teen: boolean }) {
       // Not on this screen yet (the muscle map waits for a first workout): say it without pointing.
       if (!el) { if (tries++ < 60) frame = requestAnimationFrame(find); else { scrollTo(0, 0); setMissing(true); } return; }
       el.scrollIntoView({ block: 'center', behavior: 'instant' as ScrollBehavior });
-      const measure = () => setRect(el.getBoundingClientRect());
-      measure(); frame = requestAnimationFrame(measure);
+      // The page can still be filling in above this part and pushing it down, so keep following it while it is lit.
+      const follow = () => {
+        const r = el.getBoundingClientRect();
+        setRect((o) => (o && o.top === r.top && o.left === r.left && o.width === r.width && o.height === r.height ? o : r));
+        frame = requestAnimationFrame(follow);
+      };
+      follow();
     };
     find();
     const again = () => { const el = document.querySelector(`[data-tour="${stop.at}"]`); if (el) setRect(el.getBoundingClientRect()); };

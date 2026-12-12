@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { dateKey } from '../lib/dates';
 import { db, newProfile, saveProfile, writePlan } from '../lib/db';
 import { ALL_GEAR, GEAR_SETS, type Gear } from '../lib/exercises';
@@ -9,7 +9,9 @@ import AimPicker from '../ui/AimPicker';
 import { ActivityForm, BodyForm, bodyOk, type Draft } from '../ui/BodyForm';
 import GearPicker, { Tick } from '../ui/GearPicker';
 import KeyForm from '../ui/KeyForm';
+import { InstallFirst, OpenInBrowser, iPhone, installed, inAppBrowser } from '../ui/Install';
 import { Choice, COLORS, n0, Note, Tabs } from '../ui/kit';
+import { store } from '../lib/store';
 import { GoalForm } from '../ui/PlanForm';
 import RestoreButton from '../ui/Restore';
 
@@ -17,16 +19,23 @@ type Step = 'welcome' | 'about' | 'activity' | 'want' | 'gear' | 'train' | 'week
 const TITLES: Record<Step, string> = { welcome: 'Welcome', about: 'About you', activity: 'Your activity', want: 'What do you want?', gear: 'What equipment do you have?', train: 'Your training', week: 'Your workouts', food: 'Your food targets', photo: 'Photo logging', done: "You're all set" };
 const H2 = ({ children }: { children: React.ReactNode }) => <h2 className="mb-1 mt-6 font-semibold">{children}</h2>;
 
+/** Answers so far are kept on this phone, so leaving (to get a key, switch browser, or a phone that closes the page) loses nothing. */
+const SAVED = 'onboarding';
+function readSaved(): Record<string, any> {
+  try { const v = JSON.parse(store.get(SAVED) ?? '{}'); return v && typeof v === 'object' ? v : {}; } catch { return {}; }
+}
+
 export default function Onboarding() {
-  const [at, setAt] = useState(0);
-  const [b, setB] = useState<Draft>({ sex: null, age: null, heightCm: null, weightKg: null, bodyFat: null, activity: 'light', training: 'lifting' });
-  const [aims, setAims] = useState<Aim[]>([]);
-  const [goal0, setGoal] = useState<Goal>({ type: 'maintain', rate: 0, targetKg: null });
-  const [goalSet, setGoalSet] = useState(false);
-  const [gear, setGear] = useState<Gear[]>(GEAR_SETS[0].gear);
-  const [own, setOwn] = useState(false);
-  const [level, setLevel] = useState<Level>('new'), [days, setDays] = useState(3), [minutes, setMinutes] = useState(45);
-  const [key, setKey] = useState<string>();
+  const saved = useRef(readSaved()).current, finished = useRef(false);
+  const [at, setAt] = useState<number>(() => Math.max(0, Math.min(Number(history.state?.ob ?? saved.at ?? 0) || 0, 9)));
+  const [b, setB] = useState<Draft>({ sex: null, age: null, heightCm: null, weightKg: null, bodyFat: null, activity: 'light', training: 'lifting', ...saved.b });
+  const [aims, setAims] = useState<Aim[]>(saved.aims ?? []);
+  const [goal0, setGoal] = useState<Goal>(saved.goal0 ?? { type: 'maintain', rate: 0, targetKg: null });
+  const [goalSet, setGoalSet] = useState<boolean>(saved.goalSet ?? false);
+  const [gear, setGear] = useState<Gear[]>(saved.gear ?? GEAR_SETS[0].gear);
+  const [own, setOwn] = useState<boolean>(saved.own ?? false);
+  const [level, setLevel] = useState<Level>(saved.level ?? 'new'), [days, setDays] = useState<number>(saved.days ?? 3), [minutes, setMinutes] = useState<number>(saved.minutes ?? 45);
+  const [key, setKey] = useState<string | undefined>(saved.key);
   const gym = useGym();
   // Everyone starts with the app setting the numbers. It can be changed on the Plan tab once the app makes sense.
   const program0: Program = { mode: 'coached', style: 'balanced', proteinLevel: 'moderate' };
@@ -34,7 +43,15 @@ export default function Onboarding() {
   const steps: Step[] = ['welcome', 'about', 'activity', 'want', 'gear', ...(own ? [] : (['train', 'week'] as const)), 'food', 'photo', 'done'];
   const step = steps[Math.min(at, steps.length - 1)], last = steps.length - 1;
   // Each step is a step in the phone's history, so its back button goes to the one before and not out of the app.
-  useEffect(() => { const f = () => setAt(history.state?.ob ?? 0); addEventListener('popstate', f); return () => removeEventListener('popstate', f); }, []);
+  // If the page was closed and reopened, the phone's history may be gone, so rebuild it to match where you were.
+  useEffect(() => {
+    if (history.state?.ob === undefined) { history.replaceState({ ob: 0 }, ''); for (let i = 1; i <= at; i++) history.pushState({ ob: i }, ''); }
+    // A back press that lands on something that isn't one of our steps leaves you where you are.
+    const f = () => { const o = history.state?.ob; if (typeof o === 'number') setAt(o); };
+    addEventListener('popstate', f); return () => removeEventListener('popstate', f);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  useEffect(() => { if (!finished.current) store.set(SAVED, JSON.stringify({ at, b, aims, goal0, goalSet, gear, own, level, days, minutes, key })); }, [at, b, aims, goal0, goalSet, gear, own, level, days, minutes, key]);
   const body = b as Body;
   const held = goal0.type === 'maintain' && goal0.targetKg === null && !teen && b.weightKg ? { ...goal0, targetKg: Math.round(b.weightKg * 10) / 10 } : goal0;
   const goal = fitGoal(b, held), program = fitProgram(b, program0);
@@ -56,8 +73,10 @@ export default function Onboarding() {
       await db.kv.put({ key: 'setup', value: setup });
       if (plan.length) { await db.routines.clear(); await db.routines.bulkAdd(plan.map((d, order) => ({ ...d, order }))); }
     });
+    finished.current = true; store.remove(SAVED);
     if (at) history.go(-at);
     await saveProfile(p);
+    store.remove(SAVED);
   };
   const go = (to: number) => { history.pushState({ ob: to }, ''); setAt(to); scrollTo(0, 0); };
   const next = () => go(at + 1);
@@ -71,9 +90,10 @@ export default function Onboarding() {
   return (
     <div className="flex min-h-dvh flex-col pb-safe">
       {at > 0 && <div className="flex gap-1 pt-3" aria-label={`Step ${at} of ${last}`}>{steps.slice(1).map((s, i) => <div key={s} className={`h-1.5 flex-1 rounded-full ${i < at ? 'bg-brand-600' : 'bg-surface-border'}`} />)}</div>}
+      {at > 0 && <OpenInBrowser compact />}
       <h1 className="pt-5 pb-4 text-2xl font-semibold">{TITLES[step]}</h1>
       <div className="flex-1 pb-6">
-        {step === 'welcome' && <div className="space-y-3">{[['🍽️', 'Log food quickly', 'Photo, barcode, or 90,000 foods including NZ and Australian products'], ['🎯', 'Targets that learn from you', 'Each week the app works out what you really burn and adjusts'], ['💪', 'Workouts that adapt', 'A week of workouts, what to lift each time, and how recovered each muscle is'], ['🔒', 'Kept on your phone', 'No account. Photos only leave your phone if you turn on photo logging']].map(([i, h, d]) => <div key={h} className="card flex gap-3"><span className="text-2xl" aria-hidden>{i}</span><div><div className="font-medium">{h}</div><div className="text-sm text-ink-muted">{d}</div></div></div>)}
+        {step === 'welcome' && <div className="space-y-3"><OpenInBrowser /><InstallFirst />{[['🍽️', 'Log food quickly', 'Photo, barcode, or 90,000 foods including NZ and Australian products'], ['🎯', 'Targets that learn from you', 'Each week the app works out what you really burn and adjusts'], ['💪', 'Workouts that adapt', 'A week of workouts, what to lift each time, and how recovered each muscle is'], ['🔒', 'Kept on your phone', 'No account. Photos only leave your phone if you turn on photo logging']].map(([i, h, d]) => <div key={h} className="card flex gap-3"><span className="text-2xl" aria-hidden>{i}</span><div><div className="font-medium">{h}</div><div className="text-sm text-ink-muted">{d}</div></div></div>)}
           <Note>👋 This app is new and still being tested. If something looks wrong, feels clunky, or you have an idea, tell the person who shared it with you.</Note>
           <Note tone="warn">These are estimates, not medical advice. If you're pregnant, have a medical condition, or have had an eating disorder, please talk to a doctor first.</Note></div>}
         {step === 'about' && <BodyForm b={b} onChange={setB} />}
@@ -112,8 +132,9 @@ export default function Onboarding() {
           <Note>This starts from a formula that guesses you burn {n0(startingBurn(body))} kcal a day. It can easily be a few hundred off. Log your food and weight, and the app corrects it at each weekly check-in.</Note>
         </div>}
         {step === 'photo' && <div className="space-y-3">
-          <Note>Only needed to log meals by taking a photo. Searching, barcodes, workouts and everything else work without it, and you can set it up later in Settings.</Note>
+          <Note><b>This is optional. You can skip it and add it later in Settings.</b> It's only needed to log meals by taking a photo. Searching, barcodes, workouts and everything else work without it.</Note>
           <div className="card">{key ? <div className="flex items-center gap-3"><Tick on /><div><div className="font-semibold">Photo logging is on</div><div className="text-sm text-ink-muted">Your key is saved on this phone.</div></div></div> : <KeyForm teen={teen} onSave={setKey} />}</div>
+          {!key && <p className="text-center text-sm font-medium text-ink-muted">Not now? Tap "Skip for now" below. Nothing is lost, and Settings has Photo logging whenever you want it.</p>}
         </div>}
         {step === 'done' && <ul className="space-y-3">{ticks.map((x) => <li key={x} className="flex gap-3"><span className="mt-0.5"><Tick on /></span><span>{x}</span></li>)}</ul>}
       </div>
@@ -122,7 +143,7 @@ export default function Onboarding() {
         <div className="flex gap-2">
           {at > 0 && <button className="btn2" onClick={() => history.back()}>Back</button>}
           <button className="btn flex-1" disabled={step === 'about' && !ok} onClick={step === 'done' ? finish : step === 'gear' ? () => { setOwn(false); next(); } : next}>
-            {{ welcome: 'Get started', gear: 'Make my plan', photo: key ? 'Next' : 'Skip for now', done: 'Start tracking' }[step as string] ?? 'Next'}
+            {{ welcome: iPhone() && !installed() && !inAppBrowser() ? 'Set up here instead' : 'Get started', gear: 'Make my plan', photo: key ? 'Next' : 'Skip for now', done: 'Start tracking' }[step as string] ?? 'Next'}
           </button>
         </div>
       </div>

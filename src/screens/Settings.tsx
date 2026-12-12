@@ -1,11 +1,11 @@
 import { store } from '../lib/store';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { analyse, canShareBackup, db, NOTES, saveBackup, saveBody, saveProfile, shareBackup, type Profile } from '../lib/db';
 import { dateKey, niceDate } from '../lib/dates';
 import { ACT, ActivityForm, BodyForm, bodyOk, TRAIN, type Draft } from '../ui/BodyForm';
 import { FAMILY } from '../lib/edition';
 import KeyForm from '../ui/KeyForm';
-import { install, installReady, onInstall } from '../lib/install';
+import { InstallCard } from '../ui/Install';
 import { setWater, useWaterSettings } from '../ui/Water';
 import { setTheme, theme, type Theme } from '../lib/theme';
 import { ask, cx, go, Header, Sheet, Tabs, toast } from '../ui/kit';
@@ -16,8 +16,7 @@ import { EquipmentCard } from '../ui/GearPicker';
 export default function SettingsScreen({ profile }: { profile: Profile }) {
   const [b, setB] = useState<Draft | null>(null), [keying, setKeying] = useState(false);
   const water = useWaterSettings();
-  const [look, setLook] = useState<Theme>(theme), [canAdd, setCanAdd] = useState(installReady()), [saved, setSaved] = useState(() => Number(store.get('backup') ?? 0));
-  useEffect(() => onInstall(() => setCanAdd(installReady())), []);
+  const [look, setLook] = useState<Theme>(theme), [saved, setSaved] = useState(() => Number(store.get('backup') ?? 0));
   const wipe = async () => {
     if (!(await ask('Delete everything?', 'Delete everything', 'All your food, weights, workouts, photos and settings are removed from this phone. This cannot be undone. Save a backup first if you might want any of it back.'))) return;
     await db.delete(); NOTES.forEach((k) => store.remove(k)); location.hash = '/'; location.reload();
@@ -33,7 +32,7 @@ export default function SettingsScreen({ profile }: { profile: Profile }) {
         <div className="card flex items-center gap-2"><div className="flex-1"><div className="eyebrow">Photo logging</div><div className="font-medium">{profile.aiKey ? 'On' : 'Off'}</div>{!profile.aiKey && <div className="text-sm text-ink-muted">AI reads a photo of your meal. Needs a one-off set-up.</div>}</div>
           {profile.aiKey ? <button className="btn2 min-h-11 !py-2" onClick={async () => { if (await ask('Remove your AI key?', 'Remove', 'Photo logging turns off until you paste a key again. Everything you logged stays.')) await saveProfile({ ...profile, aiKey: undefined }); }}>Remove key</button> : <button className="btn2 min-h-11 !py-2" onClick={() => setKeying(true)}>Set up</button>}</div>
         <H>App</H>
-        {canAdd && <section className="card"><h2 className="eyebrow">Add to your phone</h2><p className="mt-1 mb-3 text-sm text-ink-muted">Put Macros on your home screen so it opens like any other app, with or without internet.</p><button className="btn w-full" onClick={() => void install()}>Add to home screen</button></section>}
+        <InstallCard />
         <section className="card"><h2 className="eyebrow mb-2">Appearance</h2><Tabs<Theme> label="Appearance" value={look} onChange={(t) => { setTheme(t); setLook(t); }} options={[{ v: 'auto', t: 'Auto' }, { v: 'light', t: 'Light' }, { v: 'dark', t: 'Dark' }]} /><p className="mt-2 text-xs text-ink-muted">Auto follows your phone.</p></section>
         <section className="card flex items-center gap-3"><div className="flex-1"><h2 className="eyebrow">Water</h2><p className="text-sm text-ink-muted">{water.off ? 'Hidden from Today' : 'Shown on Today, with a one-tap glass button'}</p></div><button role="switch" aria-checked={!water.off} aria-label="Track water" onClick={() => setWater({ off: !water.off })} className={cx('relative my-1.5 h-8 w-14 shrink-0 rounded-full border transition-colors', water.off ? 'border-ink-muted bg-surface-track' : 'border-brand-600 bg-brand-600')}><span className={cx('absolute top-1 h-6 w-6 rounded-full bg-white shadow transition-all', water.off ? 'left-1' : 'left-7')} /></button></section>
         <H>Your data</H>

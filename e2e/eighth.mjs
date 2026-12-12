@@ -61,7 +61,7 @@ check('your plan shows four body weight days', (week.match(/about \d+ min/g) ?? 
 await shot('04-workouts');
 await btn('Next').click(); await page.getByRole('heading', { name: 'Your food targets' }).waitFor();
 await btn('Next').click(); await page.getByRole('heading', { name: 'Photo logging' }).waitFor();
-check('photo logging says it is only for photos, and can wait', /Only needed to log meals by taking a photo/.test(await body()) && (await btn('Skip for now').count()) === 1);
+check('photo logging says it is only for photos, and can wait', /optional\. You can skip it and add it later in Settings/.test(await body()) && (await btn('Skip for now').count()) === 1);
 check('an adult gets the free Google key', (await page.getByRole('link', { name: 'Get a free Google key' }).count()) === 1);
 await page.getByLabel('AI key').fill('AIza-fake-key-for-testing-only-000000'); await btn('Check and save').click();
 await page.getByText('Photo logging is on').first().waitFor(); check('a key can be saved during setup', (await btn('Next').count()) === 1);
@@ -75,23 +75,24 @@ await btn('Start tracking').click(); await page.getByRole('heading', { name: 'To
 // --- The tour
 const tour = page.getByRole('dialog', { name: /^Tour/ }), seen = [];
 await tour.waitFor(); await wait(400); await shot('08-tour-log');
-check('the tour starts on Today at the + button', /1 of 10/.test(await tour.innerText()) && /Log food/.test(await tour.innerText()));
-for (let n = 1; n <= 10; n++) {
+check('the tour starts on Today at the + button', /1 of 11/.test(await tour.innerText()) && /Log food/.test(await tour.innerText()));
+for (let n = 1; n <= 11; n++) {
   await wait(250); const t = await tour.innerText(); seen.push(t.split('\n')[1]);
   if (n === 4) { check('the tour knows your workouts are built', /Your week is ready/.test(t) && page.url().endsWith('#/train')); await shot('09-tour-train'); }
   if (n === 6) check('the muscle map stop still shows before any workout', /Muscle map/.test(t));
   if (n === 8) await shot('10-tour-plan-tab');
-  if (n === 10) { check('the tour ends on using it more', /better the more you use it/.test(t)); await shot('11-tour-end'); await btn("Let's go").click(); }
+  if (n === 10) { check('the tour points at Install as an app on Settings', /Install as an app/.test(t) && page.url().endsWith('#/settings')); await page.screenshot({ path: `${out}/11a-tour-install.png` }); await tour.getByRole('button', { name: 'Next' }).click(); }
+  else if (n === 11) { check('the tour ends on using it more', /better the more you use it/.test(t)); await shot('11-tour-end'); await btn("Let's go").click(); }
   else await tour.getByRole('button', { name: 'Next' }).click();
 }
 await wait(400);
-check('the tour visits ten stops and finishes on Today', seen.length === 10 && (await tour.count()) === 0 && (await page.getByRole('heading', { name: 'Today' }).count()) === 1, seen.join(' / '));
+check('the tour visits eleven stops and finishes on Today', seen.length === 11 && (await tour.count()) === 0 && (await page.getByRole('heading', { name: 'Today' }).count()) === 1, seen.join(' / '));
 await page.reload(); await page.getByRole('heading', { name: 'Today' }).waitFor(); await wait(800);
 check('the tour only shows once', (await tour.count()) === 0);
 await page.goto(base + '#/settings'); await btn(/Take the tour again/).click(); await tour.waitFor();
-check('Settings can show the tour again, from the start', /1 of 10/.test(await tour.innerText()) && page.url().endsWith('#/'));
+check('Settings can show the tour again, from the start', /1 of 11/.test(await tour.innerText()) && page.url().endsWith('#/'));
 await tour.getByRole('button', { name: 'Next' }).click(); await tour.getByRole('button', { name: 'Back' }).click();
-check('the tour can go back a step', /1 of 10/.test(await tour.innerText()));
+check('the tour can go back a step', /1 of 11/.test(await tour.innerText()));
 await btn('Skip tour').click(); await wait(300);
 check('Skip tour closes it', (await tour.count()) === 0);
 
