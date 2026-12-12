@@ -6,7 +6,7 @@ export const installed = () => matchMedia('(display-mode: standalone)').matches 
 const ua = () => navigator.userAgent;
 export const iPhone = () => /iPhone|iPad|iPod/.test(ua());
 /** Messenger, Facebook, Instagram and similar open links in their own little browser. It keeps its own saved data and cannot install apps. */
-export const inAppBrowser = () => /FBAN|FBAV|FB_IAB|Messenger|Instagram|Snapchat|TikTok|musical_ly|Line\/|MicroMessenger|Twitter|LinkedIn|GSA\/|; wv\)/i.test(ua());
+export const inAppBrowser = () => /WhatsApp|FBAN|FBAV|FB_IAB|Messenger|Instagram|Snapchat|TikTok|musical_ly|Line\/|MicroMessenger|Twitter|LinkedIn|GSA\/|; wv\)/i.test(ua());
 
 /** Tells people to open the link in the real browser before they set anything up, since nothing carries across. */
 export function OpenInBrowser({ compact }: { compact?: boolean }) {
@@ -40,7 +40,7 @@ export function InstallCard({ highlight }: { highlight?: boolean }) {
       <h2 className="eyebrow">Install as an app</h2>
       <p className="mt-1 mb-3 text-sm text-ink-muted">{highlight ? 'Do this now, so you can open Macros from your home screen like any other app. Otherwise you will need this link every time.' : 'Put Macros on your home screen so it opens like any other app, with or without internet.'}</p>
       {ready ? <button className="btn w-full" onClick={() => void install()}>Add to home screen</button>
-        : iPhone() ? <p className="text-sm">Tap the Share button (the square with an arrow), then <b>Add to Home Screen</b>, then <b>Add</b>. After that, open Macros from its icon.</p>
+        : iPhone() ? <p className="text-sm">In Safari, tap <b>Share</b> (on newer iPhones, <b>⋯</b> then <b>Share</b>), scroll down to <b>Add to Home Screen</b>, then <b>Add</b>. Opened from WhatsApp or Messenger? Tap the compass or <b>Open in Safari</b> first. After that, open Macros from its icon.</p>
         : inAppBrowser() ? <p className="text-sm">Open this link in Chrome first, then come back to this button.</p>
         : <p className="text-sm">Tap your browser's ⋮ menu, then <b>Install app</b> or <b>Add to Home screen</b>.</p>}
     </section>
@@ -55,9 +55,10 @@ export function InstallFirst() {
       <h2 className="font-semibold">First, add Macros to your home screen</h2>
       <p className="mt-1 text-sm text-ink-muted">On iPhone the app on your home screen keeps its own data, separate from this browser. Add it now, then do the setup in the app so you only do it once.</p>
       <ol className="mt-2 list-decimal space-y-1 pl-5 text-sm">
-        <li>Tap the Share button (the square with an arrow).</li>
-        <li>Tap <b>Add to Home Screen</b>, then <b>Add</b>.</li>
-        <li>Close this page and open <b>Macros</b> from your home screen.</li>
+        <li>Opened this from WhatsApp, Messenger or a text? Tap the <b>compass</b> at the bottom right, or <b>⋯</b> then <b>Open in Safari</b>, so it is in Safari.</li>
+        <li>In Safari, tap <b>Share</b> (the square with an arrow). On newer iPhones, tap <b>⋯</b> first, then <b>Share</b>.</li>
+        <li>Scroll down and tap <b>Add to Home Screen</b> (it may be under <b>View More</b>), then <b>Add</b>.</li>
+        <li>Close Safari and open <b>Macros</b> from your home screen.</li>
       </ol>
     </section>
   );
