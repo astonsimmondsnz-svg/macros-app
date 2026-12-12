@@ -57,7 +57,7 @@ export default function Train({ profile }: { profile: Profile }) {
       </section>}
       {fresh && <button className="mt-1 min-h-11 w-full text-sm text-ink-muted underline" onClick={addDay}>I'll make my own workouts</button>}
 
-      {(!fresh || gym.done.length > 0 || gym.active || gym.acts.length > 0) && <div data-tour="muscles"><Muscles gym={gym} /></div>}
+      <div data-tour="muscles"><Muscles gym={gym} /></div>
 
       <Lifts gym={gym} />
       {(gym.done.length > 0 || gym.acts.length > 0) && <section className="mt-4 overflow-hidden rounded-3xl border border-surface-border bg-surface shadow-sm">
