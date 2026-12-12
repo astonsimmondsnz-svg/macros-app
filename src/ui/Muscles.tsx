@@ -36,7 +36,7 @@ export default function Muscles({ gym }: { gym: Gym }) {
       {view === 'tired' ? (
         <>
           {still.length ? <ul className="mt-3 divide-y divide-surface-border">{still.map((p) => <li key={p}><button onClick={() => setPart(p)} className="flex min-h-11 w-full items-center gap-3 text-left text-sm"><span aria-hidden className="h-3 w-3 rounded-sm" style={{ background: HEAT[shade(tired[p].loss)] }} /><span className="flex-1 font-medium">{PART_NAME[p]}</span><span className="text-ink-muted">{readyText(tired[p], now)}</span></button></li>)}</ul>
-            : <p className="mt-3 text-center text-sm">{all.length ? 'Everything should be recovered.' : 'This fills in after your first workout.'}</p>}
+            : <p className="mt-3 text-center text-sm">{all.length || gym.acts.length ? 'Everything should be recovered.' : 'This fills in after your first workout.'}</p>}
           {canSay.length > 0 && <button className="btn2 mt-3 w-full" onClick={() => setAsking(true)}>How do your muscles feel?</button>}
           <HowItWorks gym={gym} />
         </>

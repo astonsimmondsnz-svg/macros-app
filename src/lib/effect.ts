@@ -11,6 +11,9 @@
  * - Power improves most from moving fast and stopping a set before you slow down a lot (Pareja-Blanco et al. 2017,
  *   Scand J Med Sci Sports 27:724). Heavy lifting helps power a bit too.
  * - Many reps with short rests build local endurance (Campos et al. 2002, Eur J Appl Physiol 88:50).
+ * - Jumps, sprints and throws mostly build power: jump height goes up by roughly 5 to 9% (Markovic 2007, Br J Sports
+ *   Med 41:349). Strength rises a little (Saez de Villarreal et al. 2010, J Strength Cond Res 24:1335) and muscle size
+ *   hardly at all, so there is no "% of your max" for them.
  */
 import { dose, partsOf, recovery, type Part } from './body';
 import type { Exercise } from './exercises';
@@ -36,21 +39,27 @@ export function effectOf(e: Exercise, w: Way, teen = false): Effect {
   const pct = Math.round(shareFor(e, could) * 100), fast = w.fast || e.pattern === 'power';
   const hardSets = Math.round(sets * dose(reps, rir) * 10) / 10;
 
-  const strength = clamp((pct >= 85 ? 4 : pct >= 78 ? 3 : pct >= 67 ? 2 : pct >= 55 ? 1 : 0) - (sets === 1 && pct >= 67 ? 1 : 0));
+  // Jumps, sprints and throws: speed work, judged on reps and rest rather than weight.
+  const jump = e.pattern === 'power';
+  const strength = jump ? 1 : clamp((pct >= 85 ? 4 : pct >= 78 ? 3 : pct >= 67 ? 2 : pct >= 55 ? 1 : 0) - (sets === 1 && pct >= 67 ? 1 : 0));
   let size = hardSets < 0.4 ? 0 : hardSets < 1 ? 1 : hardSets < 2 ? 2 : hardSets < 3 ? 3 : 4;
   if (could > 30) size = Math.min(size, 2);
   if (rir >= 4) size = Math.min(size, 2);
+  if (jump) size = Math.min(size, 1);
   // Fast reps only stay fast for a few reps, so long sets turn into endurance work.
   const power = fast ? clamp(reps <= 6 && rir >= 2 ? 4 : reps <= 6 ? 3 : reps <= 10 ? 2 : 1) : pct >= 80 ? 2 : pct >= 65 ? 1 : 0;
   const endurance = clamp((reps >= 20 ? 4 : reps >= 15 ? 3 : reps >= 12 ? 2 : reps >= 8 ? 1 : 0) + (sets >= 4 && reps >= 12 ? 1 : 0));
 
   const lines: string[] = [];
-  if (pct >= 80) lines.push(`About ${pct}% of your max is heavy. That's the best way to get stronger, because your muscles and nerves learn to lift heavy things.`);
+  if (jump) lines.push('Jumps, sprints and throws train speed rather than heavy lifting. Doing every rep as fast and high as you can teaches your muscles and nerves to fire quickly, and makes your tendons springier.');
+  else if (pct >= 80) lines.push(`About ${pct}% of your max is heavy. That's the best way to get stronger, because your muscles and nerves learn to lift heavy things.`);
   else if (could <= 30) lines.push(`About ${pct}% of your max. Muscle grows about as well anywhere from 6 to 30 reps, as long as you finish close to failure.`);
   else lines.push('With weight this light, muscle grows less than with heavier sets, even if you go to failure.');
   if (rir >= 4 && !fast) lines.push(`Stopping ${rir} reps short counts for much less. For growth, finish 1 to 3 reps short.`);
   if (fast && reps > 6) lines.push(`${reps} fast reps can't all stay fast. The later ones turn into endurance work. For power, stop each set when you start to slow down.`);
+  else if (fast && jump) lines.push('Short sets with full rests, a minute or more, keep every rep fast. That builds power for jumping, sprinting and sport.');
   else if (fast) lines.push('Moving the weight as fast as you can, with full rests, builds power. It helps with jumping, sprinting and sport.');
+  if (jump) lines.push('They add a little strength and hardly any muscle size. Pair them with lifting if you want those too.');
   if (reps >= 15) lines.push('Lots of reps builds endurance in these muscles, so they tire later.');
   if (strength >= 3 && sets <= 2) lines.push('Even one or two heavy sets keep strength going up, though more sets help more.');
   if (teen && (reps < 8 || rir < 2)) lines.push("While you're under 18, the app keeps your sets to 8 reps or more, finishing at least 2 reps short.");

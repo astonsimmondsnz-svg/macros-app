@@ -59,7 +59,7 @@ export function partsOf(e: Exercise): Shares {
   return out;
 }
 
-export interface Work { e: Exercise; sets: SetLog[]; /** Reps left in reserve the plan asked for, used when you didn't say. */ rir: number; /** When it ended, for old sets with no time of their own. */ at: number }
+export interface Work { e: Exercise; sets: SetLog[]; /** Reps left in reserve the plan asked for, used when you didn't say. */ rir: number; /** When it ended, for old sets with no time of their own. */ at: number; /** A sport or activity: how much it counts, in all-out sets, instead of working it out from the sets. */ load?: number }
 
 export interface Model {
   /** % of strength lost after 6 all-out sets: the part that goes within hours, and the part that lingers. */
@@ -120,7 +120,7 @@ export function recovery(work: Work[], now: number, pace = 1, feels: Feel[] = []
   for (const w of work) {
     const shares = Object.entries(partsOf(w.e)) as [Part, number][];
     for (const s of w.sets) {
-      const c = cost(w.e, s, w.rir), hours = Math.max(0, (now - (s.at ?? w.at)) / HOUR);
+      const c = w.load ?? cost(w.e, s, w.rir), hours = Math.max(0, (now - (s.at ?? w.at)) / HOUR);
       if (c && hours < LONGEST) for (const [p, v] of shares) {
         if ((s.at ?? w.at) <= (last.get(p)?.at ?? 0)) continue;
         fast[p] = (fast[p] ?? 0) + c * v * keep(hours, m.fastHalf);

@@ -7,6 +7,7 @@ import { keyAllowed } from './keys';
 import type { Micro } from './nutrients';
 import { KIND, MUSCLES, type Exercise } from './exercises';
 import type { PlanItem, Scheme, SetLog, Target } from './train';
+import type { Activity } from './activities';
 import type { Food, Per100, Portion, Source } from './types';
 
 export type MealSlot = 'breakfast' | 'lunch' | 'dinner' | 'snack';
@@ -87,6 +88,7 @@ class Db extends Dexie {
   measures!: Table<Measure, string>;
   water!: Table<Water, string>;
   bodyPics!: Table<BodyPic, number>;
+  activities!: Table<Activity, number>;
   constructor() {
     // Both builds can live on the same web address, so each keeps its own data.
     super(FAMILY ? 'macros-family' : 'macros-2');
@@ -97,6 +99,7 @@ class Db extends Dexie {
     this.version(2).stores({ routines: '++id, order', workouts: '++id, start, date', exercises: 'id', exprefs: 'id' });
     this.version(3).stores({ measures: 'date' });
     this.version(4).stores({ water: 'date', bodyPics: '++id, date' });
+    this.version(5).stores({ activities: '++id, date, end' });
   }
 }
 export const db = new Db();
@@ -213,10 +216,10 @@ export function newProfile(b: Body, goal: Goal, program: Program, name?: string)
 // Backup ------------------------------------------------------------------
 const FOOD_TABLES = ['entries', 'weights', 'marks', 'foods', 'meals', 'plans', 'corrections', 'kv'] as const;
 const GYM_TABLES = ['routines', 'workouts', 'exercises', 'exprefs'] as const;
-const TABLES = [...FOOD_TABLES, ...GYM_TABLES, 'measures', 'water'] as const;
+const TABLES = [...FOOD_TABLES, ...GYM_TABLES, 'measures', 'water', 'activities'] as const;
 /** The AI key is deliberately left out of backups. Photos are too, to keep the file small. */
 export async function exportBackup(): Promise<Blob> {
-  const data: Record<string, any> = { app: 'macros', version: 5, exported: new Date().toISOString() };
+  const data: Record<string, any> = { app: 'macros', version: 6, exported: new Date().toISOString() };
   for (const t of TABLES) data[t] = await db.table(t).toArray();
   data.kv = data.kv.map((r: any) => (r.key === 'profile' ? { ...r, value: { ...r.value, aiKey: undefined } } : r));
   return new Blob([JSON.stringify(data)], { type: 'application/json' });
@@ -242,12 +245,13 @@ const CHECK: Record<(typeof TABLES)[number], (r: any) => boolean> = {
   plans: (r) => day(r.from) && num(r.burn) && Array.isArray(r.days) && r.days.length === 7 && r.days.every(food), corrections: (r) => text(r.key) && num(r.ai) && num(r.final), kv: (r) => text(r.key),
   routines: (r) => text(r.name) && Array.isArray(r.items) && r.items.every(planned), workouts: (r) => day(r.date) && num(r.start) && maybe(r.end) && Array.isArray(r.items) && r.items.every((i: any) => i && text(i.ex) && (i.name == null || text(i.name)) && planned(i.scheme, false) && i.target && Array.isArray(i.target.reps) && Array.isArray(i.sets) && i.sets.every((s: any) => s && maybe(s.kg) && maybe(s.reps))),
   exercises: (r) => text(r.id) && text(r.name) && Object.hasOwn(KIND, r.kind) && [r.main, r.also].every((l) => Array.isArray(l) && l.every((m) => MUSCLES.includes(m))), exprefs: (r) => text(r.id) && maybe(r.step) && maybe(r.bar) && (r.note == null || text(r.note)), measures: (r) => day(r.date) && SITES.every((s) => maybe(r[s])), water: (r) => day(r.date) && num(r.ml) && r.ml >= 0,
+  activities: (r) => day(r.date) && num(r.end) && num(r.minutes) && r.minutes > 0 && r.minutes <= 24 * 60 && text(r.kind) && ['light', 'moderate', 'hard'].includes(r.effort) && (r.name == null || text(r.name)),
 };
 export async function importBackup(text: string): Promise<{ leftOut: number }> {
   let data: any;
   try { data = JSON.parse(text); } catch { data = null; }
-  const needs = data?.version === 2 ? FOOD_TABLES : data?.version === 3 ? [...FOOD_TABLES, ...GYM_TABLES] : data?.version === 4 ? TABLES.filter((t) => t !== 'water') : TABLES;
-  if (data?.app !== 'macros' || ![2, 3, 4, 5].includes(data.version) || !needs.every((t) => Array.isArray(data[t]))) throw new Error(data?.app === 'macros' && data.version > 5 ? 'This backup is from a newer version of the app. Update the app first.' : 'This is not a Macros backup file.');
+  const needs = data?.version === 2 ? FOOD_TABLES : data?.version === 3 ? [...FOOD_TABLES, ...GYM_TABLES] : data?.version === 4 ? TABLES.filter((t) => t !== 'water' && t !== 'activities') : data?.version === 5 ? TABLES.filter((t) => t !== 'activities') : TABLES;
+  if (data?.app !== 'macros' || ![2, 3, 4, 5, 6].includes(data.version) || !needs.every((t) => Array.isArray(data[t]))) throw new Error(data?.app === 'macros' && data.version > 6 ? 'This backup is from a newer version of the app. Update the app first.' : 'This is not a Macros backup file.');
   // Older backups leave whatever they don't know about alone, such as workouts.
   const tables = TABLES.filter((t) => Array.isArray(data[t]));
   const fine = Object.fromEntries(tables.map((t) => [t, data[t].filter((r: any) => r && typeof r === 'object' && CHECK[t](r))])), count = (d: any) => tables.reduce((s, t) => s + d[t].length, 0), leftOut = count(data) - count(fine);

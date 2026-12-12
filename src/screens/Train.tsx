@@ -1,4 +1,5 @@
 import { db, type Profile } from '../lib/db';
+import { nameOf } from '../lib/activities';
 import { addDays, dateKey, dayNum, keyOf, niceDate } from '../lib/dates';
 import { nextRoutine, pastOf, setsIn, startWorkout, useGym, type Gym } from '../lib/gym';
 import { isTeen } from '../lib/plan';
@@ -40,9 +41,9 @@ export default function Train({ profile }: { profile: Profile }) {
           <button className="btn mt-3 w-full !text-base" onClick={() => go('/setup')}>Build my plan</button>
         </section>
       )}
-      {!gym.active && <button className="btn2 mt-3 w-full" onClick={() => start()}>Start an empty workout</button>}
+      <div className="mt-3 flex gap-2">{!gym.active && <button className="btn2 flex-1" aria-label="Start an empty workout" onClick={() => start()}>Empty workout</button>}<button className="btn2 flex-1" aria-label="Log a sport or activity" onClick={() => go('/activity')}>Sport or activity</button></div>
 
-      {(!fresh || gym.done.length > 0 || gym.active) && <Muscles gym={gym} />}
+      {(!fresh || gym.done.length > 0 || gym.active || gym.acts.length > 0) && <Muscles gym={gym} />}
 
       {!fresh && <section className="mt-4 overflow-hidden rounded-3xl border border-surface-border bg-surface shadow-sm">
         <h2 className="eyebrow px-4 pt-4 pb-2">Your workouts</h2>
@@ -58,9 +59,11 @@ export default function Train({ profile }: { profile: Profile }) {
       {fresh && <button className="mt-1 min-h-11 w-full text-sm text-ink-muted underline" onClick={addDay}>I'll make my own plan</button>}
 
       <Lifts gym={gym} />
-      {gym.done.length > 0 && <section className="mt-4 overflow-hidden rounded-3xl border border-surface-border bg-surface shadow-sm">
-        <h2 className="eyebrow px-4 pt-4 pb-2">Past workouts</h2>
-        {[...gym.done].reverse().slice(0, 20).map((w) => <button key={w.id} onClick={() => go(`/workout?id=${w.id}`)} className="flex w-full items-center border-t border-surface-border px-4 py-3 text-left active:bg-surface-alt"><span className="min-w-0 flex-1 truncate font-medium">{w.name}</span><span className="text-sm text-ink-muted">{niceDate(w.date)} · {setsIn(w)} sets</span></button>)}
+      {(gym.done.length > 0 || gym.acts.length > 0) && <section className="mt-4 overflow-hidden rounded-3xl border border-surface-border bg-surface shadow-sm">
+        <h2 className="eyebrow px-4 pt-4 pb-2">{gym.acts.length ? 'Past workouts and activities' : 'Past workouts'}</h2>
+        {[...gym.done.map((w) => ({ at: w.end ?? w.start, w })), ...gym.acts.map((a) => ({ at: a.end, a }))].sort((x, y) => y.at - x.at).slice(0, 20).map((r) => 'w' in r
+          ? <button key={`w${r.w.id}`} onClick={() => go(`/workout?id=${r.w.id}`)} className="flex w-full items-center border-t border-surface-border px-4 py-3 text-left active:bg-surface-alt"><span className="min-w-0 flex-1 truncate font-medium">{r.w.name}</span><span className="text-sm text-ink-muted">{niceDate(r.w.date)} · {setsIn(r.w)} sets</span></button>
+          : <button key={`a${r.a.id}`} onClick={() => go(`/activity?id=${r.a.id}`)} className="flex w-full items-center border-t border-surface-border px-4 py-3 text-left active:bg-surface-alt"><span className="min-w-0 flex-1 truncate font-medium">{nameOf(r.a)}</span><span className="text-sm text-ink-muted">{niceDate(r.a.date)} · {r.a.minutes} min, {r.a.effort}</span></button>)}
       </section>}
       <p className="mt-4 px-1 text-xs text-ink-muted">You don't need to eat back workout calories. The app already learns what you burn, training included, from your food and weight.{isTeen(profile) && ' Ask a coach or someone experienced to check your form on new lifts, and don\'t test your one-rep max.'}</p>
     </>

@@ -78,7 +78,7 @@ export default function Today({ profile, q }: { profile: Profile; q: URLSearchPa
         </button>
       </div>
 
-      <WaterCard date={date} sex={profile.sex} food={foodWater(entries)} trainedMin={trained.reduce((t, w) => t + ((w.end ?? w.start) - w.start) / 6e4, 0)} />
+      <WaterCard date={date} sex={profile.sex} food={foodWater(entries)} trainedMin={trained.reduce((t, w) => t + ((w.end ?? w.start) - w.start) / 6e4, 0) + (gym?.acts.filter((a) => a.date === date).reduce((t, a) => t + a.minutes, 0) ?? 0)} />
 
       {date === today && gym?.active ? <LinkCard label="Workout in progress" name={gym.active.name} to="/workout" /> : trained.length ? <LinkCard label="Workout done" name={trained.map((w) => w.name).join(', ')} to={trained.length > 1 ? '/train' : `/workout?id=${trained[0].id}`} /> : up && <LinkCard label="Next workout" name={up.name} to="/train" />}
 

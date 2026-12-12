@@ -1,4 +1,5 @@
-// Sixth set of phone checks: the newest exercises (jumps, Olympic lifts, medicine ball, steady cardio) open and can be found.
+// Sixth set of phone checks: the newest exercises (jumps, Olympic lifts, medicine ball, steady cardio) open and can be found,
+// jumps explain speed instead of a share of your max, and sports and activities can be logged, changed and deleted.
 // Usage: node e2e/sixth.mjs <screenshot-dir> [url] [database-name]
 import { mkdirSync } from 'node:fs';
 import { chromium } from 'playwright';
@@ -26,6 +27,34 @@ for (const [id, name, muscle] of [['vertical-jump', 'Vertical jump', 'Quads'], [
 }
 await page.goto(base + '#/setup'); await page.waitForTimeout(500);
 check('medicine ball is in the equipment list', (await page.getByText('Medicine ball', { exact: true }).count()) > 0);
+// --- Jumps talk about speed
+await page.goto(base + '#/exercise?id=vertical-jump'); await page.getByRole('heading', { name: 'Vertical jump', exact: true }).waitFor(); await page.waitForTimeout(300);
+const body = await page.locator('main').textContent();
+check('jumps no longer talk about a share of your max', !/% of your max/.test(body) && /train speed rather than heavy lifting/.test(body));
+
+// --- Log a sport
+await page.goto(base + '#/train'); await btn('Log a sport or activity').click(); await page.getByRole('heading', { name: 'Log an activity' }).waitFor();
+check('save waits until you pick something', await btn('Save activity').isDisabled());
+await page.getByRole('radio', { name: 'Basketball' }).click(); await page.getByLabel('Minutes').fill('180'); await page.getByRole('radio', { name: /^Hard/ }).click(); await page.waitForTimeout(300);
+const works = await page.getByRole('region', { name: 'What it works' }).textContent();
+check('it shows the muscles basketball works', /Does the work:.*Quads/.test(works) && /Helps:.*shoulders/i.test(works), works.slice(0, 120));
+check('and when your legs feel normal again', /should feel normal again in about \d days/.test(works));
+check('and the calories, without eating them back', /kcal on top of resting/.test(works) && /don't need to eat it back/.test(works));
+await shot('activity', true);
+await btn('Save activity').click(); await page.getByRole('heading', { name: 'Train' }).waitFor(); await page.waitForTimeout(400);
+check('it shows in your history', (await page.getByRole('button', { name: /Basketball.*180 min, hard/ }).count()) === 1);
+const map = await page.getByRole('region', { name: 'Your muscles' }).textContent();
+check('and the recovery map has tired legs', /Quads/.test(map) && /Ready in about/.test(map));
+await shot('train-after-activity', true);
+await page.getByRole('button', { name: /Basketball.*180 min, hard/ }).click(); await page.getByRole('heading', { name: 'Change activity' }).waitFor();
+await page.getByLabel('Minutes').fill('30'); await page.getByRole('radio', { name: /^Light/ }).click(); await btn('Save changes').click(); await page.getByRole('heading', { name: 'Train' }).waitFor(); await page.waitForTimeout(400);
+check('you can change it', (await page.getByRole('button', { name: /Basketball.*30 min, light/ }).count()) === 1);
+check('30 light minutes leaves the legs ready later today, not days', !/days/.test(await page.getByRole('region', { name: 'Your muscles' }).locator('ul').textContent().catch(() => '')));
+await page.getByRole('button', { name: /Basketball.*30 min, light/ }).click(); await btn('Delete this activity').click(); await page.getByRole('heading', { name: 'Train' }).waitFor(); await page.waitForTimeout(400);
+check('and delete it', (await page.getByRole('button', { name: /Basketball/ }).count()) === 0);
+await page.goto(base + '#/activity'); await page.getByRole('radio', { name: 'Another sport' }).click(); await page.getByLabel('Name it (optional)').fill('Ultimate frisbee'); await page.getByRole('button', { name: '1 h', exact: true }).click(); await btn('Save activity').click(); await page.getByRole('heading', { name: 'Train' }).waitFor(); await page.waitForTimeout(400);
+check('other sports can have their own name', (await page.getByRole('button', { name: /Ultimate frisbee.*60 min, moderate/ }).count()) === 1);
+
 check('no page errors', errors.length === 0, errors.slice(0, 3).join(' | '));
 console.log(`${results.filter(Boolean).length}/${results.length} passed`);
 await browser.close(); process.exit(results.every(Boolean) ? 0 : 1);
