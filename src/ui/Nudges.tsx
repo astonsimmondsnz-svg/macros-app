@@ -9,7 +9,7 @@ const VERSION = 10;
 const NEWS: [string, string, string?][] = [
   ['Log sports and activities', 'Basketball, football, runs, rides, hikes, swims and more. Say how long and how hard, and see the muscles it works on the recovery map.', '/activity'],
   ['Clearer jump advice', 'Jumps, sprints and throws now explain what they build, without a weight to compare.'],
-  ['53 more exercises', 'Vertical jumps, depth jumps, Olympic lifts, medicine ball throws, steady cardio and more. Got a medicine ball? Tick it in Build my plan.', '/train'],
+  ['53 more exercises', 'Vertical jumps, depth jumps, Olympic lifts, medicine ball throws, steady cardio and more. Search for them when you add an exercise.', '/train'],
   ['A tidier Today', 'Search, barcode and ideas now live under the + button. Meals show their biggest food, with the rest a tap away.'],
   ['Tap your calories for more', 'See protein, carbs, fat, vitamins and minerals, and which foods they came from. The switch at the top flips between left and eaten.'],
   ['Water from food counts', 'The water in what you eat and drink is added to your day. The goal is now for drinks and food together.'],

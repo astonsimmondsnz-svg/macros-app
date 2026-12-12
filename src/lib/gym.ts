@@ -79,8 +79,9 @@ export function nextRoutine(g: Gym): Routine | undefined {
   return g.routines[(i + 1) % (g.routines.length || 1)];
 }
 export const weekStart = (d = dateKey()) => addDays(d, -weekday(d));
-export function weekVolume(g: Gym, from: string) {
-  return volume(g.done.filter((w) => w.date >= from && w.date < addDays(from, 7)).flatMap((w) => w.items.map((i) => ({ e: exOf(g, i), sets: i.sets }))));
+/** Sets for each muscle in the week from `from`. With `mainOnly`, only sets where it did the work, leaving out the half sets from helping. */
+export function weekVolume(g: Gym, from: string, mainOnly = false) {
+  return volume(g.done.filter((w) => w.date >= from && w.date < addDays(from, 7)).flatMap((w) => w.items.map((i) => { const e = exOf(g, i); return { e: mainOnly ? { ...e, also: [] } : e, sets: i.sets }; })));
 }
 /** Exercises where this workout beat every earlier one. */
 export function records(g: Gym, w: Workout): { name: string; best: number; was: number }[] {

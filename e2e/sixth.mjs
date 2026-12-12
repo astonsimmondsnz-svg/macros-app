@@ -55,6 +55,11 @@ check('and delete it', (await page.getByRole('button', { name: /Basketball/ }).c
 await page.goto(base + '#/activity'); await page.getByRole('radio', { name: 'Another sport' }).click(); await page.getByLabel('Name it (optional)').fill('Ultimate frisbee'); await page.getByRole('button', { name: '1 h', exact: true }).click(); await btn('Save activity').click(); await page.getByRole('heading', { name: 'Train' }).waitFor(); await page.waitForTimeout(400);
 check('other sports can have their own name', (await page.getByRole('button', { name: /Ultimate frisbee.*60 min, moderate/ }).count()) === 1);
 
+await page.goto(base + '#/'); await page.getByRole('heading', { name: 'Today' }).waitFor(); await page.waitForTimeout(400);
+check('today shows the activity', (await page.getByRole('button', { name: /Activity.*Ultimate frisbee, 60 min/ }).count()) === 1);
+await page.goto(base + '#/trends'); await page.getByRole('heading', { name: 'Trends' }).waitFor(); await page.waitForTimeout(400);
+check('and trends counts it for the week', /Workouts and activities\s*0 \+ 1\s*60 min active/.test(await page.locator('main').textContent()));
+
 check('no page errors', errors.length === 0, errors.slice(0, 3).join(' | '));
 console.log(`${results.filter(Boolean).length}/${results.length} passed`);
 await browser.close(); process.exit(results.every(Boolean) ? 0 : 1);

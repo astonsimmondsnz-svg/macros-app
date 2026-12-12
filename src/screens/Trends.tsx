@@ -69,15 +69,15 @@ function Week({ a, profile }: { a: Analysis; profile: Profile }) {
   if (!gym) return null;
   const from = addDays(weekStart(), -7 * back), sumUp = (start: string) => {
     const ds = Array.from({ length: 7 }, (_, i) => addDays(start, i)), full = ds.filter((d) => d < today && ['complete', 'fasted'].includes(a.days.get(d)?.status ?? '')).map((d) => ({ d: a.days.get(d)!, t: targetOn(a.plans, d) }));
-    const kg = (d: string) => a.estimates.find((e) => keyOf(e.day) === d)?.trendKg, end = addDays(start, 7) > today ? today : addDays(start, 7), w0 = kg(start), w1 = kg(end), done = gym.done.filter((w) => w.date >= start && w.date <= ds[6]);
-    return { logged: full.length, kcal: full.length ? full.reduce((s, x) => s + x.d.kcal, 0) / full.length : null, target: full.length ? full.reduce((s, x) => s + (x.t?.kcal ?? 0), 0) / full.length : null, protein: full.filter((x) => x.t && x.d.totals.protein >= x.t.protein * 0.9).length, kg: w0 && w1 && start >= profile.startDate ? w1 - w0 : null, workouts: done.length, sets: done.reduce((s, w) => s + setsIn(w), 0) };
+    const kg = (d: string) => a.estimates.find((e) => keyOf(e.day) === d)?.trendKg, end = addDays(start, 7) > today ? today : addDays(start, 7), w0 = kg(start), w1 = kg(end), done = gym.done.filter((w) => w.date >= start && w.date <= ds[6]), acts = gym.acts.filter((x) => x.date >= start && x.date <= ds[6]);
+    return { logged: full.length, kcal: full.length ? full.reduce((s, x) => s + x.d.kcal, 0) / full.length : null, target: full.length ? full.reduce((s, x) => s + (x.t?.kcal ?? 0), 0) / full.length : null, protein: full.filter((x) => x.t && x.d.totals.protein >= x.t.protein * 0.9).length, kg: w0 && w1 && start >= profile.startDate ? w1 - w0 : null, workouts: done.length, acts: acts.length, actMin: acts.reduce((t, x) => t + x.minutes, 0), sets: done.reduce((s, w) => s + setsIn(w), 0) };
   };
   const now = sumUp(from), was = sumUp(addDays(from, -7));
   const cells: [string, string, string][] = [
     ['Calories a day', now.kcal === null ? '–' : n0(now.kcal), now.target ? `target ${n0(now.target)}` : was.kcal ? `last week ${n0(was.kcal)}` : ''],
     ['Protein reached', now.logged ? `${now.protein} of ${now.logged}` : '–', now.logged ? 'fully logged days' : 'no full days yet'],
     ['Weight trend', now.kg === null ? '–' : `${signed(now.kg)} kg`, was.kg === null ? '' : `week before ${signed(was.kg)}`],
-    ['Workouts', String(now.workouts), now.sets ? `${now.sets} sets` : `week before ${was.workouts}`],
+    now.acts ? ['Workouts and activities', `${now.workouts} + ${now.acts}`, [now.sets && `${now.sets} sets`, `${now.actMin} min active`].filter(Boolean).join(' · ')] : ['Workouts', String(now.workouts), now.sets ? `${now.sets} sets` : `week before ${was.workouts}`],
   ];
   return (
     <section className="card" aria-label="Your week">

@@ -13,6 +13,7 @@ import MacroRings from '../ui/MacroRings';
 import Nudges from '../ui/Nudges';
 import WaterCard from '../ui/Water';
 import { foodWater, linesOf, namesOf, newGroup, suggestName, toItems, type Line } from '../lib/meals';
+import { nameOf } from '../lib/activities';
 
 const EMOJI: Record<MealSlot, string> = { breakfast: '🥣', lunch: '🥗', dinner: '🍽️', snack: '🍎' };
 
@@ -38,7 +39,7 @@ export default function Today({ profile, q }: { profile: Profile; q: URLSearchPa
 
   const goals = targetOn(a.plans, date) ?? { kcal: 0, protein: 0, carbs: 0, fat: 0 };
   const day = a.days.get(date);
-  const trained = gym?.done.filter((w) => w.date === date) ?? [];
+  const trained = gym?.done.filter((w) => w.date === date) ?? [], acted = gym?.acts.filter((x) => x.date === date) ?? [];
   const up = gym && date === today && !trained.length && !gym.active ? nextRoutine(gym) : undefined;
   const ci = checkIn(profile, a);
   const weight = a.weights.find((w) => w.date === date);
@@ -81,6 +82,7 @@ export default function Today({ profile, q }: { profile: Profile; q: URLSearchPa
       <WaterCard date={date} sex={profile.sex} food={foodWater(entries)} trainedMin={trained.reduce((t, w) => t + ((w.end ?? w.start) - w.start) / 6e4, 0) + (gym?.acts.filter((a) => a.date === date).reduce((t, a) => t + a.minutes, 0) ?? 0)} />
 
       {date === today && gym?.active ? <LinkCard label="Workout in progress" name={gym.active.name} to="/workout" /> : trained.length ? <LinkCard label="Workout done" name={trained.map((w) => w.name).join(', ')} to={trained.length > 1 ? '/train' : `/workout?id=${trained[0].id}`} /> : up && <LinkCard label="Next workout" name={up.name} to="/train" />}
+      {acted.length > 0 && <LinkCard label={acted.length > 1 ? 'Activities' : 'Activity'} name={acted.map((x) => `${nameOf(x)}, ${x.minutes} min`).join(' · ')} to={acted.length > 1 ? '/train' : `/activity?id=${acted[0].id}`} />}
 
       {day?.status === 'suspect' && date < today && (
         <div className="mt-3"><Note tone="warn">Only {n0(day.kcal)} kcal is logged. Was that everything?

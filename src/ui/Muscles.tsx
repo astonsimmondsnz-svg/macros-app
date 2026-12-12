@@ -71,7 +71,7 @@ const SOURCES = [['Dourado 2023', 'https://pmc.ncbi.nlm.nih.gov/articles/PMC1028
 /** The bar runs to 20 sets, with marks where a muscle starts to grow and where extra sets start adding less. */
 const FULL = 20;
 function Volume({ gym, from }: { gym: Gym; from: string }) {
-  const now = weekVolume(gym, from), before = weekVolume(gym, addDays(from, -7));
+  const now = weekVolume(gym, from), before = weekVolume(gym, addDays(from, -7)), main = weekVolume(gym, from, true);
   return (
     <>
       <ul className="mt-3 space-y-3">
@@ -79,11 +79,11 @@ function Volume({ gym, from }: { gym: Gym; from: string }) {
           <li key={m} className="text-sm">
             <span className="flex items-baseline gap-2"><span className="flex-1 font-medium">{cap(m)}</span><span className="text-xs text-ink-muted">{VOLUME[setShade(now[m])].t}</span><span className="w-16 text-right tabular-nums"><b>{now[m]}</b> {now[m] === 1 ? 'set' : 'sets'}</span></span>
             <span className="relative mt-1 block h-3 overflow-hidden rounded-full bg-surface-track" aria-hidden><span className="grow absolute inset-y-0 left-0 rounded-full" style={{ width: `${Math.min(100, (now[m] / FULL) * 100)}%`, background: `linear-gradient(90deg, ${COOL[2]}, ${COOL[4]})`, backgroundSize: `${100 / Math.max(0.05, Math.min(1, now[m] / FULL))}% 100%` }} />{[4, 11].map((x) => <span key={x} className="absolute inset-y-0 w-0.5 bg-surface" style={{ left: `${(x / FULL) * 100}%` }} />)}</span>
-            <span className="mt-0.5 block text-xs text-ink-muted">Last week {before[m]}</span>
+            <span className="mt-0.5 block text-xs text-ink-muted">{now[m] > main[m] && <>{main[m] ? `${main[m]} doing the work, plus ` : ''}{(now[m] - main[m]) * 2} helping, at half a set each. </>}Last week {before[m]}</span>
           </li>
         ))}
       </ul>
-      <p className="mt-3 text-xs text-ink-muted">The marks are at 4 and 11 sets. Around 4 hard sets a week is enough for a muscle to grow. 5 to 10 gives the most for your time, and after that each extra set adds less. Muscles that only help in a lift count as half a set. <button className="underline" onClick={() => go('/science')}>Where this comes from</button></p>
+      <p className="mt-3 text-xs text-ink-muted">The marks are at 4 and 11 sets. Around 4 hard sets a week is enough for a muscle to grow. 5 to 10 gives the most for your time, and after that each extra set adds less. Muscles that only help in a lift count as half a set, like your triceps in a bench press, which is why you can see halves. Studies count them the same way. <button className="underline" onClick={() => go('/science')}>Where this comes from</button></p>
     </>
   );
 }
@@ -97,7 +97,7 @@ function PartSheet({ gym, part, tired, now, sets, since, onClose }: { gym: Gym; 
     <Sheet title={PART_NAME[part]} onClose={onClose}>
       <div className="grid grid-cols-2 gap-2 text-center">
         <div className="rounded-2xl bg-surface-alt p-3"><div className="flex items-center justify-center gap-2 font-semibold"><span aria-hidden className="h-3 w-3 rounded-sm" style={{ background: HEAT[s] }} />{TIRED[s]}</div><div className="text-xs text-ink-muted">{s ? `${readyText(tired, now)}, about ${Math.round(tired.loss)}% of its strength still missing` : 'Train it whenever you like'}</div></div>
-        <div className="rounded-2xl bg-surface-alt p-3"><div className="font-semibold tabular-nums">{g1(sets)} sets</div><div className="text-xs text-ink-muted">this week. {VOLUME[setShade(sets)].t}</div></div>
+        <div className="rounded-2xl bg-surface-alt p-3"><div className="font-semibold tabular-nums">{g1(sets)} sets</div><div className="text-xs text-ink-muted">this week. {VOLUME[setShade(sets)].t}{sets % 1 ? '. Sets where it only helps count as half' : ''}</div></div>
       </div>
       {since !== undefined && <><h3 className="eyebrow mt-4">How does it feel now?</h3>{since < 12 ? <p className="mt-1 text-sm text-ink-muted">You trained it in the last few hours. Ask yourself tomorrow, once the workout itself has worn off.</p> : <div className="mt-2"><Feels gym={gym} part={part} /></div>}</>}
       {perWeek.some(Boolean) ? <><h3 className="eyebrow mt-4">Sets each week</h3><Chart zero label={`Sets a week for ${PART_NAME[part]}`} dates={weeks} fmt={g1} height={150} series={[{ name: 'Week of, sets', kind: 'bars', color: 'var(--protein)', values: perWeek }]} /></>
