@@ -5,13 +5,15 @@ import type { Gym } from '../lib/gym';
 import { go, Sheet } from './kit';
 
 /** Bump this and change the list when there is something worth telling people about. Newcomers never see it. */
-const VERSION = 7;
+const VERSION = 8;
 const NEWS: [string, string, string?][] = [
-  ['See the muscles', 'Each exercise now shows the muscles it works on the body. Find it under Muscles, how to, history in a workout, or tap an exercise on Train.', '/train'],
-  ['What your sets do', 'Change reps, sets, effort and speed, and see whether that builds strength, size, power or endurance.'],
-  ['Pictures in the exercise list', 'Each exercise has a small picture of the muscles it works.'],
-  ['82 more exercises', 'Including single-leg hip thrusts, B-stance hip thrusts, Cossack squats, carries and more one-sided moves.'],
-  ['Progress photos are easier to find', 'They now sit at the top of Trends, with your latest photo.', '/progress'],
+  ['A tidier Today', 'Search, barcode and ideas now live under the + button. Meals show their biggest food, with the rest a tap away.'],
+  ['Tap your calories for more', 'See protein, carbs, fat, vitamins and minerals, and which foods they came from. The switch at the top flips between left and eaten.'],
+  ['Water from food counts', 'The water in what you eat and drink is added to your day. The goal is now for drinks and food together.'],
+  ['Clearer plan page', 'Your targets, what they come from, and an easy way to set your own macros.', '/plan'],
+  ['Activity changes your targets', 'Change it in Settings and your target updates straight away, until your logs know your real burn.', '/settings'],
+  ['Name any workout', 'Tap the name at the top of a workout to rename it. Empty workouts get a name from what you trained.'],
+  ['See what an exercise does while planning', 'Editing a workout shows what its sets build. Tap a muscle on Train for exercises that work it.', '/train'],
 ];
 export const markSeen = () => localStorage.setItem('news', String(VERSION));
 const DAY = 864e5, ago = (key: string) => (Date.now() - Number(localStorage.getItem(key) ?? 0)) / DAY;

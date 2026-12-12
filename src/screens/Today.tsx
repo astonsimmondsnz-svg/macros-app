@@ -1,4 +1,5 @@
 import { useLiveQuery } from 'dexie-react-hooks';
+import type React from 'react';
 import { useEffect, useState } from 'react';
 import { addDays, dateKey, niceDate } from '../lib/dates';
 import { nextRoutine, useGym } from '../lib/gym';
@@ -11,7 +12,7 @@ import { isTeen } from '../lib/plan';
 import MacroRings from '../ui/MacroRings';
 import Nudges from '../ui/Nudges';
 import WaterCard from '../ui/Water';
-import { linesOf, namesOf, newGroup, suggestName, toItems, type Line } from '../lib/meals';
+import { foodWater, linesOf, namesOf, newGroup, suggestName, toItems, type Line } from '../lib/meals';
 
 const EMOJI: Record<MealSlot, string> = { breakfast: '🥣', lunch: '🥗', dinner: '🍽️', snack: '🍎' };
 
@@ -31,6 +32,7 @@ export default function Today({ profile, q }: { profile: Profile; q: URLSearchPa
   const [weigh, setWeigh] = useState(false);
   const [save, setSave] = useState<{ slot: MealSlot; items: Entry[] } | null>(null);
   const [group, setGroup] = useState<Extract<Line, { kind: 'group' }> | null>(null);
+  const [open, setOpen] = useState<Set<MealSlot>>(new Set());
   useEffect(() => localStorage.setItem('left', left ? '1' : '0'), [left]);
   if (!a || !entries) return null;
 
@@ -63,13 +65,7 @@ export default function Today({ profile, q }: { profile: Profile; q: URLSearchPa
         </button>
       )}
       <Nudges show={date === today} gym={gym} teen={isTeen(profile)} />
-      <MacroRings totals={sum(entries)} goals={goals} left={left} onToggle={() => setLeft(!left)} />
-
-      <div className="mt-3 flex items-center gap-1 rounded-2xl border border-surface-border bg-surface pl-4 pr-1 shadow-sm">
-        <button onClick={() => go(`/add?d=${date}`)} className="flex min-h-12 flex-1 items-center gap-3 py-3 text-left text-ink-muted"><Icon d="M10.5 17a6.5 6.5 0 1 0 0-13 6.5 6.5 0 0 0 0 13ZM20 20l-4.7-4.7" />Search foods</button>
-        <button aria-label="Scan a barcode" onClick={() => go(`/scan?d=${date}`)} className="flex h-12 w-12 items-center justify-center text-brand-700"><Icon d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2M8 8.5v7M11 8.5v7M13.5 8.5v7M16 8.5v7" /></button>
-        <button aria-label="Log with a photo" onClick={() => go(`/photo?d=${date}`)} className="flex h-12 w-12 items-center justify-center text-brand-700"><Icon d="M4 8.5A1.5 1.5 0 0 1 5.5 7H8l1.5-2h5L16 7h2.5A1.5 1.5 0 0 1 20 8.5v9a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 17.5v-9ZM12 16a3.2 3.2 0 1 0 0-6.4 3.2 3.2 0 0 0 0 6.4Z" /></button>
-      </div>
+      <MacroRings totals={sum(entries)} goals={goals} left={left} onToggle={() => setLeft(!left)} onOpen={() => go(`/nutrients?d=${date}`)} low={short?.length ? short.slice(0, 2) : undefined} />
 
       <div className="mt-3 grid grid-cols-2 gap-3">
         <button onClick={() => setWeigh(true)} className="card !p-3 text-left">
@@ -82,13 +78,9 @@ export default function Today({ profile, q }: { profile: Profile; q: URLSearchPa
         </button>
       </div>
 
-      <WaterCard date={date} sex={profile.sex} trainedMin={trained.reduce((t, w) => t + ((w.end ?? w.start) - w.start) / 6e4, 0)} />
+      <WaterCard date={date} sex={profile.sex} food={foodWater(entries)} trainedMin={trained.reduce((t, w) => t + ((w.end ?? w.start) - w.start) / 6e4, 0)} />
 
       {date === today && gym?.active ? <LinkCard label="Workout in progress" name={gym.active.name} to="/workout" /> : trained.length ? <LinkCard label="Workout done" name={trained.map((w) => w.name).join(', ')} to={trained.length > 1 ? '/train' : `/workout?id=${trained[0].id}`} /> : up && <LinkCard label="Next workout" name={up.name} to="/train" />}
-
-      {(entries.length > 0 || short) && <LinkCard label={short?.length ? 'Vitamins and minerals: low this week' : 'Vitamins and minerals'} name={!short ? 'See what is in your food' : short.length ? short.slice(0, 2).join(', ') : 'Looking good this week'} to={`/nutrients?d=${date}`} />}
-
-      {date === today && entries.length > 0 && goals.kcal - sum(entries).kcal >= 150 && <LinkCard label="Not sure what to have?" name={`Ideas for your last ${n0(goals.kcal - sum(entries).kcal)} kcal`} to="/ideas" />}
 
       {day?.status === 'suspect' && date < today && (
         <div className="mt-3"><Note tone="warn">Only {n0(day.kcal)} kcal is logged. Was that everything?
@@ -108,7 +100,7 @@ export default function Today({ profile, q }: { profile: Profile; q: URLSearchPa
                 {items.length > 0 && <span className="text-sm tabular-nums text-ink-muted">{n0(t.kcal)}</span>}
                 <button aria-label={`Add to ${slot}`} onClick={() => add(slot)} className="h-11 w-11 text-2xl text-brand-700">+</button>
               </div>
-              {linesOf(items).map((l) => (l.kind === 'one' ? <Row key={l.e.id} e={l.e} onClick={() => setEdit(l.e)} /> : <GroupRow key={l.id} line={l} onEdit={setEdit} onMore={() => setGroup(l)} />))}
+              <Lines lines={linesOf(items)} open={open.has(slot)} onOpen={() => { const x = new Set(open); if (x.has(slot)) x.delete(slot); else x.add(slot); setOpen(x); }} show={(l) => (l.kind === 'one' ? <Row key={l.e.id} e={l.e} onClick={() => setEdit(l.e)} /> : <GroupRow key={l.id} line={l} onEdit={setEdit} onMore={() => setGroup(l)} />)} />
               {last.length > 0 && <button onClick={() => void copyTo(last, date)} className="flex min-h-11 w-full items-center gap-2 border-t border-surface-border px-4 py-2 text-left text-xs text-ink-muted active:bg-surface-alt"><Icon small d="M9 9h10v11H9zM5 15V4h10" /><span className="min-w-0 flex-1 truncate">Same as {date === today ? 'yesterday' : 'the day before'}: {namesOf(last)}</span><span className="tabular-nums">{n0(sum(last).kcal)}</span></button>}
             </section>
           );
@@ -130,7 +122,7 @@ export default function Today({ profile, q }: { profile: Profile; q: URLSearchPa
       {menu && (
         <Sheet title="Log food" onClose={() => setMenu(false)}>
           <div className="grid grid-cols-2 gap-3">
-            {([['📷', 'Photo', 'AI finds the foods', `/photo?d=${date}`], ['🔍', 'Search', '90,000 foods, works offline', `/add?d=${date}`], ['🎯', 'Barcode', 'Scan a packet', `/scan?d=${date}`], ['⭐', 'My meals', 'Meals and recipes you saved', `/add?d=${date}&tab=mine`], ['💬', 'Describe it', 'Type what you had, AI finds it', `/photo?d=${date}&say=1`], ['💡', 'Ideas', 'What fits what is left', `/ideas?d=${date}`]] as const).map(([i, t, d, h]) => (
+            {([['📷', 'Photo', 'AI finds the foods', `/photo?d=${date}`], ['🔍', 'Search', '90,000 foods, works offline', `/add?d=${date}`], ['🎯', 'Barcode', 'Scan a packet', `/scan?d=${date}`], ['⭐', 'My meals', 'Meals and recipes you saved', `/add?d=${date}&tab=mine`], ['💬', 'Describe it', 'Type what you had, AI finds it', `/photo?d=${date}&say=1`], ['💡', 'Ideas', goals.kcal - sum(entries).kcal >= 150 ? `For your last ${n0(goals.kcal - sum(entries).kcal)} kcal` : 'What fits what is left', `/ideas?d=${date}`]] as const).map(([i, t, d, h]) => (
               <button key={t} onClick={() => go(h)} className="flex flex-col items-start gap-1 rounded-2xl border border-surface-border p-3 text-left active:bg-surface-alt"><span className="text-2xl" aria-hidden>{i}</span><span className="font-medium">{t}</span><span className="text-xs text-ink-muted">{d}</span></button>
             ))}
           </div>
@@ -147,6 +139,22 @@ export default function Today({ profile, q }: { profile: Profile; q: URLSearchPa
   );
 }
 const Icon = ({ d, small }: { d: string; small?: boolean }) => <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.9} strokeLinecap="round" strokeLinejoin="round" className={small ? 'h-4 w-4 shrink-0' : 'h-6 w-6 shrink-0'} aria-hidden><path d={d} /></svg>;
+/** The biggest food in a meal first. The rest fold away under one line until you open them. */
+function Lines({ lines, open, onOpen, show }: { lines: Line[]; open: boolean; onOpen: () => void; show: (l: Line) => React.ReactNode }) {
+  if (lines.length < 2) return <>{lines.map(show)}</>;
+  const kcal = (l: Line) => sum(l.kind === 'one' ? [l.e] : l.items).kcal, top = lines.reduce((a, b) => (kcal(b) > kcal(a) ? b : a));
+  const rest = lines.filter((l) => l !== top), name = (l: Line) => (l.kind === 'one' ? l.e.name.split(',')[0] : l.name);
+  return (
+    <>
+      {open ? lines.map(show) : show(top)}
+      <button aria-expanded={open} onClick={onOpen} className="flex min-h-11 w-full items-center gap-2 border-t border-surface-border px-4 py-2 text-left text-xs text-ink-muted active:bg-surface-alt">
+        <svg viewBox="0 0 24 24" className={cx('h-4 w-4 shrink-0 transition-transform', open && 'rotate-180')} fill="none" stroke="currentColor" strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="m6 9 6 6 6-6" /></svg>
+        <span className="min-w-0 flex-1 truncate">{open ? 'Show less' : `${rest.length} more: ${rest.map(name).join(', ')}`}</span>
+        {!open && <span className="tabular-nums">{n0(rest.reduce((t, l) => t + kcal(l), 0))}</span>}
+      </button>
+    </>
+  );
+}
 const LinkCard = ({ label, name, to }: { label: string; name: string; to: string }) => (
   <button onClick={() => go(to)} className="card mt-3 flex w-full items-center !p-3 text-left"><span className="min-w-0 flex-1"><span className="block text-xs text-ink-muted">{label}</span><span className="block truncate font-semibold">{name}</span></span><span aria-hidden className="text-ink-muted">›</span></button>
 );

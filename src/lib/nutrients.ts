@@ -15,7 +15,7 @@ const n = (key: string, name: string, unit: Nutrient['unit'], group: Group, from
 export const NUTRIENTS: Nutrient[] = [
   n('fibre', 'Fibre', 'g', 'other', 'Wholegrain bread and cereal, beans, lentils, fruit, vegetables, nuts'),
   n('sugars', 'Sugars', 'g', 'other', 'Fruit, milk, sweets, soft drinks', 'This is all sugar, including the natural sugar in fruit and milk. There is no official daily target for it.'),
-  n('satfat', 'Saturated fat', 'g', 'limit', 'Butter, cheese, cream, fatty meat, coconut, pastries', 'The guide is to stay under a tenth of your calories.'),
+  n('satfat', 'Saturated fat', 'g', 'limit', 'Butter, cheese, cream, fatty meat, coconut, pastries', 'The guide is to stay under a tenth of your calories, so the limit grows with your calorie target.'),
   n('sodium', 'Sodium', 'mg', 'limit', 'Bread, processed meat, cheese, sauces, takeaways', 'Salt you add yourself only counts if you log it.'),
   n('potassium', 'Potassium', 'mg', 'mineral', 'Potatoes, bananas, beans, leafy greens, milk, fish'),
   n('calcium', 'Calcium', 'mg', 'mineral', 'Milk, cheese, yoghurt, fortified plant milk, tofu set with calcium, tinned fish with bones'),
@@ -76,7 +76,7 @@ export const DRI: Record<string, { male: Ages; female: Ages }> = {
   omega3: { male: same(250), female: same(250) },
 };
 const band = (age: number) => (age < 19 ? 0 : age <= 30 ? 1 : age <= 50 ? 2 : age <= 70 ? 3 : 4);
-/** The amount to reach, or to stay under for limits. Null when there isn't an official one. */
+/** The amount to reach, or to stay under for limits. Null when there isn't an official one. `kcal` is your calorie target. */
 export function targetFor(key: string, p: { sex: Sex; age: number }, kcal: number): number | null {
   if (key === 'satfat') return Math.round((kcal * 0.1) / 9);
   return DRI[key]?.[p.sex][band(p.age)] ?? null;

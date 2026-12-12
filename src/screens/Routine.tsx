@@ -5,6 +5,8 @@ import { isTeen } from '../lib/plan';
 import { minutesOf, noReps, schemeFor, type PlanItem } from '../lib/train';
 import ExercisePicker, { about } from '../ui/ExercisePicker';
 import { go, Header, Num, Sheet } from '../ui/kit';
+import BodyThumb, { ThumbShapes } from '../ui/BodyThumb';
+import { PlannedEffect } from '../ui/ExerciseMuscles';
 
 export default function RoutineScreen({ q, profile }: { q: URLSearchParams; profile: Profile }) {
   const gym = useGym(), id = Number(q.get('id')), teen = isTeen(profile);
@@ -22,11 +24,13 @@ export default function RoutineScreen({ q, profile }: { q: URLSearchParams; prof
   const low = teen && !(ex && noReps(ex)) ? 8 : 1;
   return (
     <>
+      <ThumbShapes sex={gym.sex} />
       <Header back title="Edit workout" right={<span className="text-sm text-ink-muted">about {minutesOf(r.items)} min</span>} />
       <label className="text-xs font-medium text-ink-muted">Name<input className="field mt-1 text-ink" defaultValue={r.name} onBlur={(e) => { const name = e.target.value.trim(); if (name) void save((x) => { x.name = name; }); else e.target.value = r.name; }} /></label>
       <div className="mt-4 overflow-hidden rounded-3xl border border-surface-border bg-surface shadow-sm">
         {r.items.map((i, n) => { const e = gym.by.get(i.ex); return (
-          <button key={n} onClick={() => setEdit(n)} className="flex w-full items-center gap-3 border-b border-surface-border px-4 py-3 text-left active:bg-surface-alt">
+          <button key={n} onClick={() => setEdit(n)} className="flex w-full items-center gap-3 border-b border-surface-border px-3 py-2.5 text-left active:bg-surface-alt">
+            {e && <BodyThumb sex={gym.sex} e={e} className="h-11 w-11 shrink-0" />}
             <span className="min-w-0 flex-1"><span className="block truncate font-medium">{e?.name ?? 'Removed exercise'}</span><span className="block text-xs text-ink-muted">{e && about(e)}</span></span>
             <span className="text-sm tabular-nums text-ink-muted">{i.sets} × {i.min}–{i.max}{e?.timed && ' s'}</span>
           </button>); })}
@@ -48,7 +52,9 @@ export default function RoutineScreen({ q, profile }: { q: URLSearchParams; prof
             {!(ex && noReps(ex)) && <label className="text-xs font-medium text-ink-muted">Stop with this many left<select className="field mt-1 text-ink" value={teen ? Math.max(2, item.rir) : item.rir} onChange={(e) => set({ rir: Number(e.target.value) })}>{(teen ? [2, 3, 4] : [0, 1, 2, 3, 4]).map((n) => <option key={n} value={n}>{n === 0 ? '0, all out' : `${n} rep${n > 1 ? 's' : ''}`}</option>)}</select></label>}
             <label className="text-xs font-medium text-ink-muted">Rest<select className="field mt-1 text-ink" value={item.rest} onChange={(e) => set({ rest: Number(e.target.value) })}>{[...new Set([30, 45, 60, 75, 90, 120, 150, 180, 240, 300, item.rest])].sort((a, b) => a - b).map((n) => <option key={n} value={n}>{Math.floor(n / 60)}:{String(n % 60).padStart(2, '0')}</option>)}</select></label>
           </div>
-          <div className="mt-4 grid grid-cols-2 gap-2">
+          {ex && !ex.timed && !noReps(ex) && <PlannedEffect e={ex} sets={item.sets} min={item.min} max={Math.max(item.min, item.max)} rir={item.rir} teen={teen} />}
+          {ex && <button className="btn2 mt-3 w-full" onClick={() => go(`/exercise?id=${encodeURIComponent(ex.id)}`)}>Muscles, how to, and other ways to do it</button>}
+          <div className="mt-3 grid grid-cols-2 gap-2">
             <button className="btn2" disabled={edit === 0} onClick={() => move(-1)}>Move up</button><button className="btn2" disabled={edit === r.items.length - 1} onClick={() => move(1)}>Move down</button>
             <button className="btn2" onClick={() => setPick(edit!)}>Swap</button><button className="btn2 text-bad" onClick={() => { const i = edit!; setEdit(null); void save((x) => { x.items.splice(i, 1); }); }}>Remove</button>
           </div>

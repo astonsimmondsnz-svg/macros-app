@@ -119,3 +119,23 @@ export function sinceWork(g: Gym, now = Date.now()): Map<Part, number> {
   for (const w of g.active ? [...g.done, g.active] : g.done) if (now - w.start < 10 * 864e5) for (const i of workIn(g, [w])) for (const s of i.sets) if (s.done) for (const p of Object.keys(partsOf(i.e)) as Part[]) { const h = (now - (s.at ?? i.at)) / 3600000; out.set(p, Math.min(out.get(p) ?? Infinity, h)); }
   return out;
 }
+
+/** A name for a workout from what it worked, like "Leg day", "Push" or "Legs and arms". Counts done sets, or planned ones before any are done. */
+export function workoutName(g: Gym, w: Workout): string {
+  const count: Record<string, number> = {}, group = (m: string) => (['quads', 'hamstrings', 'glutes', 'calves'].includes(m) ? 'legs' : ['biceps', 'triceps', 'forearms'].includes(m) ? 'arms' : m);
+  const any = w.items.some((i) => i.sets.some((x) => x.done));
+  for (const i of w.items) { const e = g.by.get(i.ex), n = i.sets.filter((x) => x.done || !any).length; if (!e || !n) continue; for (const m of e.main) count[m] = (count[m] ?? 0) + n / e.main.length; }
+  const all = Object.values(count).reduce((a, b) => a + b, 0);
+  if (!all) return 'Workout';
+  const share = (...ms: string[]) => ms.reduce((t, m) => t + (count[m] ?? 0), 0) / all;
+  if (share('quads', 'hamstrings', 'glutes', 'calves') >= 0.75) return 'Leg day';
+  if (share('chest', 'shoulders', 'triceps') >= 0.75) return 'Push';
+  if (share('back', 'biceps', 'forearms') >= 0.75) return 'Pull';
+  const groups = new Map<string, number>();
+  for (const [m, v] of Object.entries(count)) groups.set(group(m), (groups.get(group(m)) ?? 0) + v / all);
+  const big = [...groups].filter(([, v]) => v >= 0.25).sort((a, b) => b[1] - a[1]).map(([k]) => k);
+  const name = (k: string) => ({ legs: 'Legs', arms: 'Arms', chest: 'Chest', back: 'Back', shoulders: 'Shoulders', core: 'Core' })[k] ?? k;
+  if (big.length === 1 && groups.get(big[0])! >= 0.6) return name(big[0]);
+  if (big.length === 2) return `${name(big[0])} and ${name(big[1]).toLowerCase()}`;
+  return share('quads', 'hamstrings', 'glutes', 'calves') < 0.15 ? 'Upper body' : 'Full body';
+}

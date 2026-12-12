@@ -1,9 +1,8 @@
 import { useEffect, useState } from 'react';
-import { db, saveBackup, saveBody, saveProfile, type Profile } from '../lib/db';
+import { analyse, db, saveBackup, saveBody, saveProfile, type Profile } from '../lib/db';
 import { dateKey, niceDate } from '../lib/dates';
-import { ActivityForm, BodyForm, bodyOk, type Draft } from '../ui/BodyForm';
+import { ACT, ActivityForm, BodyForm, bodyOk, TRAIN, type Draft } from '../ui/BodyForm';
 import { FAMILY } from '../lib/edition';
-import { isTeen } from '../lib/plan';
 import KeyForm from '../ui/KeyForm';
 import { install, installReady, onInstall } from '../lib/install';
 import { setWater, useWaterSettings } from '../ui/Water';
@@ -21,7 +20,7 @@ export default function SettingsScreen({ profile }: { profile: Profile }) {
     <>
       <Header title="Settings" />
       <div className="space-y-4">
-        <button className="card flex w-full items-center text-left" onClick={() => setB({ ...profile })}><div className="flex-1"><div className="eyebrow">About you</div><div className="font-medium">{profile.age} years · {profile.heightCm} cm{profile.bodyFat ? ` · ${profile.bodyFat}% body fat` : ''}</div></div><span className="text-sm text-brand-700">Change</span></button>
+        <button className="card flex w-full items-center text-left" onClick={() => void analyse(profile).then((a) => setB({ ...profile, weightKg: Math.round((a.now?.trendKg ?? profile.startKg) * 10) / 10 }))}><div className="flex-1"><div className="eyebrow">About you</div><div className="font-medium">{profile.age} years · {profile.heightCm} cm{profile.bodyFat ? ` · ${profile.bodyFat}% body fat` : ''}</div><div className="text-sm text-ink-muted">{ACT[profile.activity]} · {TRAIN[profile.training]}</div></div><span className="text-sm text-brand-700">Change</span></button>
         {profile.aiKey ? <div className="card flex items-center gap-2"><div className="flex-1"><div className="eyebrow">Photo logging</div><div className="font-medium">On</div></div><button className="btn2 !py-2" onClick={() => saveProfile({ ...profile, aiKey: undefined })}>Remove key</button></div> : <KeyForm profile={profile} />}
         {canAdd && <section className="card"><h2 className="eyebrow">Add to your phone</h2><p className="mt-1 mb-3 text-sm text-ink-muted">Put Macros on your home screen so it opens like any other app, with or without internet.</p><button className="btn w-full" onClick={() => void install()}>Add to home screen</button></section>}
         <section className="card"><h2 className="eyebrow mb-2">Appearance</h2><Tabs<Theme> label="Appearance" value={look} onChange={(t) => { setTheme(t); setLook(t); }} options={[{ v: 'auto', t: 'Auto' }, { v: 'light', t: 'Light' }, { v: 'dark', t: 'Dark' }]} /><p className="mt-2 text-xs text-ink-muted">Auto follows your phone.</p></section>
@@ -35,7 +34,7 @@ export default function SettingsScreen({ profile }: { profile: Profile }) {
           <p className="mt-2">What leaves your phone: barcodes that aren't in the built-in list go to Open Food Facts. Meal and label photos go to {FAMILY ? 'Anthropic, which makes Claude,' : 'Google or Anthropic, whichever key you added,'} if you turned that on. Tapping an exercise video opens a YouTube search. Nothing else.</p></section>
         <button className="w-full min-h-11 text-sm text-bad" onClick={wipe}>Delete everything</button>
       </div>
-      {b && <Sheet title="About you" onClose={() => setB(null)} action={<button className="btn w-full" disabled={!bodyOk(b)} onClick={async () => { await saveBody({ ...profile, ...(b as Profile) }); setB(null); toast(isTeen(b) ? 'Saved. Your plan is updated.' : 'Saved. Used from your next plan update.'); }}>Save</button>}><BodyForm b={b} onChange={setB} weight={false} /><div className="mt-5"><ActivityForm b={b} onChange={setB} /></div></Sheet>}
+      {b && <Sheet title="About you" onClose={() => setB(null)} action={<button className="btn w-full" disabled={!bodyOk(b)} onClick={async () => { const said = await saveBody({ ...profile, ...(b as Profile) }); setB(null); toast(said); }}>Save</button>}><BodyForm b={b} onChange={setB} weight={false} /><div className="mt-5"><ActivityForm b={b} onChange={setB} /></div><p className="mt-4 text-xs text-ink-muted">Activity only sets the app's first guess of what you burn. Once you've logged food and weighed in for a few weeks, the app works out your real burn from those, which is far more accurate than any activity setting.</p></Sheet>}
     </>
   );
 }

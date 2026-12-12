@@ -42,6 +42,23 @@ export const toItems = (list: Entry[]): Item[] => list.map(({ id, date, slot, ts
  * How much to drink a day. Europe's food safety body (EFSA 2010) puts total water at 2.5 L for men and 2.0 L for women,
  * and about 80% of it usually comes from drinks, the rest from food. Training adds roughly half a litre an hour.
  */
+/**
+ * Total water for the day, from drinks and food together: Europe's food safety authority suggests 2.5 litres for men and
+ * 2.0 for women (EFSA 2010), plus about half a litre for each hour of training.
+ */
 export function waterGoal(sex: Sex, trainedMin = 0) {
-  return (sex === 'male' ? 2000 : 1600) + Math.round((trainedMin / 60) * 500 / 50) * 50;
+  return (sex === 'male' ? 2500 : 2000) + Math.round((trainedMin / 60) * 500 / 50) * 50;
 }
+/**
+ * About how much water is in a food: what's left of 100 g after protein, carbs, fat and about 1 g of minerals. That is
+ * how food tables work out carbs in the first place, so it lands within a gram or two for most foods. Skipped where it
+ * would be badly wrong: quick entries (no real weight), salty things like stock powder, and alcohol, whose calories
+ * aren't in protein, carbs or fat.
+ */
+export function waterIn(e: { grams: number; source?: string; per100: { kcal: number; protein: number; carbs: number; fat: number }; micro?: (number | null)[] | null }) {
+  if (e.source === 'quick') return 0;
+  const p = e.per100, sodium = e.micro?.[3] ?? 0;
+  if (sodium > 3000 || p.kcal > 4 * p.protein + 4 * p.carbs + 9 * p.fat + 40) return 0;
+  return (Math.max(0, 99 - p.protein - p.carbs - p.fat) * e.grams) / 100;
+}
+export const foodWater = (list: Parameters<typeof waterIn>[0][]) => Math.round(list.reduce((t, e) => t + waterIn(e), 0));

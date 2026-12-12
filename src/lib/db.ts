@@ -163,14 +163,21 @@ export async function analyse(profile: Profile, today = dateKey()): Promise<Anal
   return { days, estimates, now: estimates.at(-1) ?? null, plans: plans.sort((a, b) => a.from.localeCompare(b.from)), weights: weights.sort((a, b) => a.date.localeCompare(b.date)) };
 }
 
-/** Saves changed body details. Under-18s move to a suitable plan straight away, and a Google key is removed. */
-export async function saveBody(profile: Profile) {
-  if (!isTeen(profile)) return void (await saveProfile(profile));
-  const p = { ...profile, goal: fitGoal(profile, profile.goal), program: fitProgram(profile, profile.program), aiKey: profile.aiKey && keyAllowed(profile.aiKey, true) ? profile.aiKey : undefined };
+/**
+ * Saves changed body details and says what changed. The starting guess of your burn is worked out again. Until your
+ * logs have pinned down your real burn, your targets move with it straight away. After that, your logs count for
+ * far more than any activity setting. Under-18s also move to a suitable plan, and a Google key is removed.
+ */
+export async function saveBody(profile: Profile): Promise<string> {
+  const before = await analyse(profile), kg = before.now?.trendKg ?? profile.startKg;
+  const teen = isTeen(profile), p: Profile = { ...profile, startBurn: Math.round(startingBurn({ ...profile, weightKg: kg })), ...(teen ? { goal: fitGoal(profile, profile.goal), program: fitProgram(profile, profile.program), aiKey: profile.aiKey && keyAllowed(profile.aiKey, true) ? profile.aiKey : undefined } : {}) };
   await saveProfile(p);
-  const a = await analyse(p);
-  const burn = Math.max(planFor(a.plans, dateKey())?.burn ?? 0, p.startBurn);
-  await writePlan(p, burn, a.now?.trendKg ?? p.startKg, 'edit');
+  const a = await analyse(p), known = !!a.now && a.now.tdeeSd <= 220;
+  if (p.program.mode === 'manual') return 'Saved. You set your own targets, so they stay as they are.';
+  if (known && !teen) return `Saved. Your logs now show you burn about ${Math.round(a.now!.tdee).toLocaleString()} kcal, so that's used rather than the activity guess.`;
+  const burn = teen ? Math.max(planFor(a.plans, dateKey())?.burn ?? 0, p.startBurn) : p.startBurn;
+  const row = await writePlan(p, burn, kg, 'edit');
+  return `Saved. Your target is now ${Math.round(row.avgKcal).toLocaleString()} kcal a day.`;
 }
 
 /** Writes a new plan starting on `from`. Check-ins are smoothed; your own edits apply straight away. */

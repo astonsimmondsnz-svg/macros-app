@@ -55,11 +55,11 @@ export function useRoute(): [string, URLSearchParams] {
   return [path, new URLSearchParams(q)];
 }
 
-export function Header({ title, back, right }: { title: string; back?: boolean; right?: ReactNode }) {
+export function Header({ title, back, right }: { title: ReactNode; back?: boolean; right?: ReactNode }) {
   return (
     <header className="flex items-center gap-2 pt-3 pb-3 min-h-14">
       {back && <button aria-label="Back" onClick={() => (history.length > 1 ? history.back() : go('/', true))} className="-ml-2 h-11 w-11 text-xl text-ink-muted">←</button>}
-      <h1 className={cx('flex-1 font-semibold text-ink', back ? 'text-lg' : 'text-2xl px-1')}>{title}</h1>
+      <h1 className={cx('min-w-0 flex-1 font-semibold text-ink', back ? 'text-lg' : 'text-2xl px-1')}>{title}</h1>
       {right}
     </header>
   );
@@ -198,7 +198,7 @@ export function Meter({ share, kind = 'reach', unsure, className }: { share: num
   const ramp = kind === 'reach' && share >= 1 ? COLORS.kcal.fill : kind === 'reach' ? 'linear-gradient(90deg, var(--low), var(--mid) 60%, var(--full) 95%)' : share > 1 ? 'var(--over)' : 'linear-gradient(90deg, var(--full) 55%, var(--mid) 80%, var(--low))';
   return (
     <span className={cx('block h-3 overflow-hidden rounded-full bg-surface-track', className)} aria-hidden>
-      {w > 0 && <span className={cx('grow block h-full rounded-full', unsure && 'stripes')} style={{ width: `${Math.max(4, w * 100)}%`, ...(unsure ? {} : { background: ramp, backgroundSize: `${100 / Math.max(0.04, w)}% 100%` }) }} />}
+      {w > 0 && <span className={cx('grow block h-full rounded-full', unsure && 'opacity-70')} style={{ width: `${Math.max(4, w * 100)}%`, background: ramp, backgroundSize: `${100 / Math.max(0.04, w)}% 100%` }} />}
     </span>
   );
 }

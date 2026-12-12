@@ -1,25 +1,34 @@
 import { useId } from 'react';
 import type { Macros } from '../lib/plan';
-import { COLORS, g1, n0 } from './kit';
+import { COLORS, cx, g1, n0 } from './kit';
 
-export default function MacroRings({ totals, goals, left, onToggle }: { totals: Macros; goals: Macros; left: boolean; onToggle: () => void }) {
+/** Calories and macros for the day. Tap it for everything you ate, down to vitamins, and where it came from. */
+export default function MacroRings({ totals, goals, left, onToggle, onOpen, low }: { totals: Macros; goals: Macros; left: boolean; onToggle: () => void; onOpen?: () => void; low?: string[] }) {
   const diff = goals.kcal - totals.kcal;
   return (
-    <button onClick={onToggle} aria-label="Switch between eaten and left" className="w-full rounded-3xl border border-surface-border p-5 text-left shadow-sm" style={{ background: 'var(--hero)' }}>
-      <div className="mb-4 flex items-center justify-between">
-        <div>
-          <div className="eyebrow">{left ? (diff >= 0 ? 'Calories left' : 'Calories over target') : 'Calories eaten'}</div>
-          <div className="text-5xl font-semibold tabular-nums tracking-tight text-ink">{n0(left ? Math.abs(diff) : totals.kcal)}</div>
-          <div className="mt-1 text-sm tabular-nums text-ink-muted">{left ? `${n0(totals.kcal)} eaten of ${n0(goals.kcal)}` : `of ${n0(goals.kcal)} kcal`}</div>
+    <section className="rounded-3xl border border-surface-border shadow-sm" style={{ background: 'var(--hero)' }}>
+      <div className="flex items-center justify-between px-5 pt-4">
+        <div className="eyebrow">{left ? (diff >= 0 ? 'Calories left' : 'Calories over target') : 'Calories eaten'}</div>
+        <div role="group" aria-label="Show calories" className="flex rounded-full bg-surface-sunk p-0.5 text-xs font-medium">
+          {([[true, 'Left'], [false, 'Eaten']] as const).map(([v, t]) => <button key={t} aria-pressed={left === v} onClick={() => left !== v && onToggle()} className={cx('min-h-9 rounded-full px-3', left === v ? 'bg-surface text-ink shadow-sm' : 'text-ink-muted')}>{t}</button>)}
         </div>
-        <Ring value={totals.kcal} goal={goals.kcal} />
       </div>
-      <div className="grid grid-cols-3 gap-4">
-        <Bar label="Protein" k="protein" v={totals.protein} g={goals.protein} left={left} />
-        <Bar label="Carbs" k="carbs" v={totals.carbs} g={goals.carbs} left={left} />
-        <Bar label="Fat" k="fat" v={totals.fat} g={goals.fat} left={left} />
-      </div>
-    </button>
+      <button onClick={onOpen} aria-label="See all your nutrition for this day" className="block w-full px-5 pb-5 pt-1 text-left">
+        <div className="mb-4 flex items-center justify-between">
+          <div>
+            <div className="text-5xl font-semibold tabular-nums tracking-tight text-ink">{n0(left ? Math.abs(diff) : totals.kcal)}</div>
+            <div className="mt-1 text-sm tabular-nums text-ink-muted">{left ? `${n0(totals.kcal)} eaten of ${n0(goals.kcal)}` : `of ${n0(goals.kcal)} kcal`}</div>
+          </div>
+          <Ring value={totals.kcal} goal={goals.kcal} />
+        </div>
+        <div className="grid grid-cols-3 gap-4">
+          <Bar label="Protein" k="protein" v={totals.protein} g={goals.protein} left={left} />
+          <Bar label="Carbs" k="carbs" v={totals.carbs} g={goals.carbs} left={left} />
+          <Bar label="Fat" k="fat" v={totals.fat} g={goals.fat} left={left} />
+        </div>
+        {onOpen && <div className="mt-4 flex items-center gap-2 border-t border-surface-border pt-3 text-sm"><span className="min-w-0 flex-1 truncate text-ink-muted">{low?.length ? <>Low this week: <span className="font-medium text-warn">{low.join(', ')}</span></> : 'Vitamins, minerals and more'}</span><span aria-hidden className="text-ink-muted">›</span></div>}
+      </button>
+    </section>
   );
 }
 function Ring({ value, goal }: { value: number; goal: number }) {

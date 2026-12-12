@@ -67,6 +67,8 @@ await page.getByText(/Weet-?Bix/i).first().click(); await addIt();
 await btn('Done').click();
 await page.getByText('Banana, raw').waitFor();
 await shot('08-today');
+const folded = page.getByRole('button', { name: /^\d+ more:/ }); check('a meal shows its biggest food, the rest folded', (await folded.count()) >= 1 && (await page.getByRole('button', { name: /Banana, raw|Egg, whole|Weet-?Bix/i }).count()) < 3);
+while (await folded.count()) { await folded.first().click(); }
 check('three foods logged', (await page.getByRole('button', { name: /Banana, raw|Egg, whole|Weet-?Bix/i }).count()) === 3);
 await btn('Save as meal').click(); await page.getByRole('dialog').getByLabel('Name').fill('Big breakfast'); await btn(/^Save 3 foods as one meal/).click(); await page.waitForTimeout(400);
 check('saved foods show as one line', (await btn(/^Big breakfast/).count()) === 1 && (await page.getByRole('button', { name: /Banana, raw/ }).count()) === 0);
@@ -221,8 +223,11 @@ await np.evaluate(async () => {
     for (let n = 0; n <= 7; n++) { const d = new Date(Date.now() - n * 864e5); meal.forEach(([source, f, grams], i) => tx.objectStore('entries').add({ date: d.toLocaleDateString('en-CA'), slot: ['breakfast', 'lunch', 'dinner'][i % 3], ts: +d + i, foodId: f[0], name: f[1], grams, source, per100: { kcal: f[3], protein: f[4], carbs: f[5], fat: f[6], fibre: f[7] } })); }
     tx.oncomplete = () => { o.result.close(); res(); }; }; });
 });
-await np.reload(); await np.getByText(/low this week/).waitFor(); await np.screenshot({ path: `${out}/40-today-nutrients.png` });
-await np.getByText(/low this week/).click(); await np.getByText('Average of 7 logged days').waitFor(); await np.screenshot({ path: `${out}/41-nutrients.png`, fullPage: true });
+await np.reload(); await np.getByText(/Low this week/).waitFor(); await np.screenshot({ path: `${out}/40-today-nutrients.png` });
+await np.getByRole('button', { name: 'See all your nutrition for this day' }).click(); await np.getByRole('region', { name: 'Calories and macros' }).waitFor();
+await np.getByRole('region', { name: 'Calories and macros' }).getByRole('button', { name: /^Protein/ }).click(); await np.getByRole('heading', { name: 'Where it came from' }).waitFor();
+check('protein shows which foods it came from', /Chicken breast/.test(await np.getByRole('dialog').innerText())); await np.screenshot({ path: `${out}/40b-protein.png` }); await np.keyboard.press('Escape'); await np.getByRole('dialog').waitFor({ state: 'detached' });
+await np.getByRole('tab', { name: '7 days' }).or(np.getByRole('radio', { name: '7 days' })).or(np.getByRole('button', { name: '7 days' })).first().click(); await np.getByText('Average of 7 logged days').waitFor(); await np.screenshot({ path: `${out}/41-nutrients.png`, fullPage: true });
 const nt = await np.locator('main').innerText();
 check('old food gets its vitamins filled in', /Calcium\s+[\d,]{3,}/.test(nt) && !/\nno data/.test(nt), nt.match(/Calcium[^\n]*\n?[^\n]*/)?.[0].replace(/\s+/g, ' '));
 await np.getByRole('region', { name: 'Minerals' }).getByRole('button', { name: /^Iron/ }).click(); await np.getByText('Where yours came from').waitFor(); await np.screenshot({ path: `${out}/42-iron.png` });

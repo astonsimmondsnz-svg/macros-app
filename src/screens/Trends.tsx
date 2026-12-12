@@ -37,7 +37,6 @@ export default function Trends({ profile }: { profile: Profile }) {
   return (
     <>
       <Header title="Trends" right={<div className="w-44"><Tabs label="Range" value={range} onChange={setRange} options={[{ v: 14, t: '2w' }, { v: 30, t: '1m' }, { v: 90, t: '3m' }]} /></div>} />
-      {!isTeen(profile) && <BodyLinks />}
       <Week a={a} profile={profile} />
       <section className="card mt-4">
         <div className="flex items-baseline justify-between"><h2 className="eyebrow">Calories you burn</h2><span className="rounded-full bg-brand-50 px-2 py-0.5 text-xs font-medium text-brand-700">{conf}</span></div>
@@ -52,6 +51,7 @@ export default function Trends({ profile }: { profile: Profile }) {
         <p className="mt-1 text-xs text-ink-muted">Dots are weigh-ins. The line ignores day-to-day water swings.</p>
         {goalLine && <div className="mt-3 rounded-2xl bg-brand-50 p-3 text-sm text-good">{goalLine}</div>}
       </section>
+      {!isTeen(profile) && <BodyCard />}
       <section className="card mt-4">
         <h2 className="eyebrow">Calories eaten</h2>
         <div className="text-3xl font-semibold tabular-nums">{avg === null ? '–' : n0(avg)} <span className="text-base font-normal text-ink-muted">a day on average</span></div>
@@ -63,7 +63,7 @@ export default function Trends({ profile }: { profile: Profile }) {
     </>
   );
 }
-/** This week next to last week, with a calendar of what you logged. */
+/** This week next to last week. */
 function Week({ a, profile }: { a: Analysis; profile: Profile }) {
   const gym = useGym(), [back, setBack] = useState(0), today = dateKey();
   if (!gym) return null;
@@ -73,10 +73,9 @@ function Week({ a, profile }: { a: Analysis; profile: Profile }) {
     return { logged: full.length, kcal: full.length ? full.reduce((s, x) => s + x.d.kcal, 0) / full.length : null, target: full.length ? full.reduce((s, x) => s + (x.t?.kcal ?? 0), 0) / full.length : null, protein: full.filter((x) => x.t && x.d.totals.protein >= x.t.protein * 0.9).length, kg: w0 && w1 && start >= profile.startDate ? w1 - w0 : null, workouts: done.length, sets: done.reduce((s, w) => s + setsIn(w), 0) };
   };
   const now = sumUp(from), was = sumUp(addDays(from, -7));
-  const first = addDays(weekStart(), -28), gymDays = new Set(gym.done.map((w) => w.date));
   const cells: [string, string, string][] = [
     ['Calories a day', now.kcal === null ? '–' : n0(now.kcal), now.target ? `target ${n0(now.target)}` : was.kcal ? `last week ${n0(was.kcal)}` : ''],
-    ['Protein reached', now.logged ? `${now.protein} of ${now.logged}` : '–', 'days'],
+    ['Protein reached', now.logged ? `${now.protein} of ${now.logged}` : '–', now.logged ? 'fully logged days' : 'no full days yet'],
     ['Weight trend', now.kg === null ? '–' : `${signed(now.kg)} kg`, was.kg === null ? '' : `week before ${signed(was.kg)}`],
     ['Workouts', String(now.workouts), now.sets ? `${now.sets} sets` : `week before ${was.workouts}`],
   ];
@@ -84,32 +83,30 @@ function Week({ a, profile }: { a: Analysis; profile: Profile }) {
     <section className="card" aria-label="Your week">
       <div className="flex items-center"><h2 className="eyebrow flex-1">{back === 0 ? 'This week' : back === 1 ? 'Last week' : `Week of ${niceDate(from).replace(/^\w+,? (?=\d)/, '')}`}</h2><button aria-label="Week before" className="h-11 w-11 text-2xl text-ink-muted" onClick={() => setBack(back + 1)}>‹</button><button aria-label="Week after" disabled={!back} className="h-11 w-11 text-2xl text-ink-muted disabled:opacity-20" onClick={() => setBack(back - 1)}>›</button></div>
       <div className="grid grid-cols-2 gap-2">{cells.map(([t, v, d]) => <div key={t} className="rounded-2xl bg-surface-sunk p-3"><div className="text-xs text-ink-muted">{t}</div><div className="text-xl font-semibold tabular-nums">{v}</div><div className="min-h-4 text-xs tabular-nums text-ink-muted">{d}</div></div>)}</div>
-      <h3 className="eyebrow mt-4 mb-2">Last five weeks</h3>
-      <div className="grid grid-cols-7 gap-1.5 text-center text-xs">
-        {['M', 'T', 'W', 'T', 'F', 'S', 'S'].map((d, i) => <span key={i} className="text-ink-muted" aria-hidden>{d}</span>)}
-        {Array.from({ length: 35 }, (_, i) => addDays(first, i)).map((d) => { const s = a.days.get(d)?.status, full = s === 'complete' || s === 'fasted', part = !!s && s !== 'empty' && !full, gymmed = gymDays.has(d); return (
-          <button key={d} disabled={d > today} onClick={() => go(d === today ? '/' : `/?d=${d}`)} aria-label={`${niceDate(d)}: ${full ? 'food logged' : part ? 'partly logged' : 'no food logged'}${gymmed ? ', worked out' : ''}`} className={cx('relative flex aspect-square items-center justify-center rounded-xl tabular-nums disabled:opacity-25', full ? 'bg-brand-600 font-semibold text-white' : part ? 'border-2 border-brand-600 text-ink' : 'bg-surface-sunk text-ink-muted', d >= from && d < addDays(from, 7) && 'ring-2 ring-ink/40 ring-offset-1 ring-offset-surface')}>{Number(d.slice(8))}{gymmed && <span aria-hidden className={cx('absolute bottom-1 h-1.5 w-1.5 rounded-full', full ? 'bg-white' : 'bg-ink')} />}</button>); })}
-      </div>
-      <p className="mt-2 text-xs text-ink-muted">Filled means a full day of food, an outline is part of one, and a dot is a workout. Tap a day to open it.</p>
     </section>
   );
 }
-/** Progress photos and measurements, at the top so they're easy to find. Shows your latest photo if you have one. */
-function BodyLinks() {
-  const pic = useLiveQuery(() => db.bodyPics.orderBy('date').last(), []), m = useLiveQuery(() => db.measures.orderBy('date').last(), []);
-  const [url, setUrl] = useState('');
+/** Progress photos and measurements, next to your weight: your latest photo and how your waist has moved. */
+function BodyCard() {
+  const pics = useLiveQuery(() => db.bodyPics.orderBy('date').toArray(), []), ms = useLiveQuery(() => db.measures.orderBy('date').toArray(), []);
+  const pic = pics?.at(-1), [url, setUrl] = useState('');
   useEffect(() => { if (!pic) return setUrl(''); const u = URL.createObjectURL(pic.thumb); setUrl(u); return () => URL.revokeObjectURL(u); }, [pic]);
+  const waists = (ms ?? []).filter((m) => m.waist), w1 = waists.at(-1), w0 = waists[0];
   const since = (d: string) => niceDate(d).replace(/^\w+,? (?=\d)/, '');
   return (
-    <div className="mb-4 grid grid-cols-2 gap-2">
-      <button onClick={() => go('/progress')} className="card flex !p-3 items-center gap-3 text-left active:bg-surface-alt">
-        {url ? <img src={url} alt="" className="h-12 w-12 shrink-0 rounded-xl object-cover" /> : <span aria-hidden className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-brand-50 text-2xl">📷</span>}
-        <span className="min-w-0"><span className="block font-medium leading-tight">Progress photos</span><span className="block text-xs text-ink-muted">{pic ? `Last ${since(pic.date)}` : 'Take your first'}</span></span>
-      </button>
-      <button onClick={() => go('/measure')} className="card flex !p-3 items-center gap-3 text-left active:bg-surface-alt">
-        <span aria-hidden className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-brand-50 text-2xl">📏</span>
-        <span className="min-w-0"><span className="block font-medium leading-tight">Measure&shy;ments</span><span className="block text-xs text-ink-muted">{m ? `Last ${since(m.date)}` : 'Waist, hips and more'}</span></span>
-      </button>
-    </div>
+    <section className="card mt-4" aria-label="Photos and measurements">
+      <h2 className="eyebrow">Photos and measurements</h2>
+      <p className="mt-1 text-sm text-ink-muted">The scale can't tell fat from muscle. Photos and a tape measure can.</p>
+      <div className="mt-3 grid grid-cols-2 gap-2">
+        <button onClick={() => go('/progress')} className="overflow-hidden rounded-2xl bg-surface-sunk text-left active:opacity-80">
+          {url ? <img src={url} alt="Your latest progress photo" className="aspect-[4/3] w-full object-cover" /> : <span aria-hidden className="flex aspect-[4/3] w-full items-center justify-center text-ink-muted"><svg viewBox="0 0 24 24" className="h-9 w-9" fill="none" stroke="currentColor" strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round"><path d="M4 8.5A1.5 1.5 0 0 1 5.5 7H8l1.5-2h5L16 7h2.5A1.5 1.5 0 0 1 20 8.5v9a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 17.5v-9ZM12 16a3.2 3.2 0 1 0 0-6.4 3.2 3.2 0 0 0 0 6.4Z" /></svg></span>}
+          <span className="block p-2.5"><span className="block font-medium leading-tight">Progress photos</span><span className="block text-xs text-ink-muted">{pic ? `${pics!.length} so far, last ${since(pic.date)}` : 'Take your first'}</span></span>
+        </button>
+        <button onClick={() => go('/measure')} className="flex flex-col overflow-hidden rounded-2xl bg-surface-sunk text-left active:opacity-80">
+          <span className="flex aspect-[4/3] w-full flex-col items-center justify-center">{w1 ? <><span className="text-3xl font-semibold tabular-nums">{w1.waist}<span className="text-base font-normal"> cm</span></span><span className="text-xs text-ink-muted">waist{w0 && w0 !== w1 ? `, ${signed(w1.waist! - w0.waist!, 1)} since ${since(w0.date)}` : ''}</span></> : <svg aria-hidden viewBox="0 0 24 24" className="h-9 w-9 text-ink-muted" fill="none" stroke="currentColor" strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round"><path d="M3 8h18v8H3zM7 8v3M11 8v4M15 8v3M19 8v4" /></svg>}</span>
+          <span className="block p-2.5"><span className="block font-medium leading-tight">Measurements</span><span className="block text-xs text-ink-muted">{ms?.length ? `Last ${since(ms.at(-1)!.date)}` : 'Waist, hips and more'}</span></span>
+        </button>
+      </div>
+    </section>
   );
 }

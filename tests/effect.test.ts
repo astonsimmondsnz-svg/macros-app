@@ -59,3 +59,16 @@ describe('thumbnails', () => {
     for (const e of EXERCISES) for (const sex of ['male', 'female'] as const) { const [, y, w, h] = framing(sex, partsOf(e)).view; expect(w).toBe(h); expect(y).toBeGreaterThanOrEqual(-4); expect(y + h).toBeLessThanOrEqual(440); }
   });
 });
+
+import { workoutName } from '../src/lib/gym';
+describe('workout names', () => {
+  const g = { by: new Map(EXERCISES.map((e) => [e.id, e])) } as any;
+  const w = (...ids: string[]) => ({ items: ids.map((ex) => ({ ex, sets: [{ done: true }, { done: true }, { done: true }] })) }) as any;
+  const id = (name: string) => EXERCISES.find((e) => e.name === name)!.id;
+  it('names a workout from what it worked', () => {
+    expect(workoutName(g, w(id('Back squat'), id('Leg press'), id('Romanian deadlift')))).toBe('Leg day');
+    expect(workoutName(g, w(id('Back squat'), id('Leg press'), id('Barbell curl'), id('Triceps pushdown')))).toBe('Legs and arms');
+    expect(workoutName(g, w(id('Bench press'), id('Overhead press')))).toBe('Push');
+    expect(workoutName(g, w())).toBe('Workout');
+  });
+});

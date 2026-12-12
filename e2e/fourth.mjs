@@ -20,10 +20,11 @@ await page.getByLabel('Age').fill('31'); await page.getByLabel('Height').fill('1
 for (let i = 0; i < 4; i++) await btn('Next').click();
 await btn('Start tracking').click(); await page.getByRole('heading', { name: 'Today' }).waitFor();
 
-// --- Progress photos at the top of Trends
+// --- Progress photos with weight on Trends
 await page.goto(base + '#/trends'); await page.getByRole('heading', { name: 'Trends' }).waitFor(); await wait();
 const tile = btn(/^Progress photos/), box = await tile.boundingBox();
-check('progress photos are near the top of Trends', box && box.y < 200, `y=${box?.y}`);
+const wbox = await page.getByRole('heading', { name: 'Weight' }).boundingBox();
+check('progress photos sit right under weight on Trends', box && wbox && box.y > wbox.y && box.y - wbox.y < 700 && (await page.getByRole('region', { name: 'Photos and measurements' }).count()) === 1, `y=${box?.y} weight=${wbox?.y}`);
 check('it says to take the first one', (await tile.textContent()).includes('Take your first'));
 await shot('trends-top'); await tile.click(); await page.getByRole('heading', { name: 'Progress photos' }).waitFor(); check('and it opens progress photos', true);
 

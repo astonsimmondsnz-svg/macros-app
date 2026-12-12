@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { PART_NAME, partsOf, type Part } from '../lib/body';
-import { effectOf, GOALS, WAYS, type Way } from '../lib/effect';
+import { effectOf, GOALS, WAYS, type Goal, type Way } from '../lib/effect';
 import type { Exercise } from '../lib/exercises';
 import type { Sex } from '../lib/plan';
 import BodyMap, { HEAT } from './BodyMap';
@@ -43,13 +43,31 @@ export function WhatSetsDo({ e, start, teen }: { e: Exercise; start: Way; teen: 
       <div className="mt-1 flex flex-wrap gap-1.5" role="radiogroup" aria-label="How close to failure">{RIR.map((r) => <button key={r.v} role="radio" aria-checked={w.rir === r.v} onClick={() => set({ rir: r.v })} className={cx('min-h-10 rounded-full border px-3 text-sm', w.rir === r.v ? 'border-brand-600 bg-brand-50 text-brand-700' : 'border-surface-border')}>{r.t}</button>)}</div>
       {!power && <><div className="mt-3 text-xs font-medium text-ink-muted">Speed</div>
         <div className="mt-1 grid grid-cols-2 gap-2" role="radiogroup" aria-label="Speed">{[[false, 'Controlled'], [true, 'Explosive']].map(([v, t]) => <button key={t as string} role="radio" aria-checked={w.fast === v} onClick={() => set({ fast: v as boolean })} className={cx('min-h-11 rounded-2xl border text-sm', w.fast === v ? 'border-brand-600 bg-brand-50 text-brand-700' : 'border-surface-border')}>{t}</button>)}</div></>}
-      <div className="mt-4 space-y-2.5">
-        {GOALS.map((g) => <div key={g.v}><div className="flex justify-between text-sm"><span>{g.t}</span><span className="text-ink-muted">{['Hardly', 'A little', 'Some', 'A lot', 'The most'][fx.score[g.v]]}</span></div>
-          <div className="mt-1 grid grid-cols-4 gap-1" role="meter" aria-label={g.t} aria-valuemin={0} aria-valuemax={4} aria-valuenow={fx.score[g.v]}>{[1, 2, 3, 4].map((i) => <span key={i} className={cx('h-2 rounded-full', i <= fx.score[g.v] ? 'bg-brand-600' : 'bg-surface-sunk')} />)}</div></div>)}
-      </div>
+      <div className="mt-4"><EffectBars score={fx.score} /></div>
       <ul className="mt-4 list-disc space-y-1.5 pl-5 text-sm">{fx.lines.map((l) => <li key={l}>{l}</li>)}</ul>
       {fx.ready.length > 0 && fx.ready[0].hours > 0 && <p className="mt-3 rounded-2xl bg-surface-sunk p-3 text-sm">After this, {fx.ready.length > 1 ? 'the main muscles' : PART_NAME[fx.ready[0].part].toLowerCase()} should be ready to train hard again <b>{READY(fx.ready[0].hours)}</b>.</p>}
       <p className="mt-3 text-xs text-ink-muted">A rough guide from studies of lifting. Which muscles work doesn't change much with reps, but what they get better at does.</p>
     </section>
+  );
+}
+
+/** How much a way of training builds each thing, as four short bars. */
+export function EffectBars({ score }: { score: Record<Goal, number> }) {
+  return (
+    <div className="space-y-2.5">
+      {GOALS.map((g) => <div key={g.v}><div className="flex justify-between text-sm"><span>{g.t}</span><span className="text-ink-muted">{['Hardly', 'A little', 'Some', 'A lot', 'The most'][score[g.v]]}</span></div>
+        <div className="mt-1 grid grid-cols-4 gap-1" role="meter" aria-label={g.t} aria-valuemin={0} aria-valuemax={4} aria-valuenow={score[g.v]}>{[1, 2, 3, 4].map((i) => <span key={i} className={cx('h-2 rounded-full', i <= score[g.v] ? 'bg-brand-600' : 'bg-surface-sunk')} />)}</div></div>)}
+    </div>
+  );
+}
+/** For a planned exercise: what these sets and reps mostly build, and a way into the full page. */
+export function PlannedEffect({ e, sets, min, max, rir, teen }: { e: Exercise; sets: number; min: number; max: number; rir: number; teen: boolean }) {
+  const fx = effectOf(e, { reps: Math.round((min + max) / 2), sets, rir, fast: e.pattern === 'power' }, teen);
+  return (
+    <div className="mt-4 rounded-2xl bg-surface-alt p-3">
+      <h3 className="eyebrow mb-2">What these sets build</h3>
+      <EffectBars score={fx.score} />
+      {fx.lines[0] && <p className="mt-2 text-xs text-ink-muted">{fx.lines[0]}</p>}
+    </div>
   );
 }

@@ -50,15 +50,7 @@ export default function PlanScreen({ profile }: { profile: Profile }) {
         </section>
       ) : <Note>Next check-in {ci.daysLeft === 1 ? 'tomorrow' : `in ${ci.daysLeft} days`}. This week: {ci.logged} full days logged, {ci.weighIns} weigh-in{ci.weighIns === 1 ? '' : 's'}.</Note>}
 
-      {cur && (
-        <section className="card mt-4">
-          <h2 className="eyebrow">Daily targets</h2>
-          <div className="text-3xl font-semibold tabular-nums">{n0(cur.avgKcal)} <span className="text-base font-normal text-ink-muted">kcal a day</span></div>
-          {!manual && <p className="mt-1 text-sm text-ink-muted">You burn about {n0(cur.burn)}{Math.abs(goalDelta(profile.goal, cur.trendKg)) > 1 && `, ${goalDelta(profile.goal, cur.trendKg) < 0 ? 'minus' : 'plus'} ${n0(Math.abs(goalDelta(profile.goal, cur.trendKg)))} for your goal`}.</p>}
-          {cur.floorApplied && <div className="mt-2"><Note tone="warn">{isTeen(profile) ? `Your logs suggest you burn less than this, but ${n0(cur.avgKcal)} kcal is the lowest the app will set while you're still growing.` : `Your chosen pace would go below ${n0(cur.avgKcal)} kcal, which is the lowest this app will set. Expect slower progress, or choose a gentler pace.`}</Note></div>}
-          <div className="mt-3 space-y-1">{['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((d, i) => <DayRow key={d} d={d} m={cur.days[i]} on={weekday(dateKey()) === i} />)}</div>
-        </section>
-      )}
+      {cur && <Targets profile={profile} cur={cur} kg={trend} manual={manual} onChange={() => setProg(profile.program)} />}
       <section className="mt-4 space-y-2">
         <button className="card flex w-full items-center text-left" onClick={() => setGoal(profile.goal)}><div className="flex-1"><div className="eyebrow">Goal</div><div className="font-medium">{GOALS.find((g) => g.v === profile.goal.type)!.t}{profile.goal.type !== 'maintain' && ` · ${profile.goal.rate.toFixed(2)}% a week`}{profile.goal.targetKg ? ` · ${profile.goal.targetKg} kg` : ''}</div></div><span className="text-sm text-brand-700">Change</span></button>
         <button className="card flex w-full items-center text-left" onClick={() => setProg(profile.program)}><div className="flex-1"><div className="eyebrow">Program</div><div className="font-medium">{MODES.find((m) => m.v === profile.program.mode)!.t}</div></div><span className="text-sm text-brand-700">Change</span></button>
@@ -66,6 +58,30 @@ export default function PlanScreen({ profile }: { profile: Profile }) {
       {goal && <Sheet title="Your goal" onClose={() => setGoal(null)} action={<button className="btn w-full" onClick={() => change({ ...profile, goal })}>Save goal</button>}><GoalForm goal={goal} kg={trend} heightCm={profile.heightCm} teen={isTeen(profile)} onChange={setGoal} /></Sheet>}
       {prog && <Sheet title="Your program" onClose={() => setProg(null)} action={<button className="btn w-full" disabled={prog.mode === 'manual' && !prog.manual?.kcal} onClick={() => change({ ...profile, program: prog })}>Save program</button>}><ProgramForm program={prog} body={{ ...profile, weightKg: trend }} goal={profile.goal} onChange={setProg} /></Sheet>}
     </>
+  );
+}
+/** Today's numbers, what they come from, and how the week is spread. The week only shows when days differ. */
+function Targets({ profile, cur, kg, manual, onChange }: { profile: Profile; cur: NonNullable<ReturnType<typeof checkIn>['current']>; kg: number; manual: boolean; onChange: () => void }) {
+  const i = weekday(dateKey()), m = cur.days[i], delta = goalDelta(profile.goal, cur.trendKg), mode = profile.program.mode;
+  const same = cur.days.every((d) => d.kcal === m.kcal && d.protein === m.protein && d.carbs === m.carbs && d.fat === m.fat);
+  const how = manual ? 'You set these yourself. The app only tracks how they go.' : mode === 'collaborative' ? 'The app sets calories each week. You chose the protein and fat.' : 'The app sets these and checks them each week.';
+  return (
+    <section className="card mt-4" aria-label="Daily targets">
+      <div className="flex items-baseline justify-between"><h2 className="eyebrow">Daily targets</h2>{!same && <span className="text-xs text-ink-muted">Today</span>}</div>
+      <div className="text-4xl font-semibold tabular-nums">{n0(m.kcal)} <span className="text-base font-normal text-ink-muted">kcal</span></div>
+      {!manual && <p className="mt-1 text-sm text-ink-muted">You burn about {n0(cur.burn)}{Math.abs(delta) > 1 ? `, ${delta < 0 ? 'minus' : 'plus'} ${n0(Math.abs(delta))} for your goal` : ', and your goal is to hold steady'}.</p>}
+      <div className="mt-4 grid grid-cols-3 gap-2">{(['protein', 'carbs', 'fat'] as const).map((k) => (
+        <div key={k} className="rounded-2xl p-3" style={{ background: COLORS[k].track }}>
+          <div className="text-xs font-medium capitalize text-ink-muted">{k}</div>
+          <div className="text-2xl font-semibold tabular-nums">{m[k]}<span className="text-sm font-normal">g</span></div>
+          <div className="text-xs tabular-nums text-ink-muted">{m.kcal ? n0((m[k] * (k === 'fat' ? 9 : 4) * 100) / m.kcal) : 0}% of kcal</div>
+          {k !== 'carbs' && <div className="text-xs tabular-nums text-ink-muted">{(m[k] / kg).toFixed(1)} g per kg</div>}
+        </div>))}</div>
+      <p className="mt-3 text-sm text-ink-muted">{how}</p>
+      {cur.floorApplied && <div className="mt-2"><Note tone="warn">{isTeen(profile) ? `Your logs suggest you burn less than this, but ${n0(cur.avgKcal)} kcal is the lowest the app will set while you're still growing.` : `Your chosen pace would go below ${n0(cur.avgKcal)} kcal, which is the lowest this app will set. Expect slower progress, or choose a gentler pace.`}</Note></div>}
+      {same ? <p className="mt-3 text-sm">The same every day of the week.</p> : <div className="mt-3 space-y-1">{['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((d, n) => <DayRow key={d} d={d} m={cur.days[n]} on={i === n} />)}</div>}
+      {!isTeen(profile) && <button className="btn2 mt-4 w-full" onClick={onChange}>{manual ? 'Change my numbers' : 'Set your own macros'}</button>}
+    </section>
   );
 }
 function DayRow({ d, m, on }: { d: string; m: Macros; on: boolean }) {

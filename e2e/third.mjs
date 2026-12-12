@@ -44,6 +44,7 @@ await btn('Options for Smoothie').click(); await btn('Delete the whole meal').cl
 check('the whole meal can be deleted at once', !(await dump('entries')).some((e) => e.group));
 await btn('Undo').click(); await wait(500); check('and brought back', (await dump('entries')).filter((e) => e.group?.name === 'Smoothie').length === 4);
 await btn('Options for Smoothie').click(); await btn('Split into separate foods').click(); await shut(); await wait();
+for (const b = btn(/^\d+ more:/); await b.count();) await b.first().click();
 check('a meal can be split back into foods', !(await dump('entries')).some((e) => e.group) && (await btn(/^Peanut butter/).count()) === 1);
 
 // --- A saved meal goes in as one line, and copies keep it together
@@ -61,8 +62,10 @@ const copied = (await dump('entries')).filter((e) => e.date === today && e.slot 
 check('copying yesterday keeps the meal together, as a new one', copied.length === 2 && copied[0].group.id === copied[1].group.id && copied[0].group.id !== 'old');
 
 // --- Water
-await btn('Add 250 ml of water').click(); await btn('Add 250 ml of water').click(); await wait(300);
-check('two taps log half a litre', (await dump('water')).find((w) => w.date === today)?.ml === 500 && /500 ml\s*of 1.6 L/.test(await page.getByRole('region', { name: 'Water' }).innerText()));
+await btn(/^Add a glass of water/).click(); await btn(/^Add a glass of water/).click(); await wait(300);
+const wt = await page.getByRole('region', { name: 'Water' }).innerText();
+check('two glasses log half a litre', (await dump('water')).find((w) => w.date === today)?.ml === 500 && /500 ml drunk/.test(wt), wt.replace(/\s+/g, ' '));
+check('water in food is added', /from food/.test(wt) && /of 2 L water/.test(wt));
 await page.getByRole('button', { name: /^Water:/ }).click(); await dlg.waitFor(); await btn(/\+ Bottle/).click(); await wait(); await shot('water'); await btn(/^Save · 1 L/).click(); await shut();
 check('the water pop-up adds a bottle', (await dump('water')).find((w) => w.date === today)?.ml === 1000);
 await page.goto(base + '#/settings'); await page.getByRole('switch', { name: 'Track water' }).click(); await page.goto(base + '#/'); await page.getByRole('heading', { name: 'Today' }).waitFor();

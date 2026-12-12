@@ -32,6 +32,7 @@ export function ProgramForm({ program: p, body, goal, onChange }: { program: Pro
       <Choice label="Program" value={p.mode} options={(isTeen(body) ? MODES.slice(0, 1) : MODES) as any} onChange={(mode) => onChange({ ...p, mode, proteinG: p.proteinG ?? proteinTarget(body, goal.type, p.proteinLevel), fatPct: p.fatPct ?? 30, manual: p.manual ?? { kcal: 2200, protein: proteinTarget(body, goal.type, p.proteinLevel), carbs: 240, fat: 70 } })} />
       {p.mode === 'coached' && <>
         <div><div className="mb-1 text-xs font-medium text-ink-muted">Protein</div><Tabs label="Protein" value={p.proteinLevel} onChange={(proteinLevel) => onChange({ ...p, proteinLevel })} options={[{ v: 'low', t: `Lower ${proteinTarget(body, goal.type, 'low')}g` }, { v: 'moderate', t: `Middle ${proteinTarget(body, goal.type, 'moderate')}g` }, { v: 'high', t: `Higher ${proteinTarget(body, goal.type, 'high')}g` }]} /></div>
+        {!isTeen(body) && <p className="text-xs text-ink-muted">To type exact grams, pick Collaborative (the app still sets calories each week) or Manual (you set everything).</p>}
         {!isTeen(body) && <label className="block text-xs font-medium text-ink-muted">Carbs and fat<select className="field mt-1 text-ink" value={p.style} onChange={(e) => onChange({ ...p, style: e.target.value as Program['style'] })}><option value="balanced">Balanced</option><option value="low_fat">Higher carb, lower fat</option><option value="low_carb">Lower carb, higher fat</option><option value="keto">Keto</option></select></label>}
       </>}
       {p.mode === 'collaborative' && <>
@@ -39,7 +40,21 @@ export function ProgramForm({ program: p, body, goal, onChange }: { program: Pro
         <div><div className="mb-1 text-xs font-medium text-ink-muted">Tap days that should get more food. Your weekly total stays the same.</div>
           <div className="flex gap-1">{DAYS.map((d, i) => { const s = shift[i]; return <button key={i} aria-label={`${['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'][i]}: ${s === 1 ? 'normal' : `${Math.round((s - 1) * 100)}% more`}`} onClick={() => onChange({ ...p, dayShift: shift.map((x: number, k: number) => (k === i ? (x === 1 ? 1.15 : x === 1.15 ? 1.3 : 1) : x)) })} className={cx('flex-1 rounded-xl border py-2 text-sm', s === 1 ? 'border-surface-border' : 'border-brand-600 bg-brand-50 font-semibold text-brand-700')}>{d}<div className="text-[10px]">{s === 1 ? '–' : `+${Math.round((s - 1) * 100)}%`}</div></button>; })}</div></div>
       </>}
-      {p.mode === 'manual' && p.manual && <div className="grid grid-cols-2 gap-3">{(['kcal', 'protein', 'carbs', 'fat'] as const).map((k) => <Num key={k} label={k === 'kcal' ? 'Calories' : k[0].toUpperCase() + k.slice(1)} unit={k === 'kcal' ? 'kcal' : 'g'} value={p.manual![k]} onChange={(v) => onChange({ ...p, manual: { ...p.manual!, [k]: v ?? 0 } })} />)}</div>}
+      {p.mode === 'manual' && p.manual && <Manual p={p} onChange={onChange} />}
+    </div>
+  );
+}
+/** Your own numbers, with a check that the macros add up to the calories. */
+function Manual({ p, onChange }: { p: Program; onChange: (p: Program) => void }) {
+  const m = p.manual!, sum = m.protein * 4 + m.carbs * 4 + m.fat * 9, off = sum - m.kcal;
+  return (
+    <div>
+      <div className="grid grid-cols-2 gap-3">{(['kcal', 'protein', 'carbs', 'fat'] as const).map((k) => <Num key={k} label={k === 'kcal' ? 'Calories' : k[0].toUpperCase() + k.slice(1)} unit={k === 'kcal' ? 'kcal' : 'g'} value={m[k]} onChange={(v) => onChange({ ...p, manual: { ...m, [k]: v ?? 0 } })} />)}</div>
+      <p className="mt-2 text-sm text-ink-muted">Your protein, carbs and fat come to <b className="text-ink">{Math.round(sum)} kcal</b>{Math.abs(off) <= Math.max(25, m.kcal * 0.03) ? ', which matches.' : `, ${Math.abs(Math.round(off))} ${off > 0 ? 'more' : 'less'} than your calories.`}</p>
+      {Math.abs(off) > Math.max(25, m.kcal * 0.03) && <div className="mt-2 grid grid-cols-2 gap-2">
+        <button className="btn2 !py-2 text-sm" onClick={() => onChange({ ...p, manual: { ...m, kcal: Math.round(sum) } })}>Calories to {Math.round(sum)}</button>
+        <button className="btn2 !py-2 text-sm" disabled={m.kcal - m.protein * 4 - m.fat * 9 < 0} onClick={() => onChange({ ...p, manual: { ...m, carbs: Math.max(0, Math.round((m.kcal - m.protein * 4 - m.fat * 9) / 4)) } })}>Carbs to fill the rest</button>
+      </div>}
     </div>
   );
 }

@@ -1,12 +1,13 @@
 import { useState } from 'react';
 import { addDays, dateKey } from '../lib/dates';
 import { NOT_SETS, PART_NAME, PARTS, partSets, partsOf, readyText, recovery, setShade, shade, TIRED, VOLUME, type Feeling, type Part, type Tired } from '../lib/body';
-import { MUSCLES } from '../lib/exercises';
+import { fits, MUSCLES, type Exercise } from '../lib/exercises';
+import BodyThumb, { ThumbShapes } from './BodyThumb';
 import { paceOf, saidNow, sayFeel, sinceWork, tiredNow, weekStart, weekVolume, workIn, type Gym } from '../lib/gym';
 import type { Workout } from '../lib/db';
 import BodyMap, { COOL, HEAT, Scale } from './BodyMap';
 import Chart from './Chart';
-import { cap } from './ExercisePicker';
+import { about, cap } from './ExercisePicker';
 import { cx, go, g1, Sheet, Tabs, toast } from './kit';
 
 /** The body, coloured by how tired each muscle is or by how much it has done this week. */
@@ -90,7 +91,8 @@ function PartSheet({ gym, part, tired, now, sets, since, onClose }: { gym: Gym; 
   const weeks = Array.from({ length: 10 }, (_, i) => addDays(weekStart(), (i - 9) * 7));
   const perWeek = weeks.map((from) => partSets(workIn(gym, gym.done.filter((w) => w.date >= from && w.date < addDays(from, 7))))[part]);
   const recent = [...new Map([...gym.done].reverse().flatMap((w) => workIn(gym, [w])).filter((x) => partsOf(x.e)[part]).map((x) => [x.e.id, x.e])).values()].slice(0, 6);
-  const s = shade(tired.loss);
+  const s = shade(tired.loss), have = gym.setup?.gear, mine = new Set(recent.map((e) => e.id));
+  const ideas = gym.all.filter((e) => partsOf(e)[part] === 1 && !NOT_SETS.has(e.pattern ?? '') && !e.timed && !mine.has(e.id) && (!have || fits(e, have))).sort((a, b) => Number(!!a.more) - Number(!!b.more)).slice(0, 5);
   return (
     <Sheet title={PART_NAME[part]} onClose={onClose}>
       <div className="grid grid-cols-2 gap-2 text-center">
@@ -98,12 +100,17 @@ function PartSheet({ gym, part, tired, now, sets, since, onClose }: { gym: Gym; 
         <div className="rounded-2xl bg-surface-alt p-3"><div className="font-semibold tabular-nums">{g1(sets)} sets</div><div className="text-xs text-ink-muted">this week. {VOLUME[setShade(sets)].t}</div></div>
       </div>
       {since !== undefined && <><h3 className="eyebrow mt-4">How does it feel now?</h3>{since < 12 ? <p className="mt-1 text-sm text-ink-muted">You trained it in the last few hours. Ask yourself tomorrow, once the workout itself has worn off.</p> : <div className="mt-2"><Feels gym={gym} part={part} /></div>}</>}
-      <h3 className="eyebrow mt-4">Sets each week</h3>
-      {perWeek.some(Boolean) ? <Chart zero label={`Sets a week for ${PART_NAME[part]}`} dates={weeks} fmt={g1} height={150} series={[{ name: 'Week of, sets', kind: 'bars', color: 'var(--protein)', values: perWeek }]} /> : <p className="mt-1 text-sm text-ink-muted">Nothing in the last 10 weeks.</p>}
-      {recent.length > 0 && <><h3 className="eyebrow mt-4">What you did for it</h3>{recent.map((e) => <button key={e.id} onClick={() => go(`/exercise?id=${encodeURIComponent(e.id)}`)} className="flex min-h-11 w-full items-center border-b border-surface-border text-left text-sm"><span className="flex-1 font-medium">{e.name}</span><span className="text-xs text-ink-muted">{NOT_SETS.has(e.pattern ?? '') ? 'cardio or speed' : partsOf(e)[part] === 1 ? 'main muscle' : 'helps'}</span></button>)}</>}
+      {perWeek.some(Boolean) ? <><h3 className="eyebrow mt-4">Sets each week</h3><Chart zero label={`Sets a week for ${PART_NAME[part]}`} dates={weeks} fmt={g1} height={150} series={[{ name: 'Week of, sets', kind: 'bars', color: 'var(--protein)', values: perWeek }]} /></>
+        : <p className="mt-4 rounded-2xl bg-surface-sunk p-3 text-sm">You haven't trained {PART_NAME[part].toLowerCase()} in the last 10 weeks. Around 4 hard sets a week is enough to start growing them, and 5 to 10 gives the most for your time.</p>}
+      <ThumbShapes sex={gym.sex} />
+      {recent.length > 0 && <><h3 className="eyebrow mt-4">What you did for it</h3>{recent.map((e) => <ExRow key={e.id} gym={gym} e={e} note={NOT_SETS.has(e.pattern ?? '') ? 'cardio or speed' : partsOf(e)[part] === 1 ? 'main muscle' : 'helps'} />)}</>}
+      {ideas.length > 0 && <><h3 className="eyebrow mt-4">{recent.length ? 'Other exercises for it' : 'Exercises for it'}</h3>{ideas.map((e) => <ExRow key={e.id} gym={gym} e={e} note={about(e)} />)}<p className="mt-2 text-xs text-ink-muted">Tap one to see the muscles it works and what different reps and sets do.</p></>}
     </Sheet>
   );
 }
+const ExRow = ({ gym, e, note }: { gym: Gym; e: Exercise; note: string }) => (
+  <button onClick={() => go(`/exercise?id=${encodeURIComponent(e.id)}`)} className="flex min-h-14 w-full items-center gap-3 border-b border-surface-border py-1.5 text-left text-sm active:bg-surface-alt"><BodyThumb sex={gym.sex} e={e} className="h-11 w-11 shrink-0" /><span className="min-w-0 flex-1"><span className="block truncate font-medium">{e.name}</span><span className="block truncate text-xs text-ink-muted">{note}</span></span><span aria-hidden className="text-ink-muted">›</span></button>
+);
 /** What one workout hit, shown when you finish it. */
 export function WorkoutMap({ gym, w }: { gym: Gym; w: Workout }) {
   const t = recovery(workIn(gym, [w]), w.end ?? Date.now(), paceOf(gym).pace);
