@@ -1,7 +1,7 @@
 // Keeps a full copy of the app on the phone. Only this app's own files are stored.
 const APP = `macros ${registration.scope} `;
-const CACHE = APP + '28b44139e670';
-const FILES = ['./', "./assets/esm-Ca9E5NFH.js","./assets/female-back-hqUpNfL-.webp","./assets/female-front-CMflUwQr.webp","./assets/index-CD0xcCkR.js","./assets/index-tRqsmha-.css","./assets/male-back-6T26EN2h.webp","./assets/male-front-0b0xhsRv.webp","./assets/node.browser-BL34fT8c.js","./assets/node.browser-DJpSijDT.js","./assets/sdk-CP3xTFc6.js","./assets/search.worker-wurHY9CS.js","./icons/icon-192.png","./icons/icon-512.png","./icons/icon-maskable.svg","./icons/icon.svg","./icons/maskable-512.png","./index.html","./manifest.json"];
+const CACHE = APP + '780b982173fb';
+const FILES = ['./', "./assets/esm-Ca9E5NFH.js","./assets/female-back-hqUpNfL-.webp","./assets/female-front-CMflUwQr.webp","./assets/index-CqS0_YQ2.js","./assets/index-DbCWIvLB.css","./assets/male-back-6T26EN2h.webp","./assets/male-front-0b0xhsRv.webp","./assets/node.browser-CjhRfDag.js","./assets/node.browser-DtS5KVxw.js","./assets/sdk-DMNOfyBA.js","./assets/search.worker-wurHY9CS.js","./icons/icon-192.png","./icons/icon-512.png","./icons/icon-maskable.svg","./icons/icon.svg","./icons/maskable-512.png","./index.html","./manifest.json"];
 // The big food lists rarely change, so they are kept apart and only fetched again when they do.
 const KEEP = `macros-data ${registration.scope}`;
 const DATA = {"./data/foods.json":"fc80425881bd","./data/products.json":"b96db482aed8"};
