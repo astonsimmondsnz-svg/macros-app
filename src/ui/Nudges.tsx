@@ -5,8 +5,9 @@ import type { Gym } from '../lib/gym';
 import { go, Sheet } from './kit';
 
 /** Bump this and change the list when there is something worth telling people about. Newcomers never see it. */
-const VERSION = 10;
+const VERSION = 11;
 const NEWS: [string, string, string?][] = [
+  ['My equipment', 'Change what equipment you have in Settings, without rebuilding your workouts. Got a medicine ball? Tick it there.', '/settings'],
   ['Log sports and activities', 'Basketball, football, runs, rides, hikes, swims and more. Say how long and how hard, and see the muscles it works on the recovery map.', '/activity'],
   ['Clearer jump advice', 'Jumps, sprints and throws now explain what they build, without a weight to compare.'],
   ['53 more exercises', 'Vertical jumps, depth jumps, Olympic lifts, medicine ball throws, steady cardio and more. Search for them when you add an exercise.', '/train'],

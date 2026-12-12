@@ -60,6 +60,20 @@ check('today shows the activity', (await page.getByRole('button', { name: /Activ
 await page.goto(base + '#/trends'); await page.getByRole('heading', { name: 'Trends' }).waitFor(); await page.waitForTimeout(400);
 check('and trends counts it for the week', /Workouts and activities\s*0 \+ 1\s*60 min active/.test(await page.locator('main').textContent()));
 
+// --- My equipment changes without touching the workouts
+await page.goto(base + '#/settings'); await page.getByRole('heading', { name: 'Settings' }).waitFor();
+check('settings has my equipment, not set yet', /My equipment\s*Not set yet/.test(await btn(/My equipment/).textContent()));
+await page.goto(base + '#/train'); await btn('Build my plan').click(); await btn(/Build muscle/).click(); await btn('Use this plan').click(); await page.getByRole('heading', { name: 'Train' }).waitFor(); await page.waitForTimeout(400);
+const plan = await page.getByRole('heading', { name: 'Your workouts' }).locator('..').textContent();
+await page.goto(base + '#/settings'); await btn(/My equipment/).click(); const sheet = page.getByRole('dialog').last();
+await sheet.getByRole('button', { name: 'Just me' }).click(); await sheet.getByRole('button', { name: /^Dumbbells/ }).click(); await sheet.getByRole('button', { name: /^Medicine ball/ }).click();
+await shot('equipment', true); await sheet.getByRole('button', { name: 'Save', exact: true }).click(); await page.waitForTimeout(500);
+check('equipment saves', /Dumbbells, Medicine ball/.test(await btn(/My equipment/).textContent()));
+await page.goto(base + '#/train'); await page.getByRole('heading', { name: 'Train' }).waitFor(); await page.waitForTimeout(400);
+check('and the workouts are unchanged', (await page.getByRole('heading', { name: 'Your workouts' }).locator('..').textContent()) === plan);
+await page.goto(base + '#/setup'); await page.waitForTimeout(400);
+check('build my plan starts from the new equipment', (await page.getByRole('button', { name: /^Medicine ball/ }).getAttribute('aria-pressed')) === 'true' && (await page.getByRole('button', { name: /^Barbell/ }).getAttribute('aria-pressed')) === 'false');
+
 check('no page errors', errors.length === 0, errors.slice(0, 3).join(' | '));
 console.log(`${results.filter(Boolean).length}/${results.length} passed`);
 await browser.close(); process.exit(results.every(Boolean) ? 0 : 1);

@@ -2,7 +2,7 @@
 import { useLiveQuery } from 'dexie-react-hooks';
 import { addDays, dateKey, dayNum, weekday } from './dates';
 import { analyse, db, type ExPref, type Profile, type Routine, type Workout, type WorkoutItem } from './db';
-import { ALL_GEAR, EXERCISES, KIND, type Exercise } from './exercises';
+import { ALL_GEAR, EXERCISES, KIND, type Exercise, type Gear } from './exercises';
 import { learnPace, partsOf, recovery, type Feel, type Feeling, type Pace, type Part, type Work } from './body';
 import { isTeen, type Sex } from './plan';
 import { bestOf, fitScheme, minutesOf, nextTarget, noReps, schemeFor, type Setup, volume, type Past, type PlanItem } from './train';
@@ -20,6 +20,12 @@ export async function loadGym(): Promise<Gym> {
   return { routines, done: workouts.filter((w) => w.end), active: workouts.find((w) => !w.end) ?? null, all, by: new Map(all.map((e) => [e.id, e])), prefs: new Map(prefs.map((p) => [p.id, p])), setup: all1 ? { ...was, gear: ALL_GEAR } : was, feels: feels?.value ?? [], sex: me?.value?.sex === 'female' ? 'female' : 'male', acts };
 }
 export const useGym = () => useLiveQuery(loadGym, []);
+
+/** Changes just your equipment. Your workouts stay as they are. */
+export const saveGear = (gear: Gear[]) => db.transaction('rw', db.kv, async () => {
+  const was: Setup | undefined = (await db.kv.get('setup'))?.value;
+  await db.kv.put({ key: 'setup', value: { ...(was ?? { days: 3, aims: [], level: 'new', minutes: 45 }), gear, asked: ALL_GEAR.length } });
+});
 export const stepOf = (g: Gym, e: Exercise) => g.prefs.get(e.id)?.step ?? KIND[e.kind].step;
 /** Saves one thing you said about an exercise without losing the others. */
 export const savePref = (id: string, p: Partial<ExPref>) => db.transaction('rw', db.exprefs, async () => void (await db.exprefs.put({ ...(await db.exprefs.get(id)), ...p, id })));

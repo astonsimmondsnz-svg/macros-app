@@ -9,6 +9,7 @@ import { setWater, useWaterSettings } from '../ui/Water';
 import { setTheme, theme, type Theme } from '../lib/theme';
 import { cx, go, Header, Sheet, Tabs, toast } from '../ui/kit';
 import RestoreButton from '../ui/Restore';
+import { EquipmentCard } from '../ui/GearPicker';
 
 export default function SettingsScreen({ profile }: { profile: Profile }) {
   const [b, setB] = useState<Draft | null>(null);
@@ -21,6 +22,7 @@ export default function SettingsScreen({ profile }: { profile: Profile }) {
       <Header title="Settings" />
       <div className="space-y-4">
         <button className="card flex w-full items-center text-left" onClick={() => void analyse(profile).then((a) => setB({ ...profile, weightKg: Math.round((a.now?.trendKg ?? profile.startKg) * 10) / 10 }))}><div className="flex-1"><div className="eyebrow">About you</div><div className="font-medium">{profile.age} years · {profile.heightCm} cm{profile.bodyFat ? ` · ${profile.bodyFat}% body fat` : ''}</div><div className="text-sm text-ink-muted">{ACT[profile.activity]} · {TRAIN[profile.training]}</div></div><span className="text-sm text-brand-700">Change</span></button>
+        <EquipmentCard />
         {profile.aiKey ? <div className="card flex items-center gap-2"><div className="flex-1"><div className="eyebrow">Photo logging</div><div className="font-medium">On</div></div><button className="btn2 !py-2" onClick={() => saveProfile({ ...profile, aiKey: undefined })}>Remove key</button></div> : <KeyForm profile={profile} />}
         {canAdd && <section className="card"><h2 className="eyebrow">Add to your phone</h2><p className="mt-1 mb-3 text-sm text-ink-muted">Put Macros on your home screen so it opens like any other app, with or without internet.</p><button className="btn w-full" onClick={() => void install()}>Add to home screen</button></section>}
         <section className="card"><h2 className="eyebrow mb-2">Appearance</h2><Tabs<Theme> label="Appearance" value={look} onChange={(t) => { setTheme(t); setLook(t); }} options={[{ v: 'auto', t: 'Auto' }, { v: 'light', t: 'Light' }, { v: 'dark', t: 'Dark' }]} /><p className="mt-2 text-xs text-ink-muted">Auto follows your phone.</p></section>
