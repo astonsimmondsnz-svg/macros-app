@@ -5,8 +5,9 @@ import type { Gym } from '../lib/gym';
 import { go, Sheet } from './kit';
 
 /** Bump this and change the list when there is something worth telling people about. Newcomers never see it. */
-const VERSION = 8;
+const VERSION = 9;
 const NEWS: [string, string, string?][] = [
+  ['53 more exercises', 'Vertical jumps, depth jumps, Olympic lifts, medicine ball throws, steady cardio and more. Got a medicine ball? Tick it in Build my plan.', '/train'],
   ['A tidier Today', 'Search, barcode and ideas now live under the + button. Meals show their biggest food, with the rest a tap away.'],
   ['Tap your calories for more', 'See protein, carbs, fat, vitamins and minerals, and which foods they came from. The switch at the top flips between left and eaten.'],
   ['Water from food counts', 'The water in what you eat and drink is added to your day. The goal is now for drinks and food together.'],

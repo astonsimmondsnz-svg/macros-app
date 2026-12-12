@@ -46,7 +46,7 @@ export function partsOf(e: Exercise): Shares {
     if (back || !front) add('forearmback', v);
     if (front || !back) add('forearmfront', v);
   };
-  const side = /side plank|side bend|pallof|bicycle|twist|oblique|woodchop/i.test(e.name);
+  const side = /side plank|side bend|pallof|bicycle|twist|oblique|woodchop|rotation|windmill|windshield/i.test(e.name);
   const core = (v: number) => { add('abs', side ? v / 2 : v); add('obliques', side ? v : v / 2); };
   for (const [list, v] of [[e.main, 1], [e.also, 0.5]] as const)
     for (const m of list) {

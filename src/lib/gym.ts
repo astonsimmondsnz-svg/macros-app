@@ -12,7 +12,9 @@ export async function loadGym(): Promise<Gym> {
   const [routines, workouts, own, prefs, setup, feels, me] = await Promise.all([db.routines.orderBy('order').toArray(), db.workouts.orderBy('start').toArray(), db.exercises.toArray(), db.exprefs.toArray(), db.kv.get('setup'), db.kv.get('feels'), db.kv.get('profile')]);
   const was: Setup | undefined = setup?.value;
   // Someone who said they had everything has the things added to the list since, too.
-  const all1 = was && !was.asked && ALL_GEAR.every((g) => g === 'ezbar' || was.gear.includes(g));
+  // Lists answered before the count was kept had everything up to the skipping rope and bike, bar the EZ bar.
+  const then = was?.asked ? ALL_GEAR.slice(0, was.asked) : ALL_GEAR.slice(0, ALL_GEAR.indexOf('cardio') + 1).filter((g) => g !== 'ezbar');
+  const all1 = was && was.gear.length < ALL_GEAR.length && then.every((g) => was.gear.includes(g));
   const all = [...own, ...EXERCISES];
   return { routines, done: workouts.filter((w) => w.end), active: workouts.find((w) => !w.end) ?? null, all, by: new Map(all.map((e) => [e.id, e])), prefs: new Map(prefs.map((p) => [p.id, p])), setup: all1 ? { ...was, gear: ALL_GEAR } : was, feels: feels?.value ?? [], sex: me?.value?.sex === 'female' ? 'female' : 'male' };
 }

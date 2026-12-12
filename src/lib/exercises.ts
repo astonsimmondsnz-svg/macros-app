@@ -20,6 +20,7 @@ export const GEAR = [
   { id: 'machines', name: 'Gym machines', about: 'Leg press, leg curl, chest press and so on' },
   { id: 'rope', name: 'Skipping rope' },
   { id: 'cardio', name: 'Bike, rower or treadmill' },
+  { id: 'medball', name: 'Medicine ball' },
 ] as const;
 export type Gear = (typeof GEAR)[number]['id'];
 export const ALL_GEAR: Gear[] = GEAR.map((g) => g.id);
@@ -450,6 +451,65 @@ export const EXERCISES: Exercise[] = [
   x('power', 'Lateral bound', 'body', 'gl qu', 'ca', 'Jump sideways off one leg and land on the other. Hold the landing.', { more: true }),
   x('power', 'Kettlebell jump squat', 'kettlebell', 'qu gl', 'ca', 'A light bell held at your chest. Jump as high as you can.', { more: true }),
   x('power', 'Trap bar jump', 'barbell', 'qu gl', 'ca ha', 'A light trap bar. Jump straight up and land with soft knees.', { more: true }),
+  // Jumps and throws
+  x('power', 'Vertical jump', 'body', 'qu gl', 'ca ha', 'Stand tall, dip fast, swing your arms and jump straight up as high as you can. Land softly and reset each time.', { more: true, easy: true }),
+  x('power', 'Single-leg vertical jump', 'body', 'qu gl', 'ca ha', 'Stand on one leg, dip and jump straight up. Land on the same leg with a soft knee.', { more: true }),
+  x('power', 'Depth jump', 'body', 'qu gl', 'ca ha', 'Step off a low box, and the moment you land, jump straight up. Keep the ground contact short.', { more: true, need: 'machines' }),
+  x('power', 'Pogo jumps', 'body', 'ca', 'qu', 'Quick, springy hops off the balls of your feet with stiff ankles and straight legs.', { more: true, easy: true }),
+  x('power', 'Hurdle hops', 'body', 'qu gl', 'ca', 'Two-footed jumps over low hurdles or cones in a row, bouncing straight into the next one.', { more: true }),
+  x('power', 'Single-leg hop', 'body', 'qu gl', 'ca ha', 'Hop forward on one leg and hold each landing for a second before the next.', { more: true }),
+  x('power', 'Bounding', 'body', 'gl qu', 'ca ha', 'Long, springy running strides, driving hard off each foot and staying in the air.', { more: true }),
+  x('power', 'Shuttle run', 'body', 'qu gl', 'ca ha', 'Sprint between two lines 5 to 20 m apart, touching each line. Rest fully between sets.', { more: true }),
+  x('power', 'Barbell jump squat', 'barbell', 'qu gl', 'ca', 'A light bar on your back, about a quarter of what you squat. Jump straight up and land softly.', { more: true, need: 'barbell+rack' }),
+  x('power', 'Dumbbell jump squat', 'dumbbell', 'qu gl', 'ca', 'Light dumbbells at your sides. Dip and jump as high as you can.', { more: true }),
+  x('power', 'Clap push-up', 'body', 'ch', 'tr sh', 'Push up so hard your hands leave the floor. Land on soft elbows. Hands on a bench makes it easier.', { more: true }),
+  x('power', 'Medicine ball slam', 'body', 'co ba', 'sh', 'Reach up tall with the ball and slam it into the floor as hard as you can.', { more: true, easy: true, need: 'medball' }),
+  x('power', 'Medicine ball chest pass', 'body', 'ch tr', 'sh', 'Throw the ball hard from your chest into a wall, catch it and go again.', { more: true, easy: true, need: 'medball' }),
+  x('power', 'Rotational medicine ball throw', 'body', 'co', 'sh gl', 'Side on to a wall. Turn from your hips and throw the ball into it.', { more: true, need: 'medball' }),
+  x('power', 'Overhead medicine ball throw', 'body', 'gl ha', 'sh ba', 'Dip with the ball between your knees, then throw it up and back over your head. Check behind you.', { more: true, need: 'medball' }),
+  x('squat', 'Wall ball', 'body', 'qu gl sh', 'tr co', 'Squat with the ball at your chest and throw it to a mark high on the wall as you stand. Catch it and go again.', { more: true, need: 'medball' }),
+  // Olympic lifts
+  x('hinge', 'Power clean', 'barbell', 'gl ha', 'ba qu sh', 'Pull from the floor, jump the bar up and catch it on your shoulders in a quarter squat. Learn it from a coach.', { more: true }),
+  x('hinge', 'Power snatch', 'barbell', 'gl ha sh', 'ba qu', 'Wide grip. Jump the bar from the floor to straight arms overhead in one move. Learn it from a coach.', { more: true }),
+  x('hinge', 'Clean and jerk', 'barbell', 'gl ha qu sh', 'ba tr', 'Clean the bar to your shoulders, then dip and drive it overhead, feet split. Learn it from a coach.', { more: true }),
+  x('vpush', 'Push jerk', 'barbell', 'sh', 'tr qu', 'Bar on your shoulders. Short dip, drive with your legs, and push under it to straight arms.', { more: true, need: 'barbell+rack' }),
+  x('vpush', 'Dumbbell push press', 'dumbbell', 'sh', 'tr qu', 'Dumbbells at your shoulders. A short dip, then use your legs to help press them up.', { more: true }),
+  x('hinge', 'Dumbbell snatch', 'dumbbell', 'gl ha sh', 'ba', 'One dumbbell between your feet. Jump it up to overhead in one move, arm straight.', { more: true }),
+  // More squats, lunges and hinges
+  x('squat', 'Overhead squat', 'barbell', 'qu gl', 'sh co', 'Wide grip, arms locked overhead. Sit down while keeping the bar over the middle of your feet. Start with an empty bar.', { more: true }),
+  x('squat', 'Safety bar squat', 'barbell', 'qu gl', 'ba co', 'The padded bar with handles in front. Stay upright and sit straight down.', { more: true, need: 'barbell+rack+machines' }),
+  x('squat', 'Landmine squat', 'barbell', 'qu gl', 'co', 'Hold the end of a landmine bar at your chest and squat down between your knees.', { more: true, easy: true }),
+  x('lunge', 'Forward lunge', 'dumbbell', 'qu gl', 'ha', 'Step forward, lower until the back knee nearly touches, then push back to standing.', { more: true }),
+  x('lunge', 'Dumbbell split squat', 'dumbbell', 'qu gl', 'ha', 'Feet stay put in a long stance. Drop the back knee straight down and stand back up.', { more: true, easy: true }),
+  x('lunge', 'Lateral step-up', 'dumbbell', 'qu gl', '', 'Stand side on to a step and push up through the top foot only.', { more: true }),
+  x('lunge', 'Body weight reverse lunge', 'body', 'qu gl', 'ha', 'Step back, lower the back knee toward the floor, then drive up off the front foot.', { more: true, easy: true, share: 0.75 }),
+  x('hinge', 'Single-leg back extension', 'body', 'ha gl', 'ba', 'One foot under the pad, the other off. Hinge down and come up until your body is straight.', { more: true, share: 0.5, need: 'machines' }),
+  // Upper body
+  x('hpull', 'Renegade row', 'dumbbell', 'ba', 'co bi', 'In a push-up position on two dumbbells, row one up without turning your hips.', { more: true }),
+  x('vpull', 'Negative pull-up', 'body', 'ba', 'bi', 'Jump or step to the top, then lower yourself as slowly as you can, 3 to 5 seconds.', { more: true, easy: true, share: 1, need: 'pullup' }),
+  x('vpull', 'Band-assisted pull-up', 'band', 'ba', 'bi', 'A band looped over the bar and under a knee or foot. Use a thinner band as you get stronger.', { more: true, easy: true, need: 'pullup+bands' }),
+  x('reardelt', 'Band face pull', 'band', 'sh ba', '', 'Band at face height. Pull it to your face with your elbows high and hands apart.', { more: true, easy: true }),
+  x('calves', 'Body weight calf raise', 'body', 'ca', '', 'Balls of both feet on a step. Drop your heels all the way, pause, then rise as high as you can.', { more: true, easy: true, share: 1 }),
+  // Core and carries
+  x('core', 'Flutter kicks', 'body', 'co', '', 'On your back, lower back pressed down, legs just off the floor. Small, quick kicks.', { more: true, timed: true }),
+  x('core', 'Plank shoulder taps', 'body', 'co', 'sh', 'High plank, feet wide. Tap each shoulder in turn without rocking your hips.', { more: true, timed: true, easy: true }),
+  x('core', 'Hanging windshield wiper', 'body', 'co', 'ba fo', 'Hang with your legs up and swing them side to side under control.', { more: true, share: 0.5, need: 'pullup' }),
+  x('core', 'Landmine rotation', 'barbell', 'co', 'sh', 'Arms straight, hold the end of the bar and swing it from hip to hip, turning through your middle.', { more: true }),
+  x('core', 'Kettlebell windmill', 'kettlebell', 'co', 'sh gl', 'Bell held straight up. Push your hip out and reach your other hand down your leg, eyes on the bell.', { more: true }),
+  x('core', 'Overhead carry', 'dumbbell', 'sh co', 'tr', 'One or two dumbbells locked out overhead. Walk tall without arching.', { more: true, timed: true }),
+  // Cardio
+  x('cardio', 'Steady run', 'body', '', 'qu gl ca', 'An easy pace you could talk at. Build the time slowly.', { more: true, timed: true, easy: true }),
+  x('cardio', 'Brisk walk', 'body', '', 'gl ca', 'Fast enough that you are a little out of breath.', { more: true, timed: true, easy: true }),
+  x('cardio', 'Incline treadmill walk', 'body', '', 'gl ca', 'A steep incline at a walking pace. Don\'t hold the rails.', { more: true, timed: true, easy: true, need: 'cardio' }),
+  x('cardio', 'Steady bike', 'body', '', 'qu', 'A steady pace you could keep up for a long time.', { more: true, timed: true, easy: true, need: 'cardio' }),
+  x('cardio', 'Steady row', 'body', '', 'ba qu', 'Legs, then body, then arms. Keep a steady pace.', { more: true, timed: true, need: 'cardio' }),
+  x('cardio', 'Swimming', 'body', '', 'ba sh', 'Any stroke at a pace you can keep going.', { more: true, timed: true }),
+  x('cardio', 'Rucking', 'body', '', 'gl ca co', 'Walk with a loaded backpack. Start light and stand tall.', { more: true, timed: true, easy: true }),
+  x('cardio', 'Air bike intervals', 'body', '', 'qu sh', 'Push and pull hard with arms and legs, then ease right off in the rests.', { more: true, timed: true, need: 'machines' }),
+  x('cardio', 'Ski erg intervals', 'body', '', 'ba tr co', 'Pull the handles down with a hinge at the hips, like skiing.', { more: true, timed: true, need: 'machines' }),
+  x('cardio', 'Shadow boxing', 'body', '', 'sh co', 'Light on your feet, hands up, throwing quick punches into the air.', { more: true, timed: true, easy: true }),
+  x('cardio', 'Heavy bag', 'body', '', 'sh co', 'Hands wrapped. Punch in rounds, then rest.', { more: true, timed: true, need: 'machines' }),
+  x('cardio', 'Sled pull', 'body', '', 'gl ha ba', 'Walk backward pulling the sled with a rope or straps, staying low.', { more: true, timed: true, need: 'machines' }),
 ];
 const has = (rule: string, gear: readonly Gear[]) => rule.split('|').some((all) => all.split('+').every((g) => !g || gear.includes(g as Gear)));
 /** Can you do this with what you have? */

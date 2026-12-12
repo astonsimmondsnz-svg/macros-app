@@ -40,6 +40,10 @@ describe('what sets do', () => {
 });
 
 describe('exercise list', () => {
+  it('has jumps, Olympic lifts, medicine ball moves and steady cardio', () => {
+    for (const id of ['vertical-jump', 'depth-jump', 'pogo-jumps', 'power-clean', 'power-snatch', 'medicine-ball-slam', 'wall-ball', 'steady-run', 'swimming', 'forward-lunge']) expect(ex(id)).toBeTruthy();
+    expect(ex('medicine-ball-slam').need).toBe('medball');
+  });
   it('has single-leg hip thrusts and other one-sided moves', () => {
     for (const id of ['single-leg-hip-thrust', 'single-leg-dumbbell-hip-thrust', 'b-stance-hip-thrust', 'cossack-squat', 'copenhagen-plank', 'meadows-row']) expect(ex(id)).toBeTruthy();
     expect(ex('single-leg-hip-thrust').main).toEqual(['glutes']);

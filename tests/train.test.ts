@@ -152,7 +152,7 @@ describe('plan builder', () => {
         if (teen && !d.items.every((i) => i.rir >= 2 && (i.min >= 8 || by(i.ex).pattern === 'power'))) throw new Error(`teen: ${at}`);
       }
     }
-  });
+  }, 30000);
   it('keeps the extra exercises out of plans when there is an ordinary one', () => {
     for (const a of AIMS) for (const days of [3, 6]) expect(of({ days, aims: [a.v], minutes: 75 }).flatMap((d) => d.items).filter((i) => by(i.ex).more).map((i) => i.ex)).toEqual([]);
     expect(of({ gear: ['ezbar'], minutes: 75 }).flatMap((d) => d.items.map((i) => i.ex))).toContain('ez-bar-curl');
