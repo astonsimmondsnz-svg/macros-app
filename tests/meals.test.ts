@@ -36,11 +36,10 @@ describe('meal groups', () => {
 });
 
 describe('water goal', () => {
-  it('starts from about 80% of total water, more on training days', () => {
-    expect(waterGoal('male')).toBe(2500);
-    expect(waterGoal('female')).toBe(2000);
-    expect(waterGoal('male', 60)).toBe(3000);
-    expect(waterGoal('female', 45)).toBe(2400);
+  it('is 2 litres of drinks, more on training days', () => {
+    expect(waterGoal()).toBe(2000);
+    expect(waterGoal(60)).toBe(2500);
+    expect(waterGoal(45)).toBe(2400);
   });
   it('estimates the water in food', () => {
     const f = (kcal: number, protein: number, carbs: number, fat: number, grams = 100, extra = {}) => waterIn({ grams, per100: { kcal, protein, carbs, fat }, ...extra });

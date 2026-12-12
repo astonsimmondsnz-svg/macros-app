@@ -39,15 +39,12 @@ export function copies(list: Entry[], date: string): Entry[] {
 export const toItems = (list: Entry[]): Item[] => list.map(({ id, date, slot, ts, photoId, group, ...i }) => i);
 
 /**
- * How much to drink a day. Europe's food safety body (EFSA 2010) puts total water at 2.5 L for men and 2.0 L for women,
- * and about 80% of it usually comes from drinks, the rest from food. Training adds roughly half a litre an hour.
+ * How much to drink a day: 2 litres of drinks, the usual everyday advice. Europe's food safety body (EFSA 2010) puts total
+ * water at 2.5 L for men and 2.0 L for women, and about 80% of that usually comes from drinks, so 2 L covers most people.
+ * Training adds roughly half a litre an hour. Water in food comes on top and isn't counted towards it.
  */
-/**
- * Total water for the day, from drinks and food together: Europe's food safety authority suggests 2.5 litres for men and
- * 2.0 for women (EFSA 2010), plus about half a litre for each hour of training.
- */
-export function waterGoal(sex: Sex, trainedMin = 0) {
-  return (sex === 'male' ? 2500 : 2000) + Math.round((trainedMin / 60) * 500 / 50) * 50;
+export function waterGoal(trainedMin = 0) {
+  return 2000 + Math.round((trainedMin / 60) * 500 / 50) * 50;
 }
 /**
  * About how much water is in a food: what's left of 100 g after protein, carbs, fat and about 1 g of minerals. That is
