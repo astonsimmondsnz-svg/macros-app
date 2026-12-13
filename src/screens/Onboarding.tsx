@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { dateKey } from '../lib/dates';
+import { countSetup } from '../lib/counter';
 import { db, newProfile, saveProfile, writePlan } from '../lib/db';
 import { ALL_GEAR, GEAR_SETS, type Gear } from '../lib/exercises';
 import { useGym } from '../lib/gym';
@@ -76,6 +77,7 @@ export default function Onboarding() {
     finished.current = true; store.remove(SAVED);
     if (at) history.go(-at);
     await saveProfile(p);
+    countSetup();
     store.remove(SAVED);
   };
   const go = (to: number) => { history.pushState({ ob: to }, ''); setAt(to); scrollTo(0, 0); };

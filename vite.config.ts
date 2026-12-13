@@ -34,7 +34,7 @@ function offline() {
  */
 function lockDown() {
   const sites = ['https://world.openfoodfacts.org', 'https://api.anthropic.com', ...(process.env.VITE_EDITION === 'family' ? [] : ['https://generativelanguage.googleapis.com'])];
-  const rules = ["default-src 'none'", "script-src 'self'", "worker-src 'self'", "style-src 'self'", "img-src 'self' blob: data:", "media-src 'self' blob:", "manifest-src 'self'", `connect-src 'self' ${sites.join(' ')}`, "base-uri 'none'", "form-action 'none'", "object-src 'none'"];
+  const rules = ["default-src 'none'", "script-src 'self'", "worker-src 'self'", "style-src 'self'", `img-src 'self' blob: data:${process.env.VITE_EDITION === 'family' ? '' : ' https://macrosapp.goatcounter.com'}`, "media-src 'self' blob:", "manifest-src 'self'", `connect-src 'self' ${sites.join(' ')}`, "base-uri 'none'", "form-action 'none'", "object-src 'none'"];
   return { name: 'lock-down', apply: 'build' as const, transformIndexHtml: () => [{ tag: 'meta', attrs: { 'http-equiv': 'Content-Security-Policy', content: rules.join('; ') }, injectTo: 'head-prepend' as const }] };
 }
 export default defineConfig({
