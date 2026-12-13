@@ -12,7 +12,8 @@ const DAY = 864e5, ago = (key: string) => (Date.now() - Number(store.get(key) ??
 /** Small prompts at the top of Today. At most one shows, and each can be put off. */
 export default function Nudges({ show, gym, teen, onWeigh }: { show: boolean; gym?: Gym; teen: boolean; onWeigh: () => void }) {
   const [tick, setTick] = useState(0), [news, setNews] = useState<number | null>(null);
-  const days = useLiveQuery(async () => (await db.entries.orderBy('date').uniqueKeys()).length, []);
+  // Not uniqueKeys(): Safari on iPhone can't open that kind of cursor ("Unable to open cursor"), above all on an empty table.
+  const days = useLiveQuery(async () => new Set(await db.entries.orderBy('date').keys()).size, []);
   const lastPic = useLiveQuery(async () => (await db.bodyPics.orderBy('date').last())?.date ?? '', []);
   const lastKg = useLiveQuery(async () => (await db.weights.orderBy('date').last())?.date ?? '', []);
   void tick;
