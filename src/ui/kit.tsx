@@ -28,10 +28,13 @@ addEventListener('popstate', () => {
   if (skip) { skip = false; return; }
   if (steps && (history.state?.sheet ?? 0) < steps) { steps--; sheets.at(-1)?.close(); }
 });
+let frozenAt = 0, frozenOn = '';
 /** Where each page was scrolled to, so the phone's back button returns you to the same spot. */
 const scrolls = new Map<string, number>();
 let forward = false;
-const leave = () => { scrolls.set(location.hash, scrollY); forward = true; };
+// While a pop-up has the page pinned, the page's real place is where it was pinned.
+const here = () => (document.body.style.position === 'fixed' ? frozenAt : scrollY);
+const leave = () => { scrolls.set(location.hash, here()); forward = true; };
 function settle() {
   if (forward) { forward = false; return scrollTo(0, 0); }
   const y = scrolls.get(location.hash) ?? 0, until = Date.now() + 800;
@@ -39,7 +42,7 @@ function settle() {
   const tryIt = () => { scrollTo(0, y); if (y && Math.abs(scrollY - y) > 2 && Date.now() < until) requestAnimationFrame(tryIt); };
   tryIt();
 }
-addEventListener('popstate', () => { if (!forward) scrolls.set(lastHash, scrollY); });
+addEventListener('popstate', () => { if (!forward) scrolls.set(lastHash, here()); });
 let lastHash = location.hash;
 history.scrollRestoration = 'manual';
 export function go(path: string, replace = false) {
@@ -78,6 +81,19 @@ export function Header({ title, back, right }: { title: ReactNode; back?: boolea
       {right}
     </header>
   );
+}
+/**
+ * Stops the page behind a pop-up from scrolling. iPhones ignore the usual way (hiding the page's overflow) for finger
+ * scrolling, so the page is pinned in place where it was, and put back at the same spot when the last pop-up closes.
+ */
+function freeze() {
+  frozenAt = scrollY; frozenOn = location.hash;
+  Object.assign(document.body.style, { overflow: 'hidden', position: 'fixed', top: `-${frozenAt}px`, left: '0', right: '0', width: '100%' });
+}
+function unfreeze() {
+  Object.assign(document.body.style, { overflow: '', position: '', top: '', left: '', right: '', width: '' });
+  // Only back to the same spot if still on the same page. A new page keeps the place it opened at.
+  if (location.hash === frozenOn) scrollTo(0, frozenAt);
 }
 /** Pop-ups slide up from the bottom. Close one by swiping it down, tapping outside it, the ✕, or the phone's back button. */
 export function Sheet({ title, onClose, children, action }: { title: string; onClose: () => void; children: ReactNode; action?: ReactNode }) {
@@ -131,8 +147,8 @@ export function Sheet({ title, onClose, children, action }: { title: string; onC
     // iPhones put the keyboard over the page instead of shrinking it, which would hide the Save button. Lift the pop-up above it.
     const vv = window.visualViewport, lift = () => { if (wrap.current && vv) wrap.current.style.bottom = `${Math.max(0, innerHeight - vv.height - vv.offsetTop)}px`; };
     vv?.addEventListener('resize', lift); vv?.addEventListener('scroll', lift); lift();
-    document.body.style.overflow = 'hidden';
-    return () => { vv?.removeEventListener('resize', lift); vv?.removeEventListener('scroll', lift); removeEventListener('keydown', f); sheets.splice(sheets.indexOf(me), 1); sync(); if (!sheets.length) document.body.style.overflow = ''; if (!document.activeElement || document.activeElement === document.body) before?.focus?.(); };
+    if (sheets.length === 1) freeze();
+    return () => { vv?.removeEventListener('resize', lift); vv?.removeEventListener('scroll', lift); removeEventListener('keydown', f); sheets.splice(sheets.indexOf(me), 1); sync(); if (!sheets.length) unfreeze(); if (!document.activeElement || document.activeElement === document.body) before?.focus?.(); };
   }, []);
   return (
     <div ref={wrap} className="fixed inset-0 z-40 flex items-end justify-center bg-black/40" onClick={outside}>

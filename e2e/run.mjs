@@ -104,7 +104,6 @@ await page.getByLabel('Protein').fill('10'); await page.getByLabel('Fat, total')
 await shot('10-label');
 check('kJ converts to kcal', await page.getByText('= 402 kcal').isVisible());
 await btn('Save food').click(); await addIt();
-check('scanning stays open for the next packet', /scan/.test(page.url())); await btn('Done', true).click();
 await page.getByText('Test muesli').waitFor(); check('own food saved and logged', true);
 
 // --- Photo, with the AI's answer faked

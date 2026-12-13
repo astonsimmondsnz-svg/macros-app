@@ -1,27 +1,42 @@
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useEffect, useState } from 'react';
 import { dateKey, FIRST_DAY, niceDate } from '../lib/dates';
-import { db, foodToEntry, getProfile, macrosOf, SLOTS, type Entry, type MealSlot } from '../lib/db';
+import { db, foodToEntry, getPortions, getProfile, macrosOf, portionKey, setPortions, SLOTS, type Entry, type MealSlot } from '../lib/db';
 import { withMicro } from '../lib/foods';
 import { NUTRIENTS, show, targetFor } from '../lib/nutrients';
 import type { Food, Portion } from '../lib/types';
 import { COLORS, cx, g1, n0, Num, Sheet, toast } from './kit';
 
 /** Pick an amount, see the numbers change, save. Used for adding and for editing. */
-export default function FoodSheet({ food, grams: start, count, date, slot: startSlot, entry, onClose, onDone }: { food: Food; grams?: number; count?: number; date: string; slot: MealSlot; entry?: Entry; onClose: () => void; onDone: () => void }) {
-  const units: Portion[] = [{ label: 'g', grams: 1 }, ...food.portions];
+export default function FoodSheet({ food, grams: start, count, date, slot: startSlot, entry, onClose, onDone, onPickMore, asked }: { asked?: boolean; food: Food; grams?: number; count?: number; date: string; slot: MealSlot; entry?: Entry; onClose: () => void; onDone: () => void; onPickMore?: () => void }) {
+  // Your own portions come first, then the ones the food came with. A unit is kept by its name, so the list can grow.
+  const key = portionKey(food), mine = useLiveQuery(async () => (await getPortions())[key] ?? [], [key]);
+  const units: (Portion & { own?: boolean })[] = [{ label: 'g', grams: 1 }, ...(mine ?? []).map((p) => ({ ...p, own: true })), ...food.portions.filter((p) => !mine?.some((m) => m.label === p.label))];
   const piece = food.portions[0];
   const useUnit = start === undefined && piece;
-  const [unit, setUnit] = useState(useUnit ? 1 : 0);
+  const [unitName, setUnitName] = useState(useUnit ? piece.label : 'g'), [touched, setTouched] = useState(false);
   const [qty, setQty] = useState<number | null>(useUnit ? (count ?? 1) : (start ?? 100));
   const [slot, setSlot] = useState(startSlot), [day, setDay] = useState(entry?.date ?? date);
+  const [naming, setNaming] = useState<string | null>(null);
+  const unit = Math.max(0, units.findIndex((u) => u.label === unitName));
   const grams = Math.round((qty ?? 0) * units[unit].grams * 10) / 10;
   const m = macrosOf(food.per100, grams);
+  // When adding, start with your own portion if you saved one, unless you typed an amount.
+  useEffect(() => { if (mine?.length && !asked && !touched && !entry) { setUnitName(mine[0].label); setQty(count ?? 1); } }, [mine?.length]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const pick = (i: number) => {
-    setUnit(i);
+    setTouched(true);
+    setUnitName(units[i].label);
     setQty(i === 0 ? Math.round(grams) || 100 : Math.max(0.5, Math.round((grams / units[i].grams) * 2) / 2));
   };
+  const keep = async () => {
+    const label = (naming ?? '').trim();
+    if (!label || !grams) return;
+    await setPortions(key, [{ label, grams }, ...(mine ?? []).filter((p) => p.label.toLowerCase() !== label.toLowerCase())].slice(0, 20));
+    setNaming(null); setUnitName(label); setQty(1); setTouched(true);
+    toast(`Saved "${label}" as ${g1(grams)} g`);
+  };
+  const drop = async (label: string) => { const was = mine ?? []; await setPortions(key, was.filter((p) => p.label !== label)); setUnitName('g'); setQty(grams || 100); toast(`Removed "${label}"`, () => void setPortions(key, was)); };
   const save = async () => {
     if (!grams) return;
     if (entry) { await db.entries.update(entry.id!, { grams, slot, date: day }); toast(day !== entry.date ? `Moved to ${niceDate(day).toLowerCase()}` : 'Saved', () => void db.entries.put(entry)); }
@@ -55,11 +70,19 @@ export default function FoodSheet({ food, grams: start, count, date, slot: start
         <button aria-label="More" className="btn2 h-12 w-12 text-xl !p-0" onClick={() => setQty((qty ?? 0) + step)}>+</button>
       </div>
       <div className="mt-3 flex flex-wrap gap-2">
-        {units.map((u, i) => <button key={i} onClick={() => pick(i)} aria-pressed={unit === i} className={cx('min-h-11 rounded-full border px-3 text-sm', unit === i ? 'border-brand-600 bg-brand-50 font-semibold text-brand-700' : 'border-surface-border')}>{i === 0 ? 'grams' : `${u.label} (${g1(u.grams)} g)`}</button>)}
+        {units.map((u, i) => <button key={u.label} onClick={() => pick(i)} aria-pressed={unit === i} className={cx('min-h-11 rounded-full border px-3 text-sm', unit === i ? 'border-brand-600 bg-brand-50 font-semibold text-brand-700' : 'border-surface-border')}>{i === 0 ? 'grams' : `${u.own ? '★ ' : ''}${u.label} (${g1(u.grams)} g)`}</button>)}
       </div>
+      {naming === null ? <div className="mt-1 flex flex-wrap gap-x-4">
+        {grams > 0 && <button className="min-h-11 text-sm font-medium text-brand-700" onClick={() => setNaming('')}>Save {g1(grams)} g as my portion</button>}
+        {units[unit].own && <button className="min-h-11 text-sm text-ink-muted underline" onClick={() => void drop(units[unit].label)}>Remove "{units[unit].label}"</button>}
+      </div> : <div className="mt-2 flex items-end gap-2">
+        <label className="block flex-1 text-xs font-medium text-ink-muted">Name for {g1(grams)} g<input autoFocus className="field mt-1 text-ink" maxLength={40} placeholder="e.g. My bowl" value={naming} onChange={(e) => setNaming(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && void keep()} /></label>
+        <button className="btn !py-2.5" disabled={!naming.trim()} onClick={() => void keep()}>Save</button>
+      </div>}
       <InIt food={food} grams={grams} />
       <div className="mt-4"><SlotPicker value={slot} onChange={setSlot} /></div>
       {entry && <DayField value={day} onChange={setDay} />}
+      {onPickMore && <button className="mt-3 min-h-11 text-sm font-medium text-brand-700" onClick={onPickMore}>Pick several foods to move, copy or delete</button>}
     </Sheet>
   );
 }

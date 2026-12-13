@@ -188,3 +188,13 @@ export function smoothBurn(previous: number | null, now: number): number {
   if (previous === null) return now;
   return previous + Math.max(-MAX_WEEKLY_CHANGE, Math.min(MAX_WEEKLY_CHANGE, now - previous));
 }
+
+/**
+ * When going over a target is worth flagging. Food labels are allowed to be about 20% off, a logged day is never exact,
+ * and what moves your weight is the weekly average, so a few calories or grams over means nothing. Calories show as
+ * over past 10% and at least 100 kcal; carbs and fat past 15% and at least 10 g. Protein is a minimum, never a limit.
+ */
+export function wayOver(kind: 'kcal' | 'carbs' | 'fat' | 'protein', eaten: number, target: number): boolean {
+  if (kind === 'protein' || target <= 0) return false;
+  return kind === 'kcal' ? eaten > target * 1.1 && eaten - target >= 100 : eaten > target * 1.15 && eaten - target >= 10;
+}

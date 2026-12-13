@@ -18,7 +18,7 @@ export default function AddScreen({ q }: { q: URLSearchParams }) {
   const [text, setText] = useState('');
   const [found, setFound] = useState<Food[] | null>(null);
   const [err, setErr] = useState('');
-  const [pick, setPick] = useState<{ food: Food; grams?: number; count?: number } | null>(null);
+  const [pick, setPick] = useState<{ food: Food; grams?: number; count?: number; asked?: boolean } | null>(null);
   const [custom, setCustom] = useState(false);
   const [change, setChange] = useState<CustomFood | null>(null);
   const [recipe, setRecipe] = useState<{ old?: CustomFood; meal?: SavedMeal; start?: { name: string; items: Item[] } } | null>(null);
@@ -58,7 +58,7 @@ export default function AddScreen({ q }: { q: URLSearchParams }) {
             <div className="overflow-hidden rounded-3xl border border-surface-border bg-surface divide-y divide-surface-border">
               {list.map(({ food, grams }) => (
                 <div key={food.id} className="flex items-center">
-                <button onClick={() => setPick({ food, grams, count: amount.count })} className="flex min-w-0 flex-1 items-center gap-3 py-3 pl-4 pr-2 text-left active:bg-surface-alt">
+                <button onClick={() => setPick({ food, grams, count: amount.count, asked: !!found && (amount.grams !== undefined || amount.count !== undefined) })} className="flex min-w-0 flex-1 items-center gap-3 py-3 pl-4 pr-2 text-left active:bg-surface-alt">
                   <div className="min-w-0 flex-1"><div className="text-sm font-medium leading-snug">{food.name}</div><div className="truncate text-xs text-ink-muted">{[food.brand, `P ${g1(food.per100.protein)} · C ${g1(food.per100.carbs)} · F ${g1(food.per100.fat)}`].filter(Boolean).join(' · ')}</div></div>
                   <div className="text-right"><div className="text-sm font-semibold tabular-nums">{n0((food.per100.kcal * (grams ?? 100)) / 100)}</div><div className="text-xs text-ink-muted">{g1(grams ?? 100)} g</div></div>
                 </button>

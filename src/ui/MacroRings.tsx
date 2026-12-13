@@ -1,6 +1,7 @@
 import { useId } from 'react';
 import type { Macros } from '../lib/plan';
 import { COLORS, cx, g1, n0 } from './kit';
+import { wayOver } from '../lib/plan';
 
 /** Calories and macros for the day. Tap it for everything you ate, down to vitamins, and where it came from. */
 export default function MacroRings({ totals, goals, left, onToggle, onOpen, low }: { totals: Macros; goals: Macros; left: boolean; onToggle: () => void; onOpen?: () => void; low?: string[] }) {
@@ -39,7 +40,7 @@ function Ring({ value, goal }: { value: number; goal: number }) {
       <svg width={size} height={size} className="-rotate-90" aria-hidden>
         <defs><linearGradient id={id} x1="1" y1="0" x2="0" y2="0.6"><stop offset="0" stopColor={COLORS.kcal.from} /><stop offset="0.75" stopColor={COLORS.kcal.stroke} /></linearGradient></defs>
         <circle cx={size / 2} cy={size / 2} r={r} stroke={COLORS.kcal.track} strokeWidth={w} fill="none" />
-        {pct > 0 && <circle cx={size / 2} cy={size / 2} r={r} stroke={goal > 0 && value > goal * 1.05 ? 'var(--over)' : `url(#${id})`} strokeWidth={w} fill="none" strokeDasharray={c} strokeDashoffset={c * (1 - pct)} strokeLinecap="round" className="ring-stroke" />}
+        {pct > 0 && <circle cx={size / 2} cy={size / 2} r={r} stroke={wayOver('kcal', value, goal) ? 'var(--over)' : `url(#${id})`} strokeWidth={w} fill="none" strokeDasharray={c} strokeDashoffset={c * (1 - pct)} strokeLinecap="round" className="ring-stroke" />}
       </svg>
       <div className="absolute inset-0 flex items-center justify-center text-base font-semibold tabular-nums text-ink">{goal > 0 ? Math.round((value / goal) * 100) : 0}%</div>
     </div>
@@ -51,7 +52,7 @@ function Bar({ label, k, v, g, left }: { label: string; k: 'protein' | 'carbs' |
     <div>
       <div className="text-xs font-medium text-ink-muted">{label}</div>
       <div className="mb-1.5 text-sm tabular-nums text-ink"><b className="text-base font-semibold">{g1(left ? Math.abs(d) : v)}g</b><span className="text-xs text-ink-muted"> {left ? (d >= 0 ? 'left' : 'over') : `/ ${Math.round(g)}`}</span></div>
-      <div className="h-2.5 overflow-hidden rounded-full" style={{ background: COLORS[k].track }}><div className="h-full rounded-full transition-all duration-500" style={{ width: `${w}%`, background: k !== 'protein' && g > 0 && v > g * 1.1 ? 'var(--over)' : COLORS[k].fill }} /></div>
+      <div className="h-2.5 overflow-hidden rounded-full" style={{ background: COLORS[k].track }}><div className="h-full rounded-full transition-all duration-500" style={{ width: `${w}%`, background: wayOver(k, v, g) ? 'var(--over)' : COLORS[k].fill }} /></div>
     </div>
   );
 }

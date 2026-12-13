@@ -60,9 +60,6 @@ input[type='number']::-webkit-inner-spin-button { -webkit-appearance: none; }
 .grow { animation: grow 0.5s ease-out; }
 /* Before the app has started, follow the phone, so dark mode doesn't flash white. */
 @media (prefers-color-scheme: dark) { html:not(.themed), html:not(.themed) body { background: #0b1020; } }
-/* Water: a gradient fill that eases slowly to each new amount, like a level settling. */
-.water-fill { background: linear-gradient(90deg, var(--water-2), var(--water)); transition: width 1.6s cubic-bezier(0.25, 0.8, 0.3, 1); }
-@media (prefers-reduced-motion: reduce) { .water-fill { transition: none; } }
 
 /* Rest is over: the bar pulses so you notice even with the sound off. */
 @keyframes go-flash { 50% { filter: brightness(1.35); } }

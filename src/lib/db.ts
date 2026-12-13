@@ -262,11 +262,13 @@ const item = (v: any) => !!v && text(v.name) && num(v.grams, 0, 100000) && food(
 const grouped = (v: any) => v == null || (typeof v === 'object' && text(v.id) && text(v.name));
 const maybe = (v: unknown, lo = 0, hi = 1e6) => v == null || num(v, lo, hi), planned = (v: any, named: unknown = true) => !!v && (named === false || text(v.ex)) && num(v.sets, 0, 50) && num(v.min, 0, 1000) && num(v.max, 0, 1000) && num(v.rir, 0, 20) && num(v.rest, 0, 3600);
 /** The only things the app keeps under a name of its own. */
-const KV = ['profile', 'setup', 'feels'];
+const KV = ['profile', 'setup', 'feels', 'portions'];
+/** Your own portions: a short name and a weight, for each food. */
+const portionsOk = (v: any) => !!v && typeof v === 'object' && !Array.isArray(v) && Object.keys(v).length <= 5000 && Object.values(v).every((l: any) => Array.isArray(l) && l.length <= 20 && l.every((p: any) => p && text(p.label, 40) && num(p.grams, 0.1, 10000)));
 const CHECK: Record<(typeof TABLES)[number], (r: any) => boolean> = {
   entries: (r) => item(r) && day(r.date) && SLOTS.includes(r.slot) && grouped(r.group), weights: (r) => day(r.date) && num(r.kg, 20, 500), marks: (r) => day(r.date) && ['complete', 'partial', 'fasted'].includes(r.status),
   foods: (r) => text(r.id) && text(r.name) && food(r.per100) && Array.isArray(r.portions) && (!r.recipe || (Array.isArray(r.recipe.items) && r.recipe.items.every(item))), meals: (r) => text(r.name) && Array.isArray(r.items) && r.items.every(item),
-  plans: (r) => day(r.from) && num(r.burn, 0, 20000) && Array.isArray(r.days) && r.days.length === 7 && r.days.every(food), corrections: (r) => text(r.key) && num(r.ai) && num(r.final), kv: (r) => KV.includes(r.key),
+  plans: (r) => day(r.from) && num(r.burn, 0, 20000) && Array.isArray(r.days) && r.days.length === 7 && r.days.every(food), corrections: (r) => text(r.key) && num(r.ai) && num(r.final), kv: (r) => KV.includes(r.key) && (r.key !== 'portions' || portionsOk(r.value)),
   routines: (r) => text(r.name) && Array.isArray(r.items) && r.items.every(planned), workouts: (r) => day(r.date) && num(r.start, 0, 1e14) && maybe(r.end, 0, 1e14) && Array.isArray(r.items) && r.items.every((i: any) => i && text(i.ex) && (i.name == null || text(i.name)) && planned(i.scheme, false) && i.target && Array.isArray(i.target.reps) && Array.isArray(i.sets) && i.sets.every((s: any) => s && maybe(s.kg, 0, 2000) && maybe(s.reps, 0, 10000))),
   exercises: (r) => text(r.id) && text(r.name) && Object.hasOwn(KIND, r.kind) && [r.main, r.also].every((l) => Array.isArray(l) && l.every((m) => MUSCLES.includes(m))), exprefs: (r) => text(r.id) && maybe(r.step) && maybe(r.bar) && (r.note == null || text(r.note, 2000)), measures: (r) => day(r.date) && SITES.every((s) => maybe(r[s], 0, 500)), water: (r) => day(r.date) && num(r.ml, 0, 100000),
   activities: (r) => day(r.date) && num(r.end, 0, 1e14) && num(r.minutes) && r.minutes > 0 && r.minutes <= 24 * 60 && text(r.kind) && ['light', 'moderate', 'hard'].includes(r.effort) && (r.name == null || text(r.name)),
@@ -313,3 +315,13 @@ export async function tidyPhotos() {
   const used = new Set((await db.entries.filter((e) => !!e.photoId).toArray()).map((e) => e.photoId!));
   await db.photos.bulkDelete(((await db.photos.toCollection().primaryKeys()) as number[]).filter((id) => !used.has(id)));
 }
+
+/** Your own amounts for a food, such as "my bowl = 320 g". Kept by food, so they show up every time you log it. */
+export type MyPortions = Record<string, Portion[]>;
+export const portionKey = (f: { id: string; name: string }) => f.id || `name:${f.name.trim().toLowerCase()}`;
+export const getPortions = async (): Promise<MyPortions> => (await db.kv.get('portions'))?.value ?? {};
+export const setPortions = (key: string, list: Portion[]) => db.transaction('rw', db.kv, async () => {
+  const all: MyPortions = { ...(await getPortions()) };
+  if (list.length) all[key] = list; else delete all[key];
+  await db.kv.put({ key: 'portions', value: all });
+});

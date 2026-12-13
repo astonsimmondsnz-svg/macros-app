@@ -17,7 +17,7 @@ export default function ScanScreen({ q, profile }: { q: URLSearchParams; profile
   const track = useRef<MediaStreamTrack | null>(null);
   const paused = useRef(false);
   const [err, setErr] = useState('');
-  const [torch, setTorch] = useState<boolean | null>(null), [added, setAdded] = useState(0);
+  const [torch, setTorch] = useState<boolean | null>(null);
   const [busy, setBusy] = useState(false);
   const [typed, setTyped] = useState('');
   const [food, setFood] = useState<Food | null>(null);
@@ -77,7 +77,7 @@ export default function ScanScreen({ q, profile }: { q: URLSearchParams; profile
   const again = () => { setFood(null); setMiss(null); setLabel(false); setTyped(''); paused.current = false; };
   return (
     <>
-      <Header back title="Scan a barcode" right={<div className="flex gap-2">{torch !== null && <button className="btn2 !py-2" aria-pressed={torch} onClick={async () => { await track.current?.applyConstraints({ advanced: [{ torch: !torch } as any] }).catch(() => {}); setTorch(!torch); }}>{torch ? 'Light off' : 'Light on'}</button>}{added > 0 && <button className="btn !py-2" onClick={() => go(date === dateKey() ? '/' : `/?d=${date}`, true)}>Done</button>}</div>} />
+      <Header back title="Scan a barcode" right={<div className="flex gap-2">{torch !== null && <button className="btn2 !py-2" aria-pressed={torch} onClick={async () => { await track.current?.applyConstraints({ advanced: [{ torch: !torch } as any] }).catch(() => {}); setTorch(!torch); }}>{torch ? 'Light off' : 'Light on'}</button>}</div>} />
       {err ? <Note tone="warn">{err}</Note> : (
         <div className="relative aspect-[4/3] overflow-hidden rounded-3xl bg-black">
           <video ref={video} muted playsInline className="h-full w-full object-cover" />
@@ -97,7 +97,7 @@ export default function ScanScreen({ q, profile }: { q: URLSearchParams; profile
         <button className="btn2" disabled={!validBarcode(typed) || busy}>Look up</button>
       </form>
       {typed.length >= 12 && !validBarcode(typed) && <p className="mt-1 text-xs text-ink-muted">That number doesn't add up yet. Check each digit.</p>}
-      {food && <FoodSheet food={food} date={date} slot={slot} onClose={again} onDone={() => { setAdded((n) => n + 1); again(); }} />}
+      {food && <FoodSheet food={food} date={date} slot={slot} onClose={again} onDone={() => go(date === dateKey() ? '/' : `/?d=${date}`, true)} />}
       {label && miss && <CustomFoodSheet barcode={miss.code} aiKey={profile.aiKey} onClose={() => setLabel(false)} onSaved={(f) => { setLabel(false); setMiss(null); setFood(f); }} />}
     </>
   );

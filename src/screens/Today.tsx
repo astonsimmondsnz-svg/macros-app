@@ -1,7 +1,7 @@
 import { store } from '../lib/store';
 import { useLiveQuery } from 'dexie-react-hooks';
 import type React from 'react';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { addDays, dateKey, dayFrom, FIRST_DAY, niceDate } from '../lib/dates';
 import { nextRoutine, useGym } from '../lib/gym';
 import { analyse, checkIn, db, guessSlot, macrosOf, SLOTS, sum, targetOn, type Entry, type MealSlot, type Profile } from '../lib/db';
@@ -13,7 +13,7 @@ import { isTeen } from '../lib/plan';
 import MacroRings from '../ui/MacroRings';
 import Nudges from '../ui/Nudges';
 import WaterCard from '../ui/Water';
-import { foodWater, linesOf, namesOf, newGroup, suggestName, toItems, type Line } from '../lib/meals';
+import { copies, foodWater, linesOf, namesOf, newGroup, suggestName, toItems, type Line } from '../lib/meals';
 import { nameOf } from '../lib/activities';
 
 const EMOJI: Record<MealSlot, string> = { breakfast: '🥣', lunch: '🥗', dinner: '🍽️', snack: '🍎' };
@@ -37,6 +37,10 @@ export default function Today({ profile, q }: { profile: Profile; q: URLSearchPa
   const [open, setOpen] = useState<Set<MealSlot>>(new Set());
   // The round + button tucks away while you scroll down to read, and comes back as soon as you scroll up.
   const [tucked, setTucked] = useState(false);
+  // Picking several foods at once, to move, copy or delete them together. Null when not picking.
+  const [sel, setSel] = useState<Set<number> | null>(null), [moving, setMoving] = useState<'move' | 'copy' | null>(null);
+  const flip = (ids: number[], on?: boolean) => { const x = new Set(sel ?? []), all = ids.every((i) => x.has(i)), want = on ?? !all; ids.forEach((i) => (want ? x.add(i) : x.delete(i))); setSel(x); };
+  useEffect(() => setSel(null), [date]);
   useEffect(() => {
     let y = scrollY;
     const f = () => { const now = scrollY, end = now + innerHeight >= document.documentElement.scrollHeight - 40; if (Math.abs(now - y) > 8) { setTucked(now > y && now > 120 && !end); y = now; } };
@@ -110,7 +114,7 @@ export default function Today({ profile, q }: { profile: Profile; q: URLSearchPa
                 {items.length > 0 && <span className="text-sm tabular-nums text-ink-muted">{n0(t.kcal)} kcal</span>}
                 <button aria-label={`Add to ${slot}`} onClick={() => add(slot)} className="h-11 w-11 text-2xl text-brand-700">+</button>
               </div>
-              <Lines lines={linesOf(items)} onSave={items.length > 1 ? () => setSave({ slot, items }) : undefined} open={open.has(slot)} onOpen={() => { const x = new Set(open); if (x.has(slot)) x.delete(slot); else x.add(slot); setOpen(x); }} show={(l) => (l.kind === 'one' ? <Row key={l.e.id} e={l.e} onClick={() => setEdit(l.e)} /> : <GroupRow key={l.id} line={l} onEdit={setEdit} onMore={() => setGroup(l)} />)} />
+              <Lines lines={linesOf(items)} onSave={items.length > 1 ? () => setSave({ slot, items }) : undefined} open={open.has(slot)} onOpen={() => { const x = new Set(open); if (x.has(slot)) x.delete(slot); else x.add(slot); setOpen(x); }} picking={!!sel} show={(l) => (l.kind === 'one' ? <Row key={l.e.id} e={l.e} picked={sel ? sel.has(l.e.id!) : undefined} onHold={() => flip([l.e.id!], true)} onClick={() => (sel ? flip([l.e.id!]) : setEdit(l.e))} /> : <GroupRow key={l.id} line={l} picked={sel ? l.items.every((e) => sel.has(e.id!)) : undefined} onPick={() => flip(l.items.map((e) => e.id!))} onEdit={(e) => (sel ? flip([e.id!]) : setEdit(e))} onMore={() => setGroup(l)} />)} />
               {last.length > 0 && <button onClick={() => void copyTo(last, date)} className="flex min-h-11 w-full items-center gap-2 border-t border-surface-border px-4 py-2 text-left text-xs text-ink-muted active:bg-surface-alt"><Icon small d="M9 9h10v11H9zM5 15V4h10" /><span className="min-w-0 flex-1 truncate">Same as {date === today ? 'yesterday' : 'the day before'}: {namesOf(last)}</span><span className="tabular-nums">{n0(sum(last).kcal)}</span></button>}
             </section>
           );
@@ -125,7 +129,7 @@ export default function Today({ profile, q }: { profile: Profile; q: URLSearchPa
       {date < today && (!day || day.status === 'empty') && <div className="mt-4 text-center text-sm text-ink-muted">Nothing logged, so this day is skipped. <button className="underline min-h-11" onClick={() => mark('fasted')}>I really ate nothing</button></div>}
       {day?.status === 'fasted' && <div className="mt-4 text-center text-sm text-ink-muted">Counted as a day of eating nothing. <button className="min-h-11 underline" onClick={() => mark(null)}>Undo</button></div>}
 
-      <button data-tour="log" onClick={() => setMenu(true)} aria-label="Log food" className={cx('fixed bottom-24 right-4 z-20 flex h-16 w-16 items-center justify-center rounded-full bg-brand-600 text-white shadow-lg shadow-brand-600/30 transition-all duration-200 active:bg-brand-800', tucked && 'pointer-events-none translate-y-24 opacity-0')}>
+      <button data-tour="log" onClick={() => setMenu(true)} aria-label="Log food" className={cx('fixed bottom-24 right-4 z-20 flex h-16 w-16 items-center justify-center rounded-full bg-brand-600 text-white shadow-lg shadow-brand-600/30 transition-all duration-200 active:bg-brand-800', (tucked || sel) && 'pointer-events-none translate-y-24 opacity-0')}>
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.5} strokeLinecap="round" className="h-8 w-8" aria-hidden><path d="M12 5v14M5 12h14" /></svg>
       </button>
 
@@ -139,7 +143,9 @@ export default function Today({ profile, q }: { profile: Profile; q: URLSearchPa
           <div className="mt-3 grid grid-cols-2 gap-3"><button onClick={() => { setMenu(false); setCopy(true); }} className="btn2">Copy a day</button><button onClick={() => { setMenu(false); setQuick({ slot: guessSlot() }); }} className="btn2">Just enter calories</button></div>
         </Sheet>
       )}
-      {edit && (edit.source === 'quick' ? <Quick date={date} slot={edit.slot} entry={edit} onClose={() => setEdit(null)} /> : <FoodSheet food={entryFood(edit)} entry={edit} grams={edit.grams} date={date} slot={edit.slot} onClose={() => setEdit(null)} onDone={() => setEdit(null)} />)}
+      {edit && (edit.source === 'quick' ? <Quick date={date} slot={edit.slot} entry={edit} onClose={() => setEdit(null)} /> : <FoodSheet food={entryFood(edit)} entry={edit} grams={edit.grams} date={date} slot={edit.slot} onClose={() => setEdit(null)} onDone={() => setEdit(null)} onPickMore={() => { setEdit(null); flip([edit.id!], true); }} />)}
+      {sel && <Picked list={entries.filter((e) => sel.has(e.id!))} onMove={() => setMoving('move')} onCopy={() => setMoving('copy')} onDone={() => setSel(null)} />}
+      {sel && moving && <MoveSheet copy={moving === 'copy'} list={entries.filter((e) => sel.has(e.id!))} date={date} onClose={() => setMoving(null)} onDone={() => { setMoving(null); setSel(null); }} />}
       {quick && <Quick date={date} {...quick} onClose={() => setQuick(null)} />}
       {copy && <CopyMeals date={date} onClose={() => setCopy(false)} />}
       {weigh && <Weigh date={date} kg={weight?.kg ?? null} last={a.now?.trendKg ?? profile.startKg} onClose={() => setWeigh(false)} />}
@@ -150,7 +156,8 @@ export default function Today({ profile, q }: { profile: Profile; q: URLSearchPa
 }
 const Icon = ({ d, small }: { d: string; small?: boolean }) => <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.9} strokeLinecap="round" strokeLinejoin="round" className={small ? 'h-4 w-4 shrink-0' : 'h-6 w-6 shrink-0'} aria-hidden><path d={d} /></svg>;
 /** The biggest food in a meal first. The rest fold away under one line until you open them. */
-function Lines({ lines, open, onOpen, onSave, show }: { lines: Line[]; open: boolean; onOpen: () => void; onSave?: () => void; show: (l: Line) => React.ReactNode }) {
+function Lines({ lines, open: opened, onOpen, onSave, show, picking }: { lines: Line[]; open: boolean; onOpen: () => void; onSave?: () => void; show: (l: Line) => React.ReactNode; picking?: boolean }) {
+  const open = opened || !!picking;
   const kcal = (l: Line) => sum(l.kind === 'one' ? [l.e] : l.items).kcal, name = (l: Line) => (l.kind === 'one' ? l.e.name.split(',')[0] : l.name);
   const fold = lines.length > 1, top = new Set(fold ? [lines.reduce((a, b) => (kcal(b) > kcal(a) ? b : a))] : lines), rest = lines.filter((l) => !top.has(l));
   return (
@@ -176,13 +183,30 @@ function Thumb({ id }: { id?: number }) {
   useEffect(() => { if (!photo) return; const u = URL.createObjectURL(photo.blob); setUrl(u); return () => URL.revokeObjectURL(u); }, [photo]);
   return url ? <img src={url} alt="" className="h-10 w-10 shrink-0 rounded-lg object-cover" /> : null;
 }
-function Row({ e, onClick, inner }: { e: Entry; onClick: () => void; inner?: boolean }) {
+/** Press and hold for about half a second. Moving your finger, as when scrolling, cancels it. */
+function useHold(f?: () => void) {
+  const t = useRef(0), at = useRef<{ x: number; y: number } | null>(null), held = useRef(false);
+  const stop = () => { clearTimeout(t.current); at.current = null; };
+  return {
+    held,
+    on: f ? {
+      onPointerDown: (e: React.PointerEvent) => { held.current = false; at.current = { x: e.clientX, y: e.clientY }; t.current = window.setTimeout(() => { held.current = true; navigator.vibrate?.(15); f(); }, 480); },
+      onPointerMove: (e: React.PointerEvent) => { if (at.current && Math.hypot(e.clientX - at.current.x, e.clientY - at.current.y) > 10) stop(); },
+      onPointerUp: stop, onPointerCancel: stop, onPointerLeave: stop,
+      onContextMenu: (e: React.MouseEvent) => e.preventDefault(),
+    } : {},
+  };
+}
+const Tick = ({ on }: { on: boolean }) => <span aria-hidden className={cx('flex h-6 w-6 shrink-0 items-center justify-center rounded-md border-2 text-white', on ? 'border-brand-600 bg-brand-600' : 'border-ink-muted/60')}>{on && <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth={4} strokeLinecap="round" strokeLinejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5" /></svg>}</span>;
+function Row({ e, onClick, inner, picked, onHold }: { e: Entry; onClick: () => void; inner?: boolean; picked?: boolean; onHold?: () => void }) {
+  const hold = useHold(onHold);
   const m = macrosOf(e.per100, e.grams);
   const photo = useLiveQuery(() => (e.photoId ? db.photos.get(e.photoId) : undefined), [e.photoId]);
   const [url, setUrl] = useState('');
   useEffect(() => { if (!photo) return; const u = URL.createObjectURL(photo.blob); setUrl(u); return () => URL.revokeObjectURL(u); }, [photo]);
   return (
-    <button onClick={onClick} className={cx('flex w-full items-center gap-3 border-t border-surface-border py-2.5 pr-4 text-left active:bg-surface-alt', inner ? 'pl-12' : 'pl-4')}>
+    <button {...hold.on} onClick={() => { if (hold.held.current) { hold.held.current = false; return; } onClick(); }} role={picked === undefined ? undefined : 'checkbox'} aria-checked={picked} className={cx('flex w-full select-none items-center gap-3 border-t border-surface-border py-2.5 pr-4 text-left active:bg-surface-alt', inner ? 'pl-12' : 'pl-4', picked && 'bg-brand-50')} style={{ WebkitTouchCallout: 'none' }}>
+      {picked !== undefined && <Tick on={picked} />}
       {url && <img src={url} alt="" className="h-10 w-10 rounded-lg object-cover" />}
       <div className="min-w-0 flex-1">
         <div className="truncate text-sm font-medium text-ink">{e.name}</div>
@@ -227,13 +251,14 @@ export function Weigh({ date, kg, last, onClose }: { date: string; kg: number | 
   );
 }
 /** A meal made of several foods, shown as one line. Tap to see what's in it. */
-function GroupRow({ line, onEdit, onMore }: { line: Extract<Line, { kind: 'group' }>; onEdit: (e: Entry) => void; onMore: () => void }) {
-  const [open, setOpen] = useState(false);
+function GroupRow({ line, onEdit, onMore, picked, onPick }: { line: Extract<Line, { kind: 'group' }>; onEdit: (e: Entry) => void; onMore: () => void; picked?: boolean; onPick: () => void }) {
+  const [open, setOpen] = useState(false), hold = useHold(picked === undefined ? onPick : undefined);
   const m = sum(line.items);
   return (
     <div className="border-t border-surface-border">
       <div className="flex items-center">
-        <button aria-expanded={open} onClick={() => setOpen(!open)} className="flex min-w-0 flex-1 items-center gap-2 py-2.5 pl-3 text-left active:bg-surface-alt">
+        <button {...hold.on} aria-expanded={picked === undefined ? open : undefined} role={picked === undefined ? undefined : 'checkbox'} aria-checked={picked} onClick={() => { if (hold.held.current) { hold.held.current = false; return; } if (picked !== undefined) onPick(); else setOpen(!open); }} className={cx('flex min-w-0 flex-1 select-none items-center gap-2 py-2.5 pl-3 text-left active:bg-surface-alt', picked && 'bg-brand-50')} style={{ WebkitTouchCallout: 'none' }}>
+          {picked !== undefined && <Tick on={picked} />}
           <Thumb id={line.items.find((e) => e.photoId)?.photoId} />
           <svg viewBox="0 0 24 24" className={cx('h-5 w-5 shrink-0 text-ink-muted transition-transform', open && 'rotate-90')} fill="none" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="m9 6 6 6-6 6" /></svg>
           <div className="min-w-0 flex-1">
@@ -242,7 +267,7 @@ function GroupRow({ line, onEdit, onMore }: { line: Extract<Line, { kind: 'group
           </div>
           <div className="text-right"><div className="text-sm font-semibold tabular-nums">{n0(m.kcal)}</div><div className="text-xs tabular-nums text-ink-muted">P {g1(m.protein)} · C {g1(m.carbs)} · F {g1(m.fat)}</div></div>
         </button>
-        <button aria-label={`Options for ${line.name}`} onClick={onMore} className="h-11 w-10 shrink-0 text-xl text-ink-muted">⋯</button>
+        {picked === undefined && <button aria-label={`Options for ${line.name}`} onClick={onMore} className="h-11 w-10 shrink-0 text-xl text-ink-muted">⋯</button>}
       </div>
       {open && <div className="bg-surface-alt">{line.items.map((e) => <Row key={e.id} inner e={e} onClick={() => onEdit(e)} />)}</div>}
     </div>
@@ -303,6 +328,46 @@ function GroupSheet({ line, onClose }: { line: Extract<Line, { kind: 'group' }>;
         <button className="btn2 w-full" onClick={async () => { await regroup(line.items, undefined); toast('Split into separate foods', () => restore(line.items)); onClose(); }}>Split into separate foods</button>
         <button className="btn2 w-full text-bad" onClick={async () => { await db.entries.bulkDelete(line.items.map((e) => e.id!)); toast(`${line.name} removed`, () => restore(line.items)); onClose(); }}>Delete the whole meal</button>
       </div>
+    </Sheet>
+  );
+}
+
+/** The bar along the bottom while picking foods. */
+function Picked({ list, onMove, onCopy, onDone }: { list: Entry[]; onMove: () => void; onCopy: () => void; onDone: () => void }) {
+  const n = list.length;
+  const remove = async () => { await db.entries.bulkDelete(list.map((e) => e.id!)); toast(`${n} ${n === 1 ? 'food' : 'foods'} deleted`, () => void db.transaction('rw', db.entries, () => db.entries.bulkPut(list))); onDone(); };
+  return (
+    <div role="region" aria-label="Picked foods" className="fixed inset-x-0 bottom-0 z-40 border-t border-surface-border bg-surface pb-safe shadow-[0_-4px_16px_rgba(0,0,0,0.08)]">
+      <div className="mx-auto max-w-md px-4 pt-3">
+        <div className="mb-2 flex items-center"><span className="flex-1 text-sm font-medium">{n ? `${n} picked · ${n0(sum(list).kcal)} kcal` : 'Tap foods to pick them'}</span><button className="min-h-11 px-2 text-sm font-medium text-brand-700" onClick={onDone}>Cancel</button></div>
+        <div className="grid grid-cols-3 gap-2"><button className="btn2" disabled={!n} onClick={onMove}>Move</button><button className="btn2" disabled={!n} onClick={onCopy}>Copy</button><button className="btn2 text-bad" disabled={!n} onClick={() => void remove()}>Delete</button></div>
+      </div>
+    </div>
+  );
+}
+/** Where picked foods go: another day, another meal, or both. Copying leaves the originals where they are. */
+function MoveSheet({ copy, list, date, onClose, onDone }: { copy: boolean; list: Entry[]; date: string; onClose: () => void; onDone: () => void }) {
+  const today = dateKey(), [day, setDay] = useState(copy && date !== today ? today : date), [slot, setSlot] = useState<MealSlot | 'same'>('same');
+  const n = list.length, what = `${n} ${n === 1 ? 'food' : 'foods'}`, where = day === today ? 'today' : niceDate(day).toLowerCase();
+  const go2 = async () => {
+    if (copy) {
+      const rows = copies(list, day).map((e) => (slot === 'same' ? e : { ...e, slot }));
+      const ids = await db.entries.bulkAdd(rows, { allKeys: true });
+      toast(`Copied ${what} to ${where}`, () => void db.entries.bulkDelete(ids as number[]));
+    } else {
+      await db.transaction('rw', db.entries, () => Promise.all(list.map((e) => db.entries.update(e.id!, { date: day, ...(slot === 'same' ? {} : { slot }) }))));
+      toast(`Moved ${what}${day !== date ? ` to ${where}` : ''}`, () => void db.transaction('rw', db.entries, () => db.entries.bulkPut(list)));
+    }
+    onDone();
+  };
+  const same = !copy && day === date && slot === 'same';
+  return (
+    <Sheet title={copy ? `Copy ${what}` : `Move ${what}`} onClose={onClose} action={<button className="btn w-full" disabled={same} onClick={() => void go2()}>{copy ? 'Copy' : 'Move'} to {where}</button>}>
+      <DayField value={day} onChange={setDay} />
+      <div role="radiogroup" aria-label="Which meal" className="mt-4 flex flex-wrap gap-2">
+        {(['same', ...SLOTS] as const).map((s) => <button key={s} role="radio" aria-checked={slot === s} onClick={() => setSlot(s)} className={cx('min-h-11 rounded-full border px-4 text-sm capitalize', slot === s ? 'border-brand-600 bg-brand-50 font-semibold text-brand-700' : 'border-surface-border')}>{s === 'same' ? 'Same meals' : s}</button>)}
+      </div>
+      <p className="mt-3 text-xs text-ink-muted">{slot === 'same' ? 'Each food stays in the meal it was in.' : `All of them go into ${slot}.`}</p>
     </Sheet>
   );
 }

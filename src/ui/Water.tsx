@@ -53,12 +53,49 @@ export default function WaterCard({ date, trainedMin, food }: { date: string; tr
   );
 }
 
-/** One bar, full at the goal. It eases to each new amount, slowly, the way a level settles. */
+/**
+ * One bar, full at the goal. On each new amount the water flows slowly to its new length, its rounded end leaning a
+ * little as it goes, the way water tilts when it moves, then settles still. No bumps run along it.
+ */
 function WaterBar({ part }: { part: number }) {
-  const pct = Math.max(0, Math.min(100, part * 100));
+  const target = Math.max(0, Math.min(1, part)), box = useRef<HTMLSpanElement>(null), fill = useRef<SVGPathElement>(null);
+  const live = useRef({ level: 0, goal: -1, energy: 0, t: 0, run: 0, last: 0 });
+  useEffect(() => {
+    const m = live.current, first = m.goal < 0, jump = Math.abs(target - Math.max(0, m.goal));
+    m.goal = target;
+    if (!first && jump > 0.001) m.energy = Math.min(1, m.energy + 0.6);
+    const draw = () => {
+      const W = box.current?.clientWidth ?? 300, H = 12, r = H / 2, L = m.level * W;
+      if (L < 0.5) return fill.current?.setAttribute('d', '');
+      // The far end: a half circle, leaning forward and back as the water moves.
+      const lean = 3.5 * m.energy * Math.sin(m.t * 5.5), cap = Math.min(r, L);
+      let d = `M0 0H${Math.max(0, L - cap)}`;
+      for (let i = 0; i <= 12; i++) {
+        const y = (i / 12) * H, k = (y - r) / r;
+        const x = Math.max(0, L - cap + cap * Math.sqrt(Math.max(0, 1 - k * k)) + lean * (0.5 - y / H));
+        d += `L${x.toFixed(2)} ${y.toFixed(2)}`;
+      }
+      fill.current?.setAttribute('d', `${d}L0 ${H}Z`);
+    };
+    if (still()) { m.level = target; m.energy = 0; draw(); return; }
+    const step = (now: number) => {
+      const dt = Math.min(0.05, m.last ? (now - m.last) / 1000 : 0.016);
+      m.last = now; m.t += dt;
+      m.level += (m.goal - m.level) * (1 - Math.exp(-dt / 0.45));
+      m.energy *= Math.exp(-dt / 0.9);
+      draw();
+      m.run = Math.abs(m.goal - m.level) < 0.0005 && m.energy < 0.01 ? 0 : requestAnimationFrame(step);
+    };
+    cancelAnimationFrame(m.run); m.last = 0; m.run = requestAnimationFrame(step);
+    const ro = new ResizeObserver(draw); if (box.current) ro.observe(box.current);
+    return () => { cancelAnimationFrame(m.run); m.run = 0; ro.disconnect(); };
+  }, [target]);
   return (
-    <span className="relative mt-2 block h-3 overflow-hidden rounded-full bg-surface-track" aria-hidden>
-      <span className="water-fill grow absolute inset-y-0 left-0 rounded-full" style={{ width: `${pct}%`, opacity: pct ? 1 : 0 }} />
+    <span ref={box} className="relative mt-2 block h-3 overflow-hidden rounded-full bg-surface-track" aria-hidden>
+      <svg className="absolute inset-0 h-full w-full" preserveAspectRatio="none">
+        <defs><linearGradient id="wb" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stopColor="var(--water-2)" /><stop offset="1" stopColor="var(--water)" /></linearGradient></defs>
+        <path ref={fill} fill="url(#wb)" />
+      </svg>
     </span>
   );
 }
