@@ -15,6 +15,7 @@ export const inAppBrowser = () => inApp() || otherIPhoneBrowser();
 export function OpenInBrowser({ compact }: { compact?: boolean }) {
   const [copied, setCopied] = useState(false);
   if (!inAppBrowser() || installed()) return null;
+  // Safari opens an x-safari-https link itself on iOS 17 and later, whichever app it was tapped in.
   const url = location.origin + location.pathname + location.search;
   const android = /Android/i.test(ua());
   const chrome = `intent://${location.host}${location.pathname}${location.search}#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url=${encodeURIComponent(url)};end`;
@@ -24,10 +25,11 @@ export function OpenInBrowser({ compact }: { compact?: boolean }) {
       <div className="font-semibold">{android ? 'Open this in Chrome first' : 'Open this in Safari first'}</div>
       {!compact && <p className="mt-1">{inApp() ? "You're in a small built-in browser (like Messenger's)." : "This browser can't reliably put the app on an iPhone's home screen."} Anything you set up here won't come with you, so switch now, before you start.</p>}
       <div className="mt-2 flex gap-2">
-        {android && <a className="btn flex-1 justify-center" href={chrome}>Open in Chrome</a>}
-        <button className={android ? 'btn2' : 'btn flex-1'} onClick={() => void copy()}>{copied ? 'Link copied' : 'Copy link'}</button>
+        {android ? <a className="btn flex-1 justify-center" href={chrome}>Open in Chrome</a>
+          : <a className="btn flex-1 justify-center" href={`x-safari-${url}`}>Open in Safari</a>}
+        <button className="btn2" onClick={() => void copy()}>{copied ? 'Link copied' : 'Copy link'}</button>
       </div>
-      {!android && <p className="mt-2">{inApp() ? 'Tap the compass, or ⋯ then "Open in Safari". Or copy' : 'Copy'} the link, open Safari, and paste it into the address bar.</p>}
+      {!android && <p className="mt-2">If the button does nothing, tap Copy link, open Safari, tap the address bar at the top and choose <b>Paste and Go</b>.</p>}
       {android && copied && <p className="mt-2">Now open Chrome and paste it into the address bar.</p>}
     </div>
   );
