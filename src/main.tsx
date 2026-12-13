@@ -4,7 +4,8 @@ import { createRoot } from 'react-dom/client';
 import './index.css';
 import './lib/theme';
 import './lib/install';
-import { getProfile, saveBackup, tidyPhotos, type Profile } from './lib/db';
+import { db, getProfile, NOTES, saveBackup, tidyPhotos, type Profile } from './lib/db';
+import { store } from './lib/store';
 import { dateKey } from './lib/dates';
 import { warmUp } from './lib/foods';
 import AddScreen from './screens/Add';
@@ -54,18 +55,37 @@ function Nav({ path }: { path: string }) {
     </nav>
   );
 }
+/** What broke, kept so the error screen can show it: a screenshot of it says what to fix. */
+let lastError = '';
+const note = (e: unknown) => { const x = e as Error; lastError = `${x?.name ?? 'Error'}: ${x?.message ?? String(e)}\n${(x?.stack ?? '').split('\n').slice(0, 4).join('\n')}`; };
+addEventListener('error', (e) => { if (!lastError) note(e.error ?? e.message); });
+addEventListener('unhandledrejection', (e) => { if (!lastError) note(e.reason); });
 /** Shown in place of a blank screen if something breaks, with a way to get your data out first. */
 function Broken() {
+  const [copied, setCopied] = useState(false);
+  const details = `${lastError || 'No details'}\n${navigator.userAgent}\n${matchMedia('(display-mode: standalone)').matches ? 'home screen' : 'browser'} · ${location.href}`;
+  const restart = async () => {
+    if (!confirm('Delete everything in this app on this phone and start setup again? Save a backup first if you have anything you want to keep.')) return;
+    try { db.close(); } catch { /* already closed */ }
+    await new Promise((done) => { const r = indexedDB.deleteDatabase(db.name); r.onsuccess = r.onerror = r.onblocked = () => done(null); });
+    NOTES.forEach((k) => store.remove(k)); store.remove('onboarding');
+    location.hash = '/'; location.reload();
+  };
   return (
     <main className="mx-auto max-w-md px-4 pt-safe"><div className="card mt-10 space-y-3"><h1 className="text-lg font-semibold">Something went wrong</h1>
       <p className="text-sm text-ink-muted">Your food, weights and workouts are still saved on this phone. Reloading usually fixes it. If it keeps happening, save a backup first so nothing can be lost.</p>
       <button className="btn w-full" onClick={() => location.reload()}>Reload</button><button className="btn2 w-full" onClick={() => void saveBackup().catch(() => {})}>Save backup</button>
-      <button className="btn2 w-full" onClick={() => { location.hash = '/'; location.reload(); }}>Go to Today</button></div></main>
+      <button className="btn2 w-full" onClick={() => { location.hash = '/'; location.reload(); }}>Go to Today</button>
+      <div className="rounded-2xl bg-surface-alt p-3"><div className="text-sm font-medium">If it keeps happening</div>
+        <p className="mt-1 text-sm text-ink-muted">Take a screenshot of this and send it to the person who shared the app.</p>
+        <pre className="mt-2 max-h-48 overflow-auto whitespace-pre-wrap break-words text-xs" aria-label="Error details">{details}</pre>
+        <button className="btn2 mt-2 w-full" onClick={() => void navigator.clipboard.writeText(details).then(() => setCopied(true), () => {})}>{copied ? 'Copied' : 'Copy details'}</button></div>
+      <button className="min-h-11 w-full text-sm text-bad underline" onClick={() => void restart()}>Start again from setup</button></div></main>
   );
 }
 class Guard extends Component<{ children: ReactNode }, { broken: boolean }> {
   state = { broken: false };
-  static getDerivedStateFromError() { return { broken: true }; }
+  static getDerivedStateFromError(e: unknown) { note(e); return { broken: true }; }
   render() { return this.state.broken ? <Broken /> : this.props.children; }
 }
 /** Today's date, checked again each time the app comes back to the front, so a phone left on overnight logs to the right day. */
@@ -81,7 +101,7 @@ function useDay() {
 function App() {
   useDay();
   const [path, q] = useRoute();
-  const profile = useLiveQuery<Profile | null | 'broken', undefined>(() => getProfile().catch(() => 'broken' as const), [], undefined);
+  const profile = useLiveQuery<Profile | null | 'broken', undefined>(() => getProfile().catch((e) => { note(e); return 'broken' as const; }), [], undefined);
   useEffect(() => warmUp(), []);
   if (profile === undefined) return null;
   if (profile === 'broken') return <Broken />;
