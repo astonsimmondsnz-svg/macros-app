@@ -127,7 +127,11 @@ if (import.meta.env.PROD && 'serviceWorker' in navigator) {
   const had = !!navigator.serviceWorker.controller;
   let stale = false;
   navigator.serviceWorker.addEventListener('controllerchange', () => { if (had) stale = true; });
-  document.addEventListener('visibilitychange', () => { if (stale && document.hidden) location.reload(); });
+  // Opening the camera or a photo picker also hides the app. Reloading then would throw away the photo
+  // as it comes back, so wait until the next time the app is left some other way.
+  let picking = 0;
+  document.addEventListener('click', (e) => { if ((e.target as HTMLInputElement | null)?.type === 'file') picking = Date.now(); }, true);
+  document.addEventListener('visibilitychange', () => { if (stale && document.hidden && Date.now() - picking > 3000) location.reload(); });
   navigator.serviceWorker.register('./sw.js').catch(() => {});
 }
 // A page still running the old version can ask for a file the new version no longer has.

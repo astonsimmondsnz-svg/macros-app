@@ -10,3 +10,13 @@ describe('works on iPhone', () => {
     expect(bad).toEqual([]);
   });
 });
+
+describe('taking a photo', () => {
+  it('does not load a waiting update while the camera or a photo picker is open, which would lose the photo', () => {
+    const main = readFileSync('src/main.tsx', 'utf8');
+    const reload = main.split('\n').find((l) => /document\.hidden\)?[^\n]*location\.reload\(\)/.test(l));
+    expect(reload).toBeDefined();
+    expect(reload).toMatch(/picking/);
+    expect(main).toMatch(/type === 'file'\) picking = Date\.now\(\)/);
+  });
+});
