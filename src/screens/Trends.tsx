@@ -7,10 +7,11 @@ import { forecast } from '../lib/insights';
 import { setsIn, useGym, weekStart } from '../lib/gym';
 import { isTeen } from '../lib/plan';
 import Chart from '../ui/Chart';
-import { COLORS, cx, go, Header, n0, Tabs, signed } from '../ui/kit';
+import { COLORS, cx, go, Header, n0, Sheet, Tabs, signed } from '../ui/kit';
+import { Weigh } from './Today';
 
 export default function Trends({ profile }: { profile: Profile }) {
-  const [span, setSpan] = useState(30);
+  const [span, setSpan] = useState(30), [list, setList] = useState(false), [fix, setFix] = useState<{ date: string; kg: number } | null>(null);
   const a = useLiveQuery(() => analyse(profile), [profile, dateKey()]);
   if (!a) return null;
   const today = dateKey();
@@ -52,9 +53,20 @@ export default function Trends({ profile }: { profile: Profile }) {
         <div className="text-3xl font-semibold tabular-nums">{(now?.trendKg ?? profile.startKg).toFixed(1)} <span className="text-base font-normal text-ink-muted">kg trend{perWeek !== null && `, ${signed(perWeek, 2)} kg a week`}</span></div>
         <Chart label="Scale weight and weight trend" dates={dates} fmt={(n) => n.toFixed(1)} series={[{ name: 'Scale', kind: 'dots', color: 'var(--dot)', values: dates.map((d) => w.get(d) ?? null) }, { name: 'Trend', kind: 'line', color: 'var(--protein)', area: true, values: trend }]} />
         <p className="mt-1 text-xs text-ink-muted">Dots are weigh-ins. The line ignores day-to-day water swings.</p>
+        {a.weights.length > 0 && <button className="mt-1 min-h-11 text-sm font-medium text-brand-700" onClick={() => setList(true)}>See all weigh-ins</button>}
         {goalLine && <div className="mt-3 rounded-2xl bg-brand-50 p-3 text-sm text-good">{goalLine}</div>}
       </section>
       {!isTeen(profile) && <BodyCard />}
+      {list && <Sheet title="Your weigh-ins" onClose={() => setList(false)}>
+        <p className="mb-1 text-xs text-ink-muted">Tap one to change or delete it.</p>
+        {[...a.weights].reverse().map((x, i, all) => { const prev = all[i + 1]; return (
+          <button key={x.date} onClick={() => setFix(x)} className="flex min-h-12 w-full items-center gap-3 border-b border-surface-border text-left active:bg-surface-alt">
+            <span className="flex-1">{niceDate(x.date)}{x.date < addDays(today, -6) && <span className="text-ink-muted"> {new Date(x.date + 'T12:00').getFullYear() !== new Date().getFullYear() ? new Date(x.date + 'T12:00').getFullYear() : ''}</span>}</span>
+            {prev && <span className="text-xs tabular-nums text-ink-muted">{signed(x.kg - prev.kg)}</span>}
+            <span className="w-20 text-right font-semibold tabular-nums">{x.kg} kg</span>
+          </button>); })}
+      </Sheet>}
+      {fix && <Weigh date={fix.date} kg={fix.kg} last={now?.trendKg ?? fix.kg} onClose={() => setFix(null)} />}
       <section className="card mt-4">
         <h2 className="eyebrow">Calories eaten</h2>
         <div className="text-3xl font-semibold tabular-nums">{avg === null ? '–' : n0(avg)} <span className="text-base font-normal text-ink-muted">a day on average</span></div>

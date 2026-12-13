@@ -81,7 +81,7 @@ export function Header({ title, back, right }: { title: ReactNode; back?: boolea
 }
 /** Pop-ups slide up from the bottom. Close one by swiping it down, tapping outside it, the ✕, or the phone's back button. */
 export function Sheet({ title, onClose, children, action }: { title: string; onClose: () => void; children: ReactNode; action?: ReactNode }) {
-  const ref = useRef<HTMLDivElement>(null), body = useRef<HTMLDivElement>(null);
+  const ref = useRef<HTMLDivElement>(null), body = useRef<HTMLDivElement>(null), wrap = useRef<HTMLDivElement>(null);
   const close = useRef(onClose);
   close.current = onClose;
   // Dragging down from the top bar, or from the content when it's scrolled to the top, pulls the pop-up down.
@@ -128,11 +128,14 @@ export function Sheet({ title, onClose, children, action }: { title: string; onC
     };
     sheets.push(me); sync();
     addEventListener('keydown', f);
+    // iPhones put the keyboard over the page instead of shrinking it, which would hide the Save button. Lift the pop-up above it.
+    const vv = window.visualViewport, lift = () => { if (wrap.current && vv) wrap.current.style.bottom = `${Math.max(0, innerHeight - vv.height - vv.offsetTop)}px`; };
+    vv?.addEventListener('resize', lift); vv?.addEventListener('scroll', lift); lift();
     document.body.style.overflow = 'hidden';
-    return () => { removeEventListener('keydown', f); sheets.splice(sheets.indexOf(me), 1); sync(); if (!sheets.length) document.body.style.overflow = ''; if (!document.activeElement || document.activeElement === document.body) before?.focus?.(); };
+    return () => { vv?.removeEventListener('resize', lift); vv?.removeEventListener('scroll', lift); removeEventListener('keydown', f); sheets.splice(sheets.indexOf(me), 1); sync(); if (!sheets.length) document.body.style.overflow = ''; if (!document.activeElement || document.activeElement === document.body) before?.focus?.(); };
   }, []);
   return (
-    <div className="fixed inset-0 z-40 flex items-end justify-center bg-black/40" onClick={outside}>
+    <div ref={wrap} className="fixed inset-0 z-40 flex items-end justify-center bg-black/40" onClick={outside}>
       <div ref={ref} tabIndex={-1} role="dialog" aria-modal="true" aria-label={title} className="sheet w-full max-w-md rounded-t-3xl bg-surface max-h-[92dvh] flex flex-col outline-none" onClick={(e) => e.stopPropagation()} onInput={(e) => { if ((e.target as HTMLElement).matches('input:not([type=checkbox]):not([type=radio]):not([type=search]),textarea')) typed.current = true; }}
         onTouchStart={start} onTouchMove={move} onTouchEnd={end} onTouchCancel={end} style={dy ? { transform: `translateY(${dy}px)`, transition: drag.current?.on ? 'none' : undefined } : { transition: 'transform 0.2s ease-out' }}>
         <div className="px-4 pt-2 pb-2">
@@ -142,7 +145,7 @@ export function Sheet({ title, onClose, children, action }: { title: string; onC
             <button onClick={onClose} aria-label="Close" className="-mr-2 flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-ink-muted active:bg-surface-alt"><svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round" aria-hidden><path d="M6 6l12 12M18 6 6 18" /></svg></button>
           </div>
         </div>
-        <div ref={body} className="overflow-y-auto overscroll-contain px-4 pb-4 flex-1">{children}</div>
+        <div ref={body} className={cx('overflow-y-auto overscroll-contain px-4 flex-1', action ? 'pb-4' : 'pb-safe-4')}>{children}</div>
         {action && <div className="border-t border-surface-border px-4 pt-3 pb-safe">{action}</div>}
       </div>
     </div>

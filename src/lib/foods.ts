@@ -51,7 +51,8 @@ export const searchPlain = (q: string, limit = 8) => ask<Food[]>({ type: 'search
 export const plainFoods = (ids: string[]) => ask<(Food | null)[]>({ type: 'foods', ids });
 
 /** Foods you log often or lately, with the amount you last used. */
-export async function regulars(limit = 20): Promise<{ food: Food; grams: number }[]> {
+/** What you log most, recent logs counting more. With a meal, what you usually have at that meal comes first. The amount is the one you had last time. */
+export async function regulars(limit = 20, slot?: string): Promise<{ food: Food; grams: number }[]> {
   const recent = await db.entries.orderBy('ts').reverse().limit(400).toArray();
   const m = new Map<string, { food: Food; grams: number; score: number }>();
   for (const e of recent) {
@@ -59,7 +60,7 @@ export async function regulars(limit = 20): Promise<{ food: Food; grams: number 
     const key = e.foodId ?? fold(e.name);
     const age = (Date.now() - e.ts) / 86400000;
     const hit = m.get(key);
-    const pts = Math.pow(0.5, age / 14);
+    const pts = Math.pow(0.5, age / 14) * (slot && e.slot === slot ? 4 : 1);
     if (hit) hit.score += pts;
     else m.set(key, { grams: e.grams, score: pts, food: { id: key, name: e.name, brand: e.brand, per100: e.per100, micro: e.micro, source: e.source, portions: e.portions ?? [], rank: 0 } });
   }

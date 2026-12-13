@@ -74,9 +74,9 @@ await page.getByLabel('Search foods').fill('150g '); await wait(500); check('typ
 await page.goto(base + `#/add?d=${yesterday}&s=lunch`); await page.getByLabel('Search foods').waitFor(); check('the add screen names the meal and day', (await page.getByRole('heading', { level: 1 }).innerText()) === 'Add to lunch · yesterday');
 
 // --- What's new shows only the newest update
-await page.evaluate((k) => localStorage.setItem(k, '11'), PRE + 'news'); await page.goto(base + '?n=1#/'); await btn('Show me').click(); await dlg.waitFor(); await wait(); await shot('news');
+await page.evaluate((k) => localStorage.setItem(k, '13'), PRE + 'news'); await page.goto(base + '?n=1#/'); await btn('Show me').click(); await dlg.waitFor(); await wait(); await shot('news');
 const news = await dlg.innerText();
-check("what's new lists this update only", /A tidier app/.test(news) && /Safer backups/.test(news) && !/My equipment/.test(news) && !/53 more exercises/.test(news));
+check("what's new lists this update only", /Calmer water/.test(news) && /All your weigh-ins/.test(news) && !/Water, made simpler/.test(news) && !/A tidier app/.test(news));
 await btn('Got it').click(); await shut(); check('and then stays away', (await btn('Show me').count()) === 0);
 
 // --- Weigh-in reminder after a few days without one

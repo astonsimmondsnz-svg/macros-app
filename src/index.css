@@ -40,6 +40,7 @@ input, select, textarea { font-size: 16px; }
 input[type='number']::-webkit-inner-spin-button { -webkit-appearance: none; }
 ::placeholder { color: rgb(var(--muted)); opacity: 0.85; }
 .pb-safe { padding-bottom: max(env(safe-area-inset-bottom, 0px), 12px); }
+.pb-safe-4 { padding-bottom: max(env(safe-area-inset-bottom, 0px), 16px); }
 .pt-safe { padding-top: max(env(safe-area-inset-top, 0px), 8px); }
 .ring-stroke { transition: stroke-dashoffset 0.6s ease; }
 :focus-visible { outline: 2px solid rgb(var(--brand-ink)); outline-offset: 2px; }
@@ -59,11 +60,10 @@ input[type='number']::-webkit-inner-spin-button { -webkit-appearance: none; }
 .grow { animation: grow 0.5s ease-out; }
 /* Before the app has started, follow the phone, so dark mode doesn't flash white. */
 @media (prefers-color-scheme: dark) { html:not(.themed), html:not(.themed) body { background: #0b1020; } }
-/* Water: a gradient fill that sloshes a little past where it's going, its front edge rippling while it moves. */
-.water-fill { background: linear-gradient(90deg, var(--water-2), var(--water)); transition: width 0.9s cubic-bezier(0.3, 1.35, 0.5, 1), height 1s cubic-bezier(0.3, 1.3, 0.5, 1), border-radius 0.3s; }
-.water-edge { animation: bob 0.45s linear infinite; }
-.wave { animation: drift-wave 3s linear infinite; }
-.wave.slow { animation-duration: 5s; animation-direction: reverse; }
-@keyframes drift-wave { to { transform: translateX(-50%); } }
-@keyframes bob { to { transform: translateY(-50%); } }
-@media (prefers-reduced-motion: reduce) { .water-edge { display: none; } }
+/* Water: a gradient fill that eases slowly to each new amount, like a level settling. */
+.water-fill { background: linear-gradient(90deg, var(--water-2), var(--water)); transition: width 1.6s cubic-bezier(0.25, 0.8, 0.3, 1); }
+@media (prefers-reduced-motion: reduce) { .water-fill { transition: none; } }
+
+/* Rest is over: the bar pulses so you notice even with the sound off. */
+@keyframes go-flash { 50% { filter: brightness(1.35); } }
+.go-flash { animation: go-flash 0.6s ease-in-out 4; }

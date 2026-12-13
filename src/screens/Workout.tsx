@@ -15,7 +15,11 @@ import { setText } from './Exercise';
 const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 let audio: AudioContext | undefined;
 /** Must run inside a tap, or the phone blocks the sound later. */
-const wakeSound = () => { try { audio ??= new AudioContext(); void audio.resume(); } catch { /* no sound, still vibrates */ } };
+const wakeSound = () => {
+  // On iPhone the silent switch mutes web sound unless the page says it is playing something on purpose.
+  try { const s = (navigator as Navigator & { audioSession?: { type: string } }).audioSession; if (s) s.type = 'playback'; } catch { /* older phones */ }
+  try { audio ??= new AudioContext(); void audio.resume(); } catch { /* no sound, still vibrates */ }
+};
 function ring() {
   navigator.vibrate?.([200, 100, 200]);
   if (!audio) return;
@@ -202,7 +206,7 @@ function RestBar({ rest, set }: { rest: Rest; set: (r: Rest | null) => void }) {
   useEffect(() => { if (!over) return; if (Date.now() - rest.until < 3000) ring(); const t = setTimeout(() => set(null), 4000); return () => clearTimeout(t); }, [over]);
   const by = (s: number) => set({ until: Math.max(Date.now(), rest.until) + s * 1000, total: rest.total + s });
   return (
-    <div className="fixed inset-x-0 bottom-0 z-30 bg-night pb-safe text-white">
+    <div className={cx('fixed inset-x-0 bottom-0 z-30 pb-safe text-white transition-colors', over ? 'go-flash bg-brand-600' : 'bg-night')}>
       <div className="h-1 bg-emerald-400" style={{ width: `${Math.min(100, Math.max(0, (left / rest.total) * 100))}%` }} />
       <div className="mx-auto flex max-w-md items-center gap-2 px-4 pt-2">
         <div role="timer" aria-label="Rest" className="flex-1 text-2xl font-semibold tabular-nums">{over ? 'Go' : clock(left)} <span className="text-sm font-normal text-slate-300">{!over && 'rest'}</span></div>

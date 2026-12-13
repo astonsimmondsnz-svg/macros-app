@@ -35,6 +35,13 @@ export default function Today({ profile, q }: { profile: Profile; q: URLSearchPa
   const [save, setSave] = useState<{ slot: MealSlot; items: Entry[] } | null>(null);
   const [group, setGroup] = useState<Extract<Line, { kind: 'group' }> | null>(null);
   const [open, setOpen] = useState<Set<MealSlot>>(new Set());
+  // The round + button tucks away while you scroll down to read, and comes back as soon as you scroll up.
+  const [tucked, setTucked] = useState(false);
+  useEffect(() => {
+    let y = scrollY;
+    const f = () => { const now = scrollY, end = now + innerHeight >= document.documentElement.scrollHeight - 40; if (Math.abs(now - y) > 8) { setTucked(now > y && now > 120 && !end); y = now; } };
+    addEventListener('scroll', f, { passive: true }); return () => removeEventListener('scroll', f);
+  }, []);
   useEffect(() => store.set('left', left ? '1' : '0'), [left]);
   if (!a || !entries) return null;
 
@@ -118,7 +125,7 @@ export default function Today({ profile, q }: { profile: Profile; q: URLSearchPa
       {date < today && (!day || day.status === 'empty') && <div className="mt-4 text-center text-sm text-ink-muted">Nothing logged, so this day is skipped. <button className="underline min-h-11" onClick={() => mark('fasted')}>I really ate nothing</button></div>}
       {day?.status === 'fasted' && <div className="mt-4 text-center text-sm text-ink-muted">Counted as a day of eating nothing. <button className="min-h-11 underline" onClick={() => mark(null)}>Undo</button></div>}
 
-      <button data-tour="log" onClick={() => setMenu(true)} aria-label="Log food" className="fixed bottom-24 right-4 z-20 flex h-16 w-16 items-center justify-center rounded-full bg-brand-600 text-white shadow-lg shadow-brand-600/30 active:bg-brand-800">
+      <button data-tour="log" onClick={() => setMenu(true)} aria-label="Log food" className={cx('fixed bottom-24 right-4 z-20 flex h-16 w-16 items-center justify-center rounded-full bg-brand-600 text-white shadow-lg shadow-brand-600/30 transition-all duration-200 active:bg-brand-800', tucked && 'pointer-events-none translate-y-24 opacity-0')}>
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.5} strokeLinecap="round" className="h-8 w-8" aria-hidden><path d="M12 5v14M5 12h14" /></svg>
       </button>
 
@@ -207,7 +214,7 @@ function Quick({ date, slot: startSlot, entry, onClose }: { date: string; slot: 
     </Sheet>
   );
 }
-function Weigh({ date, kg, last, onClose }: { date: string; kg: number | null; last: number; onClose: () => void }) {
+export function Weigh({ date, kg, last, onClose }: { date: string; kg: number | null; last: number; onClose: () => void }) {
   const [v, set] = useState<number | null>(kg);
   const bad = v !== null && (v < 30 || v > 350);
   const odd = v !== null && !bad && Math.abs(v - last) > last * 0.06;

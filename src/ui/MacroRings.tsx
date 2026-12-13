@@ -10,11 +10,11 @@ export default function MacroRings({ totals, goals, left, onToggle, onOpen, low 
       <div className="flex items-center justify-between px-5 pt-4">
         <div className="eyebrow">{left ? (diff >= 0 ? 'Calories left' : 'Calories over target') : 'Calories eaten'}</div>
         <div role="group" aria-label="Show calories" className="flex rounded-full bg-surface-sunk p-0.5 text-xs font-medium">
-          {([[true, 'Left'], [false, 'Eaten']] as const).map(([v, t]) => <button key={t} aria-pressed={left === v} onClick={() => left !== v && onToggle()} className={cx('min-h-9 rounded-full px-3', left === v ? 'bg-surface text-ink shadow-sm' : 'text-ink-muted')}>{t}</button>)}
+          {([[true, 'Left'], [false, 'Eaten']] as const).map(([v, t]) => <button key={t} aria-pressed={left === v} onClick={() => left !== v && onToggle()} className={cx('min-h-11 rounded-full px-4', left === v ? 'bg-surface text-ink shadow-sm' : 'text-ink-muted')}>{t}</button>)}
         </div>
       </div>
       <button onClick={onOpen} aria-label="See all your nutrition for this day" className="block w-full px-5 pb-5 pt-1 text-left">
-        <div className="mb-4 flex items-center justify-between">
+        <div className="mb-4 mt-2 flex items-center justify-between">
           <div>
             <div className="text-5xl font-semibold tabular-nums tracking-tight text-ink">{n0(left ? Math.abs(diff) : totals.kcal)}</div>
             <div className="mt-1 text-sm tabular-nums text-ink-muted">{left ? `${n0(totals.kcal)} eaten of ${n0(goals.kcal)}` : `of ${n0(goals.kcal)} kcal`}</div>
@@ -39,7 +39,7 @@ function Ring({ value, goal }: { value: number; goal: number }) {
       <svg width={size} height={size} className="-rotate-90" aria-hidden>
         <defs><linearGradient id={id} x1="1" y1="0" x2="0" y2="0.6"><stop offset="0" stopColor={COLORS.kcal.from} /><stop offset="0.75" stopColor={COLORS.kcal.stroke} /></linearGradient></defs>
         <circle cx={size / 2} cy={size / 2} r={r} stroke={COLORS.kcal.track} strokeWidth={w} fill="none" />
-        {pct > 0 && <circle cx={size / 2} cy={size / 2} r={r} stroke={`url(#${id})`} strokeWidth={w} fill="none" strokeDasharray={c} strokeDashoffset={c * (1 - pct)} strokeLinecap="round" className="ring-stroke" />}
+        {pct > 0 && <circle cx={size / 2} cy={size / 2} r={r} stroke={goal > 0 && value > goal * 1.05 ? 'var(--over)' : `url(#${id})`} strokeWidth={w} fill="none" strokeDasharray={c} strokeDashoffset={c * (1 - pct)} strokeLinecap="round" className="ring-stroke" />}
       </svg>
       <div className="absolute inset-0 flex items-center justify-center text-base font-semibold tabular-nums text-ink">{goal > 0 ? Math.round((value / goal) * 100) : 0}%</div>
     </div>
@@ -51,7 +51,7 @@ function Bar({ label, k, v, g, left }: { label: string; k: 'protein' | 'carbs' |
     <div>
       <div className="text-xs font-medium text-ink-muted">{label}</div>
       <div className="mb-1.5 text-sm tabular-nums text-ink"><b className="text-base font-semibold">{g1(left ? Math.abs(d) : v)}g</b><span className="text-xs text-ink-muted"> {left ? (d >= 0 ? 'left' : 'over') : `/ ${Math.round(g)}`}</span></div>
-      <div className="h-2.5 overflow-hidden rounded-full" style={{ background: COLORS[k].track }}><div className="h-full rounded-full transition-all duration-500" style={{ width: `${w}%`, background: COLORS[k].fill }} /></div>
+      <div className="h-2.5 overflow-hidden rounded-full" style={{ background: COLORS[k].track }}><div className="h-full rounded-full transition-all duration-500" style={{ width: `${w}%`, background: k !== 'protein' && g > 0 && v > g * 1.1 ? 'var(--over)' : COLORS[k].fill }} /></div>
     </div>
   );
 }

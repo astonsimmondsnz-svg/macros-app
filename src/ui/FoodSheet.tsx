@@ -24,7 +24,7 @@ export default function FoodSheet({ food, grams: start, count, date, slot: start
   };
   const save = async () => {
     if (!grams) return;
-    if (entry) { await db.entries.update(entry.id!, { grams, slot, date: day }); if (day !== entry.date) toast(`Moved to ${niceDate(day).toLowerCase()}`, () => void db.entries.put(entry)); }
+    if (entry) { await db.entries.update(entry.id!, { grams, slot, date: day }); toast(day !== entry.date ? `Moved to ${niceDate(day).toLowerCase()}` : 'Saved', () => void db.entries.put(entry)); }
     else {
       const id = await db.entries.add(foodToEntry(food, grams, date, slot));
       toast(`Added to ${slot}`, () => void db.entries.delete(id));

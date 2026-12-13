@@ -1,6 +1,6 @@
 import { store } from '../lib/store';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { useEffect, useState, useSyncExternalStore } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { addDays, niceDate } from '../lib/dates';
 import { db } from '../lib/db';
 import { foodWater, waterGoal } from '../lib/meals';
@@ -41,7 +41,7 @@ export default function WaterCard({ date, trainedMin, food }: { date: string; tr
     <section className="card mt-3 !p-3" aria-label="Water">
       <div className="flex items-center gap-2">
         <button onClick={() => setOpen(true)} className="flex min-h-11 min-w-0 flex-1 items-center gap-2 text-left" aria-label={`Water: ${litres(drunk)} of ${litres(goal)} drunk. Change or see more`}>
-          <Drop />
+          <Glass small calm part={drunk / goal} />
           <span className="min-w-0"><span className="block font-semibold tabular-nums">{litres(drunk)} <span className="font-normal text-ink-muted">of {litres(goal)}{drunk >= goal && ' ✓'}</span></span><span className="block truncate text-xs text-ink-muted">{drunk >= goal ? 'Goal reached' : `${litres(goal - drunk)} to go`}{extra > 0 && ` · ${litres(extra)} extra for training`}</span></span>
         </button>
         {drunk > 0 && <button onClick={() => void addWater(date, -glass)} aria-label={`Take off a glass of water, ${glass} ml`} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-xl font-semibold leading-none active:opacity-80" style={{ background: 'var(--water-soft)', color: 'var(--water)' }}><span aria-hidden>−</span></button>}
@@ -52,35 +52,68 @@ export default function WaterCard({ date, trainedMin, food }: { date: string; tr
     </section>
   );
 }
-const Drop = () => <svg viewBox="0 0 24 24" className="h-7 w-7 shrink-0" aria-hidden><path d="M12 3.5c3.2 4 5.5 7.2 5.5 10.2a5.5 5.5 0 0 1-11 0c0-3 2.3-6.2 5.5-10.2Z" fill="var(--water-soft)" stroke="var(--water)" strokeWidth={1.8} strokeLinejoin="round" /></svg>;
 
-/** One bar, full at the goal. It eases to each new amount with a small slosh, its end going wavy while it moves, then settles smooth. */
+/** One bar, full at the goal. It eases to each new amount, slowly, the way a level settles. */
 function WaterBar({ part }: { part: number }) {
   const pct = Math.max(0, Math.min(100, part * 100));
-  const [moving, setMoving] = useState(true);
-  useEffect(() => { setMoving(true); const t = setTimeout(() => setMoving(false), 1100); return () => clearTimeout(t); }, [pct]);
-  const wavy = moving && pct > 0 && pct < 100;
   return (
     <span className="relative mt-2 block h-3 overflow-hidden rounded-full bg-surface-track" aria-hidden>
-      <span className={cx('water-fill grow absolute inset-y-0 left-0', wavy ? 'rounded-l-full' : 'rounded-full')} style={{ width: `${pct}%`, opacity: pct ? 1 : 0 }}>
-        <svg viewBox="0 0 12 24" preserveAspectRatio="none" className="water-edge absolute -right-3 top-0 h-[200%] w-3 transition-opacity duration-300" style={{ opacity: wavy ? 1 : 0 }}><path d="M0 0h3q9 3 0 6t0 6 0 6 0 6H0Z" fill="var(--water)" /></svg>
-      </span>
+      <span className="water-fill grow absolute inset-y-0 left-0 rounded-full" style={{ width: `${pct}%`, opacity: pct ? 1 : 0 }} />
     </span>
   );
 }
 
-/** A glass that fills to the goal, with two waves drifting across the top. */
-function Glass({ part }: { part: number }) {
-  const pct = Math.max(0, Math.min(100, part * 100)), wave = 'M0 6q12.5-6 25 0t25 0 25 0 25 0 25 0 25 0 25 0 25 0V14H0Z';
+const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+/**
+ * Water in a glass. The level rises slowly to each new amount, and the top is a soft wave made of two gentle swells
+ * moving at different speeds, so it never looks like one shape sliding past. Pouring in stirs it up a little, and it
+ * calms down again over a few seconds. With `calm`, it stops moving once it has settled, to save battery.
+ */
+function Glass({ part, small, calm }: { part: number; small?: boolean; calm?: boolean }) {
+  const W = small ? 26 : 96, H = small ? 34 : 144, target = Math.max(0, Math.min(1, part));
+  const front = useRef<SVGPathElement>(null), back = useRef<SVGPathElement>(null);
+  const live = useRef({ level: target, energy: 0, t: Math.random() * 10, goal: target, run: 0, last: 0 });
+  useEffect(() => {
+    const m = live.current, jump = Math.abs(target - m.goal);
+    m.goal = target;
+    if (jump > 0.001) m.energy = Math.min(1, m.energy + 0.35 + jump * 2.5);
+    const draw = () => {
+      const lift = (1 - m.level) * H, swell = H * (0.012 + 0.04 * m.energy), tilt = H * 0.035 * m.energy * Math.sin(m.t * 2.2);
+      const surface = (shift: number, size: number) => {
+        let d = '';
+        for (let i = 0; i <= 24; i++) {
+          const x = (i / 24) * W, u = x / W;
+          const y = lift + size * swell * (0.65 * Math.sin(2 * Math.PI * u * 1.1 + m.t * 1.3 + shift) + 0.35 * Math.sin(2 * Math.PI * u * 2.3 - m.t * 0.9 + shift * 2)) + tilt * (u - 0.5);
+          d += `${i ? 'L' : 'M'}${x.toFixed(2)} ${Math.min(H, y).toFixed(2)}`;
+        }
+        return `${d}L${W} ${H}L0 ${H}Z`;
+      };
+      const full = m.level >= 0.999, empty = m.level <= 0.001;
+      front.current?.setAttribute('d', empty ? '' : full ? `M0 0H${W}V${H}H0Z` : surface(0, 1));
+      back.current?.setAttribute('d', empty || full ? '' : surface(2.1, 1.25));
+    };
+    if (still()) { m.level = target; m.energy = 0; draw(); return; }
+    const step = (now: number) => {
+      const dt = Math.min(0.05, m.last ? (now - m.last) / 1000 : 0.016);
+      m.last = now; m.t += dt;
+      // About two seconds to reach a new level, slowing as it gets there, with no overshoot.
+      m.level += (m.goal - m.level) * (1 - Math.exp(-dt / 0.55));
+      m.energy *= Math.exp(-dt / 1.6);
+      draw();
+      const settled = Math.abs(m.goal - m.level) < 0.0005 && m.energy < 0.02;
+      m.run = calm && settled ? 0 : requestAnimationFrame(step);
+    };
+    cancelAnimationFrame(m.run); m.last = 0; m.run = requestAnimationFrame(step);
+    return () => { cancelAnimationFrame(m.run); m.run = 0; };
+  }, [target, calm, H, W]);
   return (
-    <div className="relative h-36 w-24 shrink-0 overflow-hidden rounded-b-[26px] rounded-t-md border-2" style={{ borderColor: 'var(--water-2)', background: 'var(--water-soft)' }} aria-hidden>
-      <div className="water-fill absolute inset-x-0 bottom-0" style={{ height: `${pct}%`, background: 'linear-gradient(180deg, var(--water-2), var(--water))' }}>
-        {pct > 0 && pct < 100 && <>
-          <svg viewBox="0 0 200 14" preserveAspectRatio="none" className="wave slow absolute bottom-[calc(100%-1px)] left-0 h-3.5 w-[200%] opacity-60"><path d={wave} fill="var(--water)" /></svg>
-          <svg viewBox="0 0 200 14" preserveAspectRatio="none" className="wave absolute bottom-[calc(100%-1px)] left-0 h-2.5 w-[200%]"><path d={wave} fill="var(--water-2)" /></svg>
-        </>}
-      </div>
-      {part >= 1 && <span className="absolute inset-0 flex items-center justify-center text-3xl font-bold text-white">✓</span>}
+    <div className={cx('relative shrink-0 overflow-hidden border-2', small ? 'h-[38px] w-[30px] rounded-b-[7px] rounded-t-[3px]' : 'h-36 w-24 rounded-b-[26px] rounded-t-md')} style={{ borderColor: 'var(--water-2)', background: 'var(--water-soft)' }} aria-hidden>
+      <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" className="absolute inset-0 h-full w-full">
+        <defs><linearGradient id={small ? 'wg-s' : 'wg'} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="var(--water-2)" /><stop offset="1" stopColor="var(--water)" /></linearGradient></defs>
+        <path ref={back} fill="var(--water)" opacity="0.35" />
+        <path ref={front} fill={`url(#${small ? 'wg-s' : 'wg'})`} />
+      </svg>
+      {part >= 1 && <span className={cx('absolute inset-0 flex items-center justify-center font-bold text-white', small ? 'text-sm' : 'text-3xl')}>✓</span>}
     </div>
   );
 }

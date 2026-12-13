@@ -1,7 +1,7 @@
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { dateKey, dayFrom, niceDate } from '../lib/dates';
-import { db, getProfile, guessSlot, slotFrom, sum, type CustomFood, type Item, type MealSlot, type SavedMeal } from '../lib/db';
+import { db, foodToEntry, getProfile, guessSlot, slotFrom, sum, type CustomFood, type Item, type MealSlot, type SavedMeal } from '../lib/db';
 import { mealEntries } from '../lib/meals';
 import { customToFood, productsReady, regulars, searchFoods, watchProducts } from '../lib/foods';
 import { parseAmount } from '../lib/search.ts';
@@ -23,7 +23,7 @@ export default function AddScreen({ q }: { q: URLSearchParams }) {
   const [change, setChange] = useState<CustomFood | null>(null);
   const [recipe, setRecipe] = useState<{ old?: CustomFood; meal?: SavedMeal; start?: { name: string; items: Item[] } } | null>(null);
   const [added, setAdded] = useState(0);
-  const recent = useLiveQuery(() => regulars(), [added]);
+  const recent = useLiveQuery(() => regulars(20, slot), [added, slot]);
   const meals = useLiveQuery(() => db.meals.toArray(), []);
   const own = useLiveQuery(() => db.foods.orderBy('id').toArray(), []) ?? [], recipes = own.filter((f) => f.recipe), made = own.filter((f) => !f.recipe);
   // What you already logged keeps its own copy of the numbers, so nothing in your history changes.
@@ -57,10 +57,14 @@ export default function AddScreen({ q }: { q: URLSearchParams }) {
           {list && list.length > 0 && (!typing || found) && (
             <div className="overflow-hidden rounded-3xl border border-surface-border bg-surface divide-y divide-surface-border">
               {list.map(({ food, grams }) => (
-                <button key={food.id} onClick={() => setPick({ food, grams, count: amount.count })} className="flex w-full items-center gap-3 px-4 py-3 text-left active:bg-surface-alt">
+                <div key={food.id} className="flex items-center">
+                <button onClick={() => setPick({ food, grams, count: amount.count })} className="flex min-w-0 flex-1 items-center gap-3 py-3 pl-4 pr-2 text-left active:bg-surface-alt">
                   <div className="min-w-0 flex-1"><div className="text-sm font-medium leading-snug">{food.name}</div><div className="truncate text-xs text-ink-muted">{[food.brand, `P ${g1(food.per100.protein)} · C ${g1(food.per100.carbs)} · F ${g1(food.per100.fat)}`].filter(Boolean).join(' · ')}</div></div>
                   <div className="text-right"><div className="text-sm font-semibold tabular-nums">{n0((food.per100.kcal * (grams ?? 100)) / 100)}</div><div className="text-xs text-ink-muted">{g1(grams ?? 100)} g</div></div>
                 </button>
+                {/* Regulars log your usual amount in one tap. */}
+                {!found && grams && <button aria-label={`Add ${food.name}, ${g1(grams)} g`} onClick={async () => { const id = await db.entries.add(foodToEntry(food, grams, date, slot)); setAdded(added + 1); toast(`${food.name.split(',')[0]} added to ${slot}`, () => void db.entries.delete(id)); }} className="mr-2 flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-2xl text-brand-700 active:bg-surface-alt">+</button>}
+                </div>
               ))}
             </div>
           )}
