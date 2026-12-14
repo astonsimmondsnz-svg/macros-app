@@ -127,6 +127,24 @@ const lifted = await page.evaluate(() => { const vv = window.visualViewport; Obj
 check('a pop-up moves up when the keyboard covers the bottom', lifted === '300px', lifted);
 await page.keyboard.press('Escape'); await shut();
 
+// --- Building a meal uses the same food card: slices, not just grams, and a barcode button
+await page.evaluate(() => new Promise((res) => { const o = indexedDB.open(window.store); o.onsuccess = () => { const t = o.result.transaction('foods', 'readwrite'); t.objectStore('foods').put({ id: 'c-testbread', name: 'Testbread loaf', per100: { kcal: 250, protein: 9, carbs: 45, fat: 3, fibre: 3 }, portions: [{ label: 'slice', grams: 35 }] }); t.oncomplete = () => { o.result.close(); res(); }; }; }));
+await page.goto(base + '?r=9#/add?tab=mine'); await btn('New meal').first().click(); await page.getByLabel('Name').fill('Toast');
+await btn('Add a food').click(); await page.getByLabel('Search foods').last().fill('testbread'); await dlg.getByRole('button', { name: /Testbread loaf/ }).first().click(); await wait();
+const sliceOn = await dlg.getByRole('button', { name: /^slice \(35 g\)/ }).getAttribute('aria-pressed');
+await dlg.getByRole('button', { name: 'More' }).click(); await dlg.getByRole('button', { name: 'More' }).click(); await wait(); await shot('meal-slices');
+await dlg.getByRole('button', { name: /^Add to meal · 175 kcal/ }).click(); await wait();
+const line = await btn('Change Testbread loaf').innerText();
+check('a meal food can be added as slices', sliceOn === 'true' && /2 × slice · 70 g/.test(line), line.replace(/\n/g, ' '));
+await btn('Change Testbread loaf').click(); await wait();
+const back3 = await dlg.getByLabel('Amount').inputValue(); await dlg.getByRole('button', { name: 'More' }).click(); await dlg.getByRole('button', { name: 'More' }).click(); await dlg.getByRole('button', { name: /^Save · / }).click(); await wait();
+check('tapping it opens at 2 slices and changes to 3', back3 === '2' && /3 × slice · 105 g/.test(await btn('Change Testbread loaf').innerText()));
+await btn('Add a food').click(); await dlg.getByRole('button', { name: 'Scan', exact: true }).click(); await wait(600);
+check('the meal builder can scan a barcode', (await page.getByLabel('Barcode number').count()) === 1); await shot('meal-scan');
+await page.keyboard.press('Escape'); await wait(); await page.keyboard.press('Escape'); await wait();
+await btn('Save meal').click(); await wait(500);
+check('the meal saves 105 g', (await dump('meals')).find((m) => m.name === 'Toast')?.items[0].grams === 105);
+
 check('no page errors', errors.length === 0, errors.slice(0, 3).join(' | '));
 console.log(`${results.filter(Boolean).length}/${results.length} passed`);
 await browser.close(); process.exit(results.every(Boolean) ? 0 : 1);

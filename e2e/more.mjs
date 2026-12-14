@@ -26,7 +26,7 @@ check('a new person is not shown "what\'s new"', (await page.getByText('The app 
 // --- A recipe, weighed after cooking
 await page.goto(base + '#/add?tab=mine'); await btn('New meal').first().click(); await page.getByRole('radio', { name: /^Batch recipe/ }).click();
 await page.getByLabel('Name').fill('Test chilli');
-for (const [q, pick] of [['500g lentils cooked', /lentil/i], ['200g rice white cooked', /rice/i]]) { await btn('Add an ingredient').click(); await page.getByLabel('Search foods').last().fill(q); await dlg.getByRole('button', { name: pick }).first().click(); await wait(); }
+for (const [q, pick] of [['500g lentils cooked', /lentil/i], ['200g rice white cooked', /rice/i]]) { await btn('Add an ingredient').click(); await page.getByLabel('Search foods').last().fill(q); await dlg.getByRole('button', { name: pick }).first().click(); await wait(); await dlg.getByRole('button', { name: /^Add to recipe/ }).click(); await wait(); }
 await page.getByLabel('Servings it makes').fill('4'); await page.getByLabel(/^Cooked weight/).fill('600'); await wait(); await shot('recipe');
 check('recipe shows one serving', /ONE SERVING, ABOUT 150 G/i.test(await dlg.innerText()));
 await btn('Save recipe').click(); await wait(600);

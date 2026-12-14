@@ -55,7 +55,7 @@ const lunch = (await dump('entries')).filter((e) => e.slot === 'lunch');
 check('a saved meal is added as one group', lunch.length === 4 && new Set(lunch.map((e) => e.group?.id)).size === 1 && lunch[0].group.name === 'Smoothie');
 await btn('Options for Smoothie').click(); await dlg.getByRole('button', { name: 'Change', exact: true }).click(); await dlg.waitFor(); await wait();
 check('the meal form offers both kinds', (await page.getByRole('radio', { name: /^Meal/ }).getAttribute('aria-checked')) === 'true' && (await page.getByRole('radio', { name: /^Batch recipe/ }).count()) === 1);
-await page.getByLabel('Grams of Oats').fill('60'); await btn('Save meal').click(); await shut(); await wait();
+await btn('Change Oats').click(); await dlg.getByRole('button', { name: 'grams', exact: true }).click(); await dlg.getByLabel('Amount').fill('60'); await dlg.getByRole('button', { name: /^Save · / }).click(); await wait(); await btn('Save meal').click(); await shut(); await wait();
 check('a saved meal can be changed', (await dump('meals')).find((m) => m.name === 'Smoothie').items.find((i) => i.name === 'Oats').grams === 60);
 await put('entries', [{ ...food('Toast', 260, 80), date: y, slot: 'breakfast', ts: 1, group: { id: 'old', name: 'Toast with honey' } }, { ...food('Honey', 300, 20), date: y, slot: 'breakfast', ts: 2, group: { id: 'old', name: 'Toast with honey' } }]);
 await page.goto(base + '#/'); await page.reload(); await btn(/Same as yesterday: Toast with honey/).click(); await wait(500);

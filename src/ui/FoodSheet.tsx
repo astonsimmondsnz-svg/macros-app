@@ -1,28 +1,33 @@
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useEffect, useState } from 'react';
 import { dateKey, FIRST_DAY, niceDate } from '../lib/dates';
-import { db, foodToEntry, getPortions, getProfile, macrosOf, portionKey, setPortions, SLOTS, type Entry, type MealSlot } from '../lib/db';
+import { db, foodToEntry, getPortions, getProfile, macrosOf, portionKey, setPortions, SLOTS, type Entry, type Item, type MealSlot } from '../lib/db';
 import { withMicro } from '../lib/foods';
 import { NUTRIENTS, show, targetFor } from '../lib/nutrients';
 import type { Food, Portion } from '../lib/types';
 import { COLORS, cx, g1, n0, Num, Sheet, toast } from './kit';
 
-/** Pick an amount, see the numbers change, save. Used for adding and for editing. */
-export default function FoodSheet({ food, grams: start, count, date, slot: startSlot, entry, onClose, onDone, onPickMore, asked }: { asked?: boolean; food: Food; grams?: number; count?: number; date: string; slot: MealSlot; entry?: Entry; onClose: () => void; onDone: () => void; onPickMore?: () => void }) {
+/** What the meal builder needs instead of logging: the amount chosen, and what to call the button. */
+export type Choose = { label: string; pick: (grams: number) => void; remove?: () => void };
+/**
+ * Pick an amount, see the numbers change, save. Used for adding and for editing, and (with `choose`) for putting a
+ * food into one of your meals, where nothing is logged and there is no meal or day to pick.
+ */
+export default function FoodSheet({ food, grams: start, count, unit: startUnit, date, slot: startSlot, entry, onClose, onDone, onPickMore, asked, choose }: { asked?: boolean; food: Food; grams?: number; count?: number; unit?: string; date: string; slot: MealSlot; entry?: Entry; onClose: () => void; onDone: () => void; onPickMore?: () => void; choose?: Choose }) {
   // Your own portions come first, then the ones the food came with. A unit is kept by its name, so the list can grow.
   const key = portionKey(food), mine = useLiveQuery(async () => (await getPortions())[key] ?? [], [key]);
   const units: (Portion & { own?: boolean })[] = [{ label: 'g', grams: 1 }, ...(mine ?? []).map((p) => ({ ...p, own: true })), ...food.portions.filter((p) => !mine?.some((m) => m.label === p.label))];
   const piece = food.portions[0];
   const useUnit = start === undefined && piece;
-  const [unitName, setUnitName] = useState(useUnit ? piece.label : 'g'), [touched, setTouched] = useState(false);
-  const [qty, setQty] = useState<number | null>(useUnit ? (count ?? 1) : (start ?? 100));
+  const [unitName, setUnitName] = useState(startUnit ?? (useUnit ? piece.label : 'g')), [touched, setTouched] = useState(false);
+  const [qty, setQty] = useState<number | null>(startUnit || useUnit ? (count ?? 1) : (start ?? 100));
   const [slot, setSlot] = useState(startSlot), [day, setDay] = useState(entry?.date ?? date);
   const [naming, setNaming] = useState<string | null>(null);
   const unit = Math.max(0, units.findIndex((u) => u.label === unitName));
   const grams = Math.round((qty ?? 0) * units[unit].grams * 10) / 10;
   const m = macrosOf(food.per100, grams);
   // When adding, start with your own portion if you saved one, unless you typed an amount.
-  useEffect(() => { if (mine?.length && !asked && !touched && !entry) { setUnitName(mine[0].label); setQty(count ?? 1); } }, [mine?.length]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (mine?.length && !asked && !touched && !entry && !startUnit) { setUnitName(mine[0].label); setQty(count ?? 1); } }, [mine?.length]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const pick = (i: number) => {
     setTouched(true);
@@ -39,6 +44,7 @@ export default function FoodSheet({ food, grams: start, count, date, slot: start
   const drop = async (label: string) => { const was = mine ?? []; await setPortions(key, was.filter((p) => p.label !== label)); setUnitName('g'); setQty(grams || 100); toast(`Removed "${label}"`, () => void setPortions(key, was)); };
   const save = async () => {
     if (!grams) return;
+    if (choose) return choose.pick(grams);
     if (entry) { await db.entries.update(entry.id!, { grams, slot, date: day }); toast(day !== entry.date ? `Moved to ${niceDate(day).toLowerCase()}` : 'Saved', () => void db.entries.put(entry)); }
     else {
       const id = await db.entries.add(foodToEntry(food, grams, date, slot));
@@ -55,8 +61,8 @@ export default function FoodSheet({ food, grams: start, count, date, slot: start
   return (
     <Sheet title={food.name} onClose={onClose} action={
       <div className="flex gap-2">
-        {entry && <button onClick={remove} className="btn2 text-bad">Delete</button>}
-        <button onClick={save} disabled={!grams} className="btn flex-1">{entry ? 'Save' : 'Add'} · {n0(m.kcal)} kcal</button>
+        {(entry || choose?.remove) && <button onClick={choose?.remove ?? remove} className="btn2 text-bad">{choose ? 'Remove' : 'Delete'}</button>}
+        <button onClick={save} disabled={!grams} className="btn flex-1">{choose?.label ?? (entry ? 'Save' : 'Add')} · {n0(m.kcal)} kcal</button>
       </div>}>
       <div className="text-sm text-ink-muted -mt-1 mb-3">{[food.brand, `${n0(food.per100.kcal)} kcal per 100 g`, food.source === 'ai' && 'AI estimate'].filter(Boolean).join(' · ')}</div>
       <div className="grid grid-cols-4 gap-2 text-center mb-4">
@@ -80,8 +86,8 @@ export default function FoodSheet({ food, grams: start, count, date, slot: start
         <button className="btn !py-2.5" disabled={!naming.trim()} onClick={() => void keep()}>Save</button>
       </div>}
       <InIt food={food} grams={grams} />
-      <div className="mt-4"><SlotPicker value={slot} onChange={setSlot} /></div>
-      {entry && <DayField value={day} onChange={setDay} />}
+      {!choose && <div className="mt-4"><SlotPicker value={slot} onChange={setSlot} /></div>}
+      {entry && !choose && <DayField value={day} onChange={setDay} />}
       {onPickMore && <button className="mt-3 min-h-11 text-sm font-medium text-brand-700" onClick={onPickMore}>Pick several foods to move, copy or delete</button>}
     </Sheet>
   );
@@ -111,4 +117,12 @@ export function SlotPicker({ value, onChange }: { value: MealSlot; onChange: (s:
     </div>
   );
 }
-export const entryFood = (e: Entry): Food => ({ id: e.foodId ?? '', name: e.name, brand: e.brand, per100: e.per100, micro: e.micro, source: e.source, portions: e.portions ?? [], rank: 0 });
+export const entryFood = (e: Item): Food => ({ id: e.foodId ?? '', name: e.name, brand: e.brand, per100: e.per100, micro: e.micro, source: e.source, portions: e.portions ?? [], rank: 0 });
+/** A weight as a count of one of the food's portions, like 105 g as 3 slices, when it comes out even. */
+export function asUnit(grams: number, portions: Portion[]): { label: string; qty: number } | undefined {
+  for (const p of portions) {
+    if (!(p.grams > 0)) continue;
+    const qty = Math.round((grams / p.grams) * 2) / 2;
+    if (qty >= 0.5 && qty <= 50 && Math.abs(qty * p.grams - grams) <= 0.6) return { label: p.label, qty };
+  }
+}
