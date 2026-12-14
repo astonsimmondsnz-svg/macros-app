@@ -1,3 +1,4 @@
+import { dateKey, dayNum } from './dates';
 import { FAMILY } from './edition';
 
 /**
@@ -28,3 +29,24 @@ export function countOpen() {
 }
 /** Once, when someone finishes setup. */
 export const countSetup = () => ping('setup-finished', 'Finished setup', true);
+
+/** An event counted only the first time on this phone. Kept outside backups, so restoring one doesn't count again. */
+function once(path: string, title: string) {
+  if (!COUNTER_HOST) return;
+  const k = 'counted:' + path;
+  try { if (localStorage.getItem(k)) return; localStorage.setItem(k, '1'); } catch { return; }
+  ping(path, title, true);
+}
+/** The first food ever logged on this phone. */
+export const countFirstFood = () => once('first-food', 'Logged a first food');
+/** The first meal saved from a photo or a description. */
+export const countFirstPhoto = () => once('first-photo', 'Logged a first photo meal');
+/** Whether people keep using it: once each when someone opens it a day, a week and a month after they started. */
+export function countReturn(startDate: string, today = dateKey()) {
+  const days = dayNum(today) - dayNum(startDate);
+  if (days >= 1) once('back-day-2', 'Came back another day');
+  if (days >= 7) once('back-week-1', 'Still using it after a week');
+  if (days >= 30) once('back-month-1', 'Still using it after a month');
+}
+/** Someone sent a suggestion, counted so the number on the counter page matches what arrived. */
+export const countSuggestion = () => ping('suggestion-sent', 'Sent a suggestion', true);

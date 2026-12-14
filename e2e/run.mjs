@@ -28,6 +28,9 @@ fakeCamera(BARCODE, `${out}/cam.y4m`);
 const browser = await chromium.launch({ channel: 'chromium', args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', `--use-file-for-fake-video-capture=${out}/cam.y4m`] });
 const ctx = await browser.newContext({ viewport: { width: 384, height: 824 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, locale: 'en-NZ', timezoneId: 'Pacific/Auckland', permissions: ['camera'] });
 await ctx.addInitScript(() => { for (const p of ['main:', 'fam:']) localStorage.setItem(p + 'tour', '1'); });
+// The visit counter is answered here, so test runs never reach the real one, and its events can be checked.
+const counted = [];
+await ctx.route(/goatcounter\.com/, (r) => { counted.push(new URL(r.request().url()).searchParams.get('p')); r.fulfill({ status: 200, contentType: 'image/gif', body: Buffer.from('R0lGODlhAQABAAAAACw=', 'base64') }); });
 const page = await ctx.newPage();
 page.setDefaultTimeout(12000);
 process.on('uncaughtException', async (e) => { console.log('STOPPED', e.message.split('\n').slice(0, 4).join(' ')); await page.screenshot({ path: `${out}/fail.png` }).catch(() => {}); console.log('errors:', errors.slice(0, 5)); process.exit(1); });
@@ -135,6 +138,7 @@ check('key is sent in a header, not the address', sent?.key && !sent.url.include
 check('nothing saved before review', (await page.evaluate(() => new Promise((res) => { const o = indexedDB.open('macros-2'); o.onsuccess = () => { const q = o.result.transaction('entries').objectStore('entries').getAll(); q.onsuccess = () => res(q.result.filter((e) => /Chicken/.test(e.name)).length); }; }))) === 0);
 await addIt(); await page.getByText(/Cooking oil$/).first().waitFor(); check('meal saved after review', true);
 check('a photo of a plate is saved as one meal', await page.evaluate(() => new Promise((res) => { const o = indexedDB.open('macros-2'); o.onsuccess = () => { const q = o.result.transaction('entries').objectStore('entries').getAll(); q.onsuccess = () => { const oil = q.result.find((e) => e.name.startsWith('Cooking oil')), g = q.result.filter((e) => oil?.group && e.group?.id === oil.group.id); res(g.length >= 4 && g.some((e) => e.photoId)); }; }; })));
+check('counter: setup, first food and first photo meal each counted once', ['setup-finished', 'first-food', 'first-photo'].every((p) => counted.filter((c) => c === p).length === 1), counted.join(' '));
 
 // --- Six weeks of history: eats 2300, really burns 2900, formula guessed less
 await page.evaluate(() => new Promise((res, rej) => {

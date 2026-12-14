@@ -12,6 +12,7 @@ import { ask, cx, go, Header, Sheet, Tabs, toast } from '../ui/kit';
 import RestoreButton from '../ui/Restore';
 import { startTour } from '../ui/Tour';
 import { EquipmentCard } from '../ui/GearPicker';
+import { canSuggest, SuggestCard } from '../ui/Suggest';
 
 export default function SettingsScreen({ profile }: { profile: Profile }) {
   const [b, setB] = useState<Draft | null>(null), [keying, setKeying] = useState(false);
@@ -40,12 +41,13 @@ export default function SettingsScreen({ profile }: { profile: Profile }) {
           <div className="flex gap-2"><button className="btn2 flex-1" onClick={() => void saveBackup().then(() => setSaved(Date.now()))}>Save backup</button><RestoreButton confirmFirst className="btn2 flex-1">Restore</RestoreButton></div>
           {canShareBackup() && <button className="btn2 mt-2 w-full" onClick={() => void shareBackup().then((ok) => ok && setSaved(Date.now()))}>Send backup to Drive, email or another app</button>}{saved > 0 && <p className="mt-2 text-xs text-ink-muted">Last saved {niceDate(dateKey(new Date(saved))).toLowerCase()}.</p>}</section>
         <H>About</H>
+        <SuggestCard />
         <button className="card flex w-full items-center text-left" onClick={startTour}><span className="flex-1"><span className="block font-medium">Take the tour again</span><span className="block text-sm text-ink-muted">A one-minute look at where everything is</span></span><span aria-hidden className="text-ink-muted">›</span></button>
         <button className="card flex w-full items-center text-left" onClick={() => go('/science')}><span className="flex-1"><span className="block font-medium">Where the numbers come from</span><span className="block text-sm text-ink-muted">The studies behind the app, and how far to trust them</span></span><span aria-hidden className="text-ink-muted">›</span></button>
         <section className="card text-sm text-ink-muted"><h2 className="eyebrow mb-1">About</h2>
           <p>Food data: USDA FoodData Central, and <a className="underline" href="https://openfoodfacts.org" target="_blank" rel="noreferrer">Open Food Facts</a> under the <a className="underline" href="https://opendatacommons.org/licenses/odbl/1-0/" target="_blank" rel="noreferrer">Open Database License</a>. Product entries are added by volunteers, so check anything that looks off against the packet.</p>
           <p className="mt-2">Body pictures: BodyParts3D, © The Database Center for Life Science, licensed under <a className="underline" href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noreferrer">CC Attribution 4.0 International</a>, reshaped and recoloured for this app.</p>
-          <p className="mt-2">What leaves your phone: barcodes that aren't in the built-in list go to Open Food Facts, which like any website sees your internet address. Meal and label photos, and meals you describe in words, go to {FAMILY ? 'Anthropic, which makes Claude,' : 'Google or Anthropic, whichever key you added,'} if you turned that on. Tapping an exercise video opens a YouTube search. {FAMILY ? '' : 'The app also tells a private visit counter that a phone opened it or finished setup, with no name and nothing you log. '}Nothing else.</p></section>
+          <p className="mt-2">What leaves your phone: barcodes that aren't in the built-in list go to Open Food Facts, which like any website sees your internet address. Meal and label photos, and meals you describe in words, go to {FAMILY ? 'Anthropic, which makes Claude,' : 'Google or Anthropic, whichever key you added,'} if you turned that on. Tapping an exercise video opens a YouTube search. {FAMILY ? '' : `The app also tells a private visit counter when a phone opens it, finishes setup, logs a first food or photo meal, or is still in use after a day, a week and a month, with no name and nothing you log.${canSuggest ? ' Suggestions you send go to the app\'s maker, with only what you typed.' : ''} `}Nothing else.</p></section>
         <button className="w-full min-h-11 text-sm text-bad" onClick={wipe}>Delete everything</button>
       </div>
       {keying && !profile.aiKey && <Sheet title="Photo logging" onClose={() => setKeying(false)}><KeyForm profile={profile} /></Sheet>}

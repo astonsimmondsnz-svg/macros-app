@@ -1,3 +1,4 @@
+import { countFirstPhoto } from '../lib/counter';
 import { newGroup, suggestName } from '../lib/meals';
 import { useEffect, useRef, useState } from 'react';
 import { correctionKey, readMeal, shrink, type Guess, type Reading } from '../lib/ai';
@@ -73,6 +74,7 @@ export default function PhotoScreen({ q, profile }: { q: URLSearchParams; profil
       await db.corrections.bulkAdd(live.map((i) => ({ key: correctionKey(i.name), ai: i.raw, final: i.grams })));
       return (await db.entries.bulkAdd(rows, { allKeys: true })) as number[];
     });
+    countFirstPhoto();
     toast(`Added to ${slot}`, () => void db.entries.bulkDelete(ids));
     go(date === dateKey() ? '/' : `/?d=${date}`, true);
   };

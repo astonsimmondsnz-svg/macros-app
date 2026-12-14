@@ -4,7 +4,7 @@ import { createRoot } from 'react-dom/client';
 import './index.css';
 import './lib/theme';
 import './lib/install';
-import { countOpen } from './lib/counter';
+import { countFirstFood, countOpen, countReturn } from './lib/counter';
 import { db, getProfile, NOTES, saveBackup, tidyPhotos, type Profile } from './lib/db';
 import { store } from './lib/store';
 import { dateKey } from './lib/dates';
@@ -122,6 +122,8 @@ function App() {
 }
 createRoot(document.getElementById('root')!).render(<Guard><App /></Guard>);
 countOpen();
+void getProfile().then((p) => p && countReturn(p.startDate)).catch(() => {});
+db.entries.hook('creating', () => { countFirstFood(); });
 if (import.meta.env.PROD && 'serviceWorker' in navigator) {
   // When a new version takes over, load it the next time the app is out of sight, so nothing typed is lost.
   const had = !!navigator.serviceWorker.controller;
