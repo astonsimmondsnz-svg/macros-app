@@ -215,6 +215,22 @@ export function learnPace(lifts: Lift[], work: Work[], feels: Feel[] = []): Pace
 
 /** Jumps, sprints and cardio are tiring but don't count toward muscle-building sets. */
 export const NOT_SETS = new Set(['cardio', 'power']);
+/**
+ * How hard one workout worked each part, in all-out sets. Each set counts by how close to failure it went (see dose),
+ * so one set stopped early is a small amount and weight only matters through the reps you had left in you. Helpers
+ * count half. Unlike the recovery map, this doesn't count the tiredness straight after a workout, which comes from
+ * any hard set and is mostly gone within minutes to hours, so one set never looks like a whole session.
+ */
+export function workDone(work: Work[]): Record<Part, number> {
+  const out = Object.fromEntries(PARTS.map((p) => [p, 0])) as Record<Part, number>;
+  for (const w of work) {
+    const total = w.sets.reduce((t, s) => t + (w.load ?? cost(w.e, s, w.rir)), 0);
+    if (total) for (const [p, v] of Object.entries(partsOf(w.e)) as [Part, number][]) out[p] += total * v;
+  }
+  return out;
+}
+/** 0 for next to nothing, up to 4 for a big session for that muscle: about 5 or more all-out sets. */
+export const workShade = (n: number) => (n < 0.25 ? 0 : n < 1.5 ? 1 : n < 3 ? 2 : n < 5 ? 3 : 4);
 /** Hard sets for each part, counted the same way as the weekly totals: helpers count a half, very easy sets don't count. */
 export function partSets(work: Pick<Work, 'e' | 'sets'>[]): Record<Part, number> {
   const out = Object.fromEntries(PARTS.map((p) => [p, 0])) as Record<Part, number>;

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cost, dose, learnPace, lossAfter, PARTS, partSets, partsOf, readyText, recovery, shade, type Feel, type Feeling, type Lift, type Part, type Work } from '../src/lib/body';
+import { cost, dose, learnPace, lossAfter, PARTS, partSets, partsOf, readyText, recovery, shade, workDone, workShade, type Feel, type Feeling, type Lift, type Part, type Work } from '../src/lib/body';
 import data from './data/recovery.json';
 import { EXERCISES } from '../src/lib/exercises';
 import type { SetLog } from '../src/lib/train';
@@ -138,4 +138,19 @@ it('weekly sets count helpers as half and skip easy sets', () => {
 it('jumps and cardio tire you but are not muscle-building sets', () => {
   const w = [did('Squat jump', 3, 5), did('Bike intervals', 6, 60)];
   expect(partSets(w).quads).toBe(0); expect(recovery(w, T).quads.loss).toBeGreaterThan(0);
+});
+
+describe('what one workout worked', () => {
+  const q = (w: Work[]) => workDone(w).quads;
+  it('one set of squats stopped early is a small amount, not a hard leg day', () => {
+    expect(workShade(q([did('Back squat', 1, 8, 2)]))).toBe(1);
+    expect(workShade(workDone([did('Back squat', 1, 8, 2)]).hamstrings)).toBe(1);
+    expect(workShade(q([did('Back squat', 4, 8, 1), did('Leg press', 3, 10, 1)]))).toBe(4);
+  });
+  it('goes up with sets, reps and effort, and nothing ticked is nothing', () => {
+    expect(q([did('Back squat', 3, 8, 2)])).toBeCloseTo(3 * q([did('Back squat', 1, 8, 2)]));
+    expect(q([did('Back squat', 1, 8, 0)])).toBeGreaterThan(q([did('Back squat', 1, 8, 3)]));
+    expect(q([did('Back squat', 1, 3, 5)])).toBeLessThan(0.25);
+    expect(q([{ ...did('Back squat', 3), sets: did('Back squat', 3).sets.map((s) => ({ ...s, done: false })) }])).toBe(0);
+  });
 });

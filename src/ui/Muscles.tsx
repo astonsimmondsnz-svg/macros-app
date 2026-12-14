@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { addDays, dateKey } from '../lib/dates';
-import { NOT_SETS, PART_NAME, PARTS, partSets, partsOf, readyText, recovery, setShade, shade, TIRED, VOLUME, type Feeling, type Part, type Tired } from '../lib/body';
+import { NOT_SETS, PART_NAME, PARTS, partSets, partsOf, readyText, setShade, shade, TIRED, VOLUME, workDone, workShade, type Feeling, type Part, type Tired } from '../lib/body';
 import { fits, MUSCLES, type Exercise } from '../lib/exercises';
 import BodyThumb, { ThumbShapes } from './BodyThumb';
 import { paceOf, saidNow, sayFeel, sinceWork, tiredNow, weekStart, weekVolume, workIn, type Gym } from '../lib/gym';
@@ -111,8 +111,14 @@ function PartSheet({ gym, part, tired, now, sets, since, onClose }: { gym: Gym; 
 const ExRow = ({ gym, e, note }: { gym: Gym; e: Exercise; note: string }) => (
   <button onClick={() => go(`/exercise?id=${encodeURIComponent(e.id)}`)} className="flex min-h-14 w-full items-center gap-3 border-b border-surface-border py-1.5 text-left text-sm active:bg-surface-alt"><BodyThumb sex={gym.sex} e={e} className="h-11 w-11 shrink-0" /><span className="min-w-0 flex-1"><span className="block truncate font-medium">{e.name}</span><span className="block truncate text-xs text-ink-muted">{note}</span></span><span aria-hidden className="text-ink-muted">›</span></button>
 );
-/** What one workout hit, shown when you finish it. */
+/** What one workout hit, shown when you finish it: hard sets for each muscle, so it matches what you actually did. */
 export function WorkoutMap({ gym, w }: { gym: Gym; w: Workout }) {
-  const t = recovery(workIn(gym, [w]), w.end ?? Date.now(), paceOf(gym).pace);
-  return <div className="mt-4"><BodyMap sex={gym.sex} colors={HEAT} shadeOf={(p) => shade(t[p].loss)} label={`Worked: ${PARTS.filter((p) => shade(t[p].loss) > 0).map((p) => PART_NAME[p]).join(', ') || 'nothing much'}`} /><Scale colors={HEAT} from="Barely worked" to="Worked hard" /></div>;
+  const done = workDone(workIn(gym, [w])), hit = PARTS.filter((p) => workShade(done[p]) > 0).sort((a, b) => done[b] - done[a]);
+  return (
+    <div className="mt-4">
+      <BodyMap sex={gym.sex} colors={HEAT} shadeOf={(p) => workShade(done[p])} label={`Worked: ${hit.map((p) => PART_NAME[p]).join(', ') || 'nothing much'}`} />
+      <Scale colors={HEAT} from="Barely worked" to="Worked hard" />
+      {hit.length > 0 && <p className="mt-2 text-center text-xs text-ink-muted">Hard sets: {hit.map((p) => `${PART_NAME[p]} ${g1(done[p])}`).join(' · ')}. A set stopped well short of failure counts as less than one.</p>}
+    </div>
+  );
 }
